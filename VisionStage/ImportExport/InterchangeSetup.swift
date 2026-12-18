@@ -17,12 +17,11 @@ nonisolated enum AppInterchange {
     /// The app's registry, built once.
     static let registry: FormatRegistry = makeRegistry()
 
-    /// MVR and GDTF (I-02), plus every mesh loader this build has (I-06: Model I/O always; glTF,
+    /// MVR and GDTF (I-02), DXF (I-04), MVR export (I-03), plus every mesh loader this build has (I-06: Model I/O always; glTF,
     /// FBX, 3DS and DAE when their XCFrameworks were in `Vendor/` at build time).
     ///
-    /// To add a format, register it here, for example:
-    /// - `registry.register(DXFImporter())` once I-04 is merged;
-    /// - `registry.register(MVRExporter())` (I-03), `registry.register(USDZExporter())` (I-07).
+    /// DXF import (I-04) and MVR export (I-03) are registered too. To add a format, register it
+    /// here (I-05 DXF export and I-07 USDZ/glTF/OBJ/STL export are next).
     static func makeRegistry(meshLoaders: MeshLoaderSet = MeshImportLoaders.loaderSet,
                              catalog: ProductCatalog = .bundled) -> FormatRegistry {
         var registry = FormatRegistry()
@@ -30,6 +29,8 @@ nonisolated enum AppInterchange {
         registry.register(MVRImporter(catalog: catalog, meshDecoders: decoders))
         registry.register(GDTFImporter(catalog: catalog, meshDecoders: decoders))
         for loader in meshLoaders.loaders { registry.register(MeshSceneImporter(loader: loader)) }
+        registry.register(DXFImporter())
+        registry.register(MVRExporter(catalog: catalog))
         return registry
     }
 

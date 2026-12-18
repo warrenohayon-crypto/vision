@@ -15,10 +15,11 @@ struct RegistryTests {
         #expect(ids.contains("glb") == MeshImportLoaders.hasGLTF)
         #expect(ids.contains("gltf") == MeshImportLoaders.hasGLTF)
         for id in ["fbx", "3ds", "dae"] { #expect(ids.contains(id) == MeshImportLoaders.hasAssimp, "\(id)") }
-        // Formats without an importer are not offered (DWG, IFC; DXF until I-04 is registered).
+        // DXF import (I-04) is registered; formats without an importer are not offered (DWG, IFC).
+        #expect(ids.contains("dxf"))
         #expect(!ids.contains("dwg") && !ids.contains("ifc"))
-        // No exporter is registered yet (I-03, I-07 pending): nothing to offer, nothing faked.
-        #expect(AppInterchange.registry.exportableFormats.isEmpty)
+        // MVR export (I-03) is registered; I-05 and I-07 add more.
+        #expect(AppInterchange.registry.exportableFormats.map(\.id).contains("mvr"))
     }
 
     @Test func pickerTypesCoverEveryImportableExtension() {
@@ -309,7 +310,7 @@ struct ExportFlowTests {
     @Test func exportFormatsComeFromTheRegistry() async throws {
         let log = ProbeLog()
         let (editor, _) = makeEditor(try SampleDocuments.festivalDemo())
-        #expect(ImportExportController(editor: editor).exportableFormats.isEmpty)
+        #expect(ImportExportController(editor: editor).exportableFormats.map(\.id).contains("mvr"))
 
         let registry = FormatRegistry(exporters: [ProbeExporter(log: log)])
         let controller = ImportExportController(editor: editor, registry: registry)
