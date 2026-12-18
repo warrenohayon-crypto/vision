@@ -54,22 +54,39 @@ struct RenderViewport {
 
         try await render3D(objects, width: width, height: height, to: outDir.appending(path: "viewport-3d.png"))
 
-        // Clicking the middle of a node in the 3D view selects it.
+        // Clicking the middle of a node in the 3D view selects it, or something in front of it.
         let visible = editor.document.visibleSceneNodeIDs()
-        var picked3D = 0, tried3D = 0
+        var direct = 0, occluded = 0, wrong = 0
         for id in visible {
-            guard let entity = objects.rig.renderer.entity(for: id), let b = objects.rig.renderer.selectionBounds(for: id),
-                  !b.isEmpty, b.extents.x > 0.3, b.extents.y > 0.3 else { continue }
+            // Aim at the node's largest hit box (structures you stand under, like the roof, are
+            // hollow: only their legs and beams take clicks).
+            guard let entity = objects.rig.renderer.entity(for: id), let shape = objects.rig.renderer.hitShape(for: id),
+                  shape.kind == .boxes,
+                  let b = shape.boxes.max(by: { simd_reduce_add($0.extents) < simd_reduce_add($1.extents) }),
+                  b.extents.x > 0.3, b.extents.y > 0.3 else { continue }
             let centre = entity.convert(position: b.center, to: objects.rig.stageRoot)
             guard let point = project(centre, camera: objects.camera, size: size) else { continue }
-            tried3D += 1
-            if let hit = objects.nodeID(at: point, viewSize: size),
-               hit == id || editor.document.ancestorIDs(of: hit).contains(id) || editor.document.ancestorIDs(of: id).contains(hit) {
-                picked3D += 1
+            let related = { (hit: NodeID) in
+                hit == id || editor.document.ancestorIDs(of: hit).contains(id) || editor.document.ancestorIDs(of: id).contains(hit)
             }
-            if tried3D == 12 { break }
+            func name(_ n: NodeID) -> String { editor.document.node(n).map { "\($0.name) (\($0.kind.tag))" } ?? "?" }
+            guard let hit = objects.hit(at: point, viewSize: size) else {
+                print("      no hit for \(name(id))")
+                wrong += 1
+                continue
+            }
+            if related(hit.id) {
+                direct += 1
+            } else if hit.distance < simd_distance(objects.camera.position, centre) {
+                occluded += 1   // a nearer object is in front of the target's centre
+            } else {
+                print("      \(name(id)) at \(simd_distance(objects.camera.position, centre)) m: hit \(name(hit.id)) at \(hit.distance) m")
+                wrong += 1
+            }
+            if direct + occluded + wrong == 20 { break }
         }
-        check(tried3D > 0 && picked3D * 2 >= tried3D, "3D click picks the node under the pointer (\(picked3D) of \(tried3D); others are hidden behind nearer objects)")
+        check(direct > 0 && wrong == 0,
+              "3D click picks the node under the pointer (\(direct) direct, \(occluded) behind a nearer object, \(wrong) wrong)")
 
         // Plan view.
         let footprints = objects.planFootprints()

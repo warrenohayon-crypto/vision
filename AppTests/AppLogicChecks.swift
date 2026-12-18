@@ -36,6 +36,7 @@ struct AppLogicChecks {
         if let fixture = value(after: "--fixture") { try fixtureRoundTrip(URL(filePath: fixture), in: work) }
         orbitCamera()
         planGeometry()
+        gestures()
 
         print(failures == 0 ? "all checks passed" : "\(failures) check(s) failed")
         exit(failures == 0 ? 0 : 1)
@@ -181,5 +182,84 @@ struct AppLogicChecks {
         let fit = PlanViewTransform.fitting(min: [-10, -5], max: [10, 5], in: size, margin: 40)
         let a = fit.viewPoint([-10, -5], in: size), b = fit.viewPoint([10, 5], in: size)
         check(a.x >= 39.9 && b.x <= 960.1 && b.y >= 39.9 && a.y <= 560.1, "plan fit shows the whole box")
+    }
+
+    // MARK: Simultaneous gestures
+
+    static func gestures() {
+        let size = CGSize(width: 1000, height: 600)
+        let start = OrbitCamera(target: [0, 1, -6], yaw: 0.2, pitch: 0.4, distance: 20)
+
+        // iPad: one finger starts an orbit, a second finger lands and pinches. The orbit is
+        // dropped (not mixed into the pinch) and ignored until that finger lifts.
+        var g = GestureComposer<OrbitCamera>.camera
+        g.viewSize = size
+        var shown = g.update(.orbit, total: [80, 0], now: start)
+        check(shown.map { abs($0.yaw - start.yaw) > 0.1 } == true, "a one-finger drag orbits")
+        shown = g.update(.zoom, total: [log(2), 0], now: shown ?? start)
+        check(shown.map { abs($0.yaw - start.yaw) < 1e-6 && abs($0.distance - 10) < 1e-4 } == true,
+              "a pinch after a one-finger drag zooms from where the drag began, without its orbit")
+        check(g.update(.orbit, total: [200, 0], now: shown ?? start) == nil, "the first finger no longer orbits during the pinch")
+        let afterPinch = g.end(.zoom)
+        check(g.update(.orbit, total: [300, 0], now: afterPinch ?? start) == nil, "nor after the pinch, until it lifts")
+        g.end(.orbit)
+        check(!g.isActive, "all gestures ended")
+        let next = g.update(.orbit, total: [10, 0], now: afterPinch ?? start)
+        check(next.map { abs($0.distance - 10) < 1e-4 } == true, "the next drag starts from the zoomed camera")
+        g.end(.orbit)
+
+        // Mac: a trackpad pinch on its own doesn't stop the next mouse drag from orbiting.
+        var m = GestureComposer<OrbitCamera>.camera
+        m.viewSize = size
+        _ = m.update(.zoom, total: [log(1.5), 0], now: start)
+        let zoomed = m.end(.zoom) ?? start
+        check(m.update(.orbit, total: [50, 0], now: zoomed).map { abs($0.yaw - zoomed.yaw) > 0.1 } == true,
+              "a drag after a lone pinch orbits")
+        m.end(.orbit)
+
+        // iPad: a pinch whose first finger hadn't moved far enough to start the orbit: its late
+        // drag samples are ignored.
+        var late = GestureComposer<OrbitCamera>.camera
+        late.viewSize = size
+        let pinched = late.update(.zoom, total: [log(2), 0], now: start)
+        check(late.update(.orbit, total: [40, 0], now: pinched ?? start) == nil, "a drag that starts during a pinch doesn't orbit")
+        late.end(.zoom)
+        late.end(.orbit)
+        check(!late.isActive, "late gestures ended")
+
+        // iPad: a two-finger pan ends while one finger stays down: the pan is kept and the
+        // remaining finger doesn't turn the whole gesture into an orbit.
+        var h = GestureComposer<OrbitCamera>.camera
+        h.viewSize = size
+        _ = h.update(.orbit, total: [5, 0], now: start)
+        _ = h.update(.pan, total: [120, 0], now: start)
+        let panned = h.end(.pan)
+        var expected = start
+        expected.pan(by: [120, 0], viewHeight: 600)
+        check(panned.map { simd_distance($0.target, expected.target) < 1e-4 && abs($0.yaw - start.yaw) < 1e-6 } == true,
+              "a two-finger pan keeps its result when the fingers lift")
+        check(h.update(.orbit, total: [125, 0], now: panned ?? start) == nil, "the remaining finger doesn't orbit")
+        h.end(.orbit)
+
+        // Plan: pan and pinch at once compose instead of overwriting each other; when the pan
+        // ends, the pinch carries on from there.
+        var plan = GestureComposer<PlanViewTransform>.plan
+        plan.viewSize = size
+        let t0 = PlanViewTransform(center: [0, 0], scale: 20)
+        let anchor = CGPoint(x: 600, y: 200)
+        _ = plan.update(.dragPan, total: [100, 0], now: t0)
+        let both = plan.update(.zoom, total: [log(2), 0], anchor: anchor, now: t0)
+        var want = t0
+        want.pan(by: CGSize(width: 100, height: 0))
+        want.zoom(by: 2, around: anchor, in: size)
+        check(both == want, "plan pan and pinch at once both apply")
+        let afterPan = plan.end(.dragPan)
+        check(afterPan == want, "ending the pan keeps both")
+        let more = plan.update(.zoom, total: [log(3), 0], anchor: anchor, now: afterPan ?? t0)
+        want.zoom(by: 1.5, around: anchor, in: size)
+        check(more.map { abs($0.scale - want.scale) < 1e-9 && simd_distance($0.center, want.center) < 1e-9 } == true,
+              "the pinch carries on after the pan ends")
+        plan.end(.zoom)
+        check(!plan.isActive, "plan gestures ended")
     }
 }

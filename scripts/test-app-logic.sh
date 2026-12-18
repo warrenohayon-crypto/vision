@@ -3,7 +3,8 @@
 # (VisionStage/Document/*.swift, the viewport math) compiled with VisionStageCore and
 # AppTests/AppLogicChecks.swift into one macOS executable. Covers what the visionOS type-check
 # can't run: saving and reopening a `.vstage` through `StageFileDocument`'s own read and write
-# path (the code every platform uses), the orbit camera and the plan geometry.
+# path (the code every platform uses), the orbit camera, the plan geometry and the way
+# simultaneous gestures combine (the only check of the iPad multi-touch logic without an iPad).
 #
 # Usage: scripts/test-app-logic.sh [--keep <dir>]
 #   --keep <dir>  also leave the saved demo document at <dir>/Demo.vstage (to open it in the app).
@@ -37,6 +38,7 @@ xcrun -sdk macosx swiftc -parse-as-library -module-name AppLogicChecks -swift-ve
   $(find "$ROOT/VisionStage/Document" -name '*.swift') \
   "$ROOT/VisionStage/CatalogDisplay.swift" \
   "$ROOT/VisionStage/Viewport/OrbitCamera.swift" "$ROOT/VisionStage/Viewport/PlanGeometry.swift" \
+  "$ROOT/VisionStage/Viewport/GestureComposer.swift" \
   "$ROOT/AppTests/AppLogicChecks.swift"
 
 "$OUT/AppLogicChecks" --fixture "$CORE/Tests/Fixtures/v1/demo-rig.vstage" "$@"

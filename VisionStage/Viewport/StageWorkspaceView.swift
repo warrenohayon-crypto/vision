@@ -89,10 +89,8 @@ struct Stage3DView: View {
     let objects: ViewportObjects
     let frameRequest: Int
 
-    /// The camera when the current gesture started (each gesture works from it).
-    @State private var orbitStart: OrbitCamera?
-    @State private var zoomStart: OrbitCamera?
-    @State private var panStart: OrbitCamera?
+    /// Orbit, pan and pinch, combined (they can run at once on an iPad or a trackpad).
+    @State private var gestures = GestureComposer<OrbitCamera>.camera
     @State private var size = CGSize(width: 1, height: 1)
 
     private var aspect: Float { Float(size.width / max(size.height, 1)) }
@@ -109,48 +107,34 @@ struct Stage3DView: View {
         })
         .simultaneousGesture(DragGesture(minimumDistance: 3)
             .onChanged { value in
-                let t = SIMD2(Float(value.translation.width), Float(value.translation.height))
-                if panStart != nil { return }   // two fingers are panning (iPad)
-                let start = orbitStart ?? objects.camera
-                orbitStart = start
-                var camera = start
-                if Self.panModifierHeld {
-                    camera.pan(by: t, viewHeight: Float(size.height))
-                } else {
-                    camera.orbit(by: t)
-                }
-                objects.camera = camera
+                // Shift or Option turns a mouse drag into a pan (Mac).
+                update(Self.panModifierHeld ? .dragPan : .orbit, total: value.translation)
             }
-            .onEnded { _ in orbitStart = nil })
+            .onEnded { _ in
+                end(.orbit)
+                end(.dragPan)
+            })
         .simultaneousGesture(MagnifyGesture()
             .onChanged { value in
-                let start = zoomStart ?? objects.camera
-                zoomStart = start
-                var camera = objects.camera
-                camera.distance = start.distance
-                camera.zoom(by: Float(value.magnification))
-                objects.camera = camera
+                // A pinch cancels a one-finger orbit begun by its first finger (see GestureComposer).
+                update(.zoom, total: CGSize(width: log(max(value.magnification, 0.001)), height: 0))
             }
-            .onEnded { _ in zoomStart = nil })
+            .onEnded { _ in end(.zoom) })
         #if os(iOS)
         .gesture(TwoFingerPanGesture { translation in
-            // The first finger may have started an orbit: undo it, then pan from there.
-            if panStart == nil {
-                panStart = orbitStart ?? objects.camera
-            }
-            guard var camera = panStart else { return }
-            camera.distance = objects.camera.distance   // a pinch may run at the same time
-            camera.pan(by: SIMD2(Float(translation.width), Float(translation.height)), viewHeight: Float(size.height))
-            objects.camera = camera
+            // The first finger may have started an orbit: the composer drops it.
+            update(.pan, total: translation)
         } onEnded: {
-            panStart = nil
+            end(.pan)
         })
         #endif
         #if os(macOS)
         .onScrollWheel { delta, isTrackpad in
+            guard !gestures.isActive else { return }
             var camera = objects.camera
             if isTrackpad {
-                camera.pan(by: SIMD2(Float(-delta.width), Float(-delta.height)), viewHeight: Float(size.height))
+                // Two fingers on a trackpad: the stage follows the fingers, like the plan.
+                camera.pan(by: SIMD2(Float(delta.width), Float(delta.height)), viewHeight: Float(size.height))
             } else {
                 camera.zoom(by: exp(Float(delta.height) * 0.08))
             }
@@ -166,7 +150,17 @@ struct Stage3DView: View {
         .accessibilityLabel("Vue 3D de la scène")
     }
 
-    /// Shift or Option turns a mouse drag into a pan (Mac).
+    private func update(_ slot: GestureComposer<OrbitCamera>.Slot, total: CGSize) {
+        gestures.viewSize = size
+        if let camera = gestures.update(slot, total: SIMD2(total.width, total.height), now: objects.camera) {
+            objects.camera = camera
+        }
+    }
+
+    private func end(_ slot: GestureComposer<OrbitCamera>.Slot) {
+        if let camera = gestures.end(slot) { objects.camera = camera }
+    }
+
     private static var panModifierHeld: Bool {
         #if os(macOS)
         !NSEvent.modifierFlags.intersection([.shift, .option]).isEmpty
@@ -185,7 +179,8 @@ struct StagePlanView: View {
     let frameRequest: Int
 
     @State private var transform = PlanViewTransform()
-    @State private var gestureStart: PlanViewTransform?
+    /// Pan and pinch, combined (they can run at once on an iPad or a trackpad).
+    @State private var gestures = GestureComposer<PlanViewTransform>.plan
     @State private var size = CGSize(width: 1, height: 1)
     /// Bumped when the renderer finished pending work, so the outlines are redrawn.
     @State private var geometryVersion = 0
@@ -208,25 +203,16 @@ struct StagePlanView: View {
             editor.selectedID = PlanGeometry.pick(footprints, at: p, tolerance: 12 / transform.scale)
         })
         .simultaneousGesture(DragGesture(minimumDistance: 3)
-            .onChanged { value in
-                let start = gestureStart ?? transform
-                gestureStart = start
-                var t = start
-                t.pan(by: value.translation)
-                transform = t
-            }
-            .onEnded { _ in gestureStart = nil; objects.plan = transform })
+            .onChanged { value in update(.dragPan, total: SIMD2(value.translation.width, value.translation.height)) }
+            .onEnded { _ in end(.dragPan) })
         .simultaneousGesture(MagnifyGesture()
             .onChanged { value in
-                let start = gestureStart ?? transform
-                gestureStart = start
-                var t = start
-                t.zoom(by: value.magnification, around: value.startLocation, in: size)
-                transform = t
+                update(.zoom, total: SIMD2(log(max(value.magnification, 0.001)), 0), anchor: value.startLocation)
             }
-            .onEnded { _ in gestureStart = nil; objects.plan = transform })
+            .onEnded { _ in end(.zoom) })
         #if os(macOS)
         .onScrollWheel { delta, isTrackpad in
+            guard !gestures.isActive else { return }
             var t = transform
             if isTrackpad {
                 t.pan(by: delta)
@@ -245,6 +231,16 @@ struct StagePlanView: View {
         }
         .onChange(of: frameRequest) { fit() }
         .accessibilityLabel("Plan de la scène")
+    }
+
+    private func update(_ slot: GestureComposer<PlanViewTransform>.Slot, total: SIMD2<Double>, anchor: CGPoint = .zero) {
+        gestures.viewSize = size
+        if let t = gestures.update(slot, total: total, anchor: anchor, now: transform) { transform = t }
+    }
+
+    private func end(_ slot: GestureComposer<PlanViewTransform>.Slot) {
+        if let t = gestures.end(slot) { transform = t }
+        objects.plan = transform
     }
 
     private func fit() {

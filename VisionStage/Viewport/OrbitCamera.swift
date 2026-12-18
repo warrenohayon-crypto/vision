@@ -10,6 +10,7 @@
 //  from the audience (model −Y) toward the back of the stage (model +Y).
 //
 
+import CoreGraphics
 import Foundation
 import simd
 

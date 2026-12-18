@@ -95,10 +95,16 @@ final class ViewportObjects: ObservableObject {
 
     /// The scene node under `point` of a 3D view of `size` points, if any.
     func nodeID(at point: CGPoint, viewSize: CGSize) -> NodeID? {
+        hit(at: point, viewSize: viewSize)?.id
+    }
+
+    /// The nearest scene node under `point` of a 3D view of `size` points, and its distance from
+    /// the camera in metres.
+    func hit(at point: CGPoint, viewSize: CGSize) -> (id: NodeID, distance: Float)? {
         guard let ray = camera.ray(through: point, viewSize: viewSize), let realityScene = scene.scene else { return nil }
         let hits = realityScene.raycast(origin: ray.origin, direction: ray.direction, length: 2000, query: .all)
         for hit in hits.sorted(by: { $0.distance < $1.distance }) {
-            if let id = rig.nodeID(for: hit.entity) { return id }
+            if let id = rig.nodeID(for: hit.entity) { return (id, hit.distance) }
         }
         return nil
     }
