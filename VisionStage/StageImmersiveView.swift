@@ -24,7 +24,7 @@ struct StageImmersiveView: View {
         // Tap an element to select it in the control panel.
         .gesture(SpatialTapGesture().targetedToAnyEntity().onEnded { value in
             if let id = scene.elementID(for: value.entity) {
-                model.selectedElement = model.elements.first { $0.id == id }
+                model.selectedID = id
             }
         })
         // Drag an element across the floor to move it.
@@ -35,7 +35,6 @@ struct StageImmersiveView: View {
             element.position.x = (p.x * 10).rounded() / 10
             element.position.z = (p.z * 10).rounded() / 10
             model.updateElement(element)
-            if model.selectedElement?.id == id { model.selectedElement = element }
         })
     }
 }

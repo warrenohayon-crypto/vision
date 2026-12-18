@@ -12,7 +12,13 @@ class StageViewModel: ObservableObject {
     static let immersiveSpaceID = "StageSpace"
 
     @Published var elements: [StageElement] = []
-    @Published var selectedElement: StageElement?
+    @Published var selectedID: UUID?
+
+    /// The selected element, looked up live in `elements` so it is never stale.
+    var selectedElement: StageElement? {
+        guard let selectedID else { return nil }
+        return elements.first { $0.id == selectedID }
+    }
     @Published var isImmersiveSpaceOpen = false
     @Published var eventInfo = EventInfo()
     @Published var showAddSheet = false
@@ -141,12 +147,12 @@ class StageViewModel: ObservableObject {
                                    productID: product.id,
                                    quantity: quantity ?? (product.shape == .lineArrayBox ? 8 : 1))
         elements.append(element)
-        selectedElement = element
+        selectedID = element.id
     }
 
     func removeElement(_ element: StageElement) {
         elements.removeAll { $0.id == element.id }
-        if selectedElement?.id == element.id { selectedElement = nil }
+        if selectedID == element.id { selectedID = nil }
     }
 
     func updateElement(_ element: StageElement) {
@@ -158,10 +164,6 @@ class StageViewModel: ObservableObject {
     func toggleActive(_ element: StageElement) {
         if let index = elements.firstIndex(where: { $0.id == element.id }) {
             elements[index].isActive.toggle()
-        }
-        // Keep the open detail view in sync with the list.
-        if selectedElement?.id == element.id {
-            selectedElement?.isActive.toggle()
         }
     }
 }
