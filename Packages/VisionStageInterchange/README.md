@@ -49,9 +49,33 @@ cd Packages/VisionStageInterchange && swift build && swift test
 - **Layer placement:**
   - `.sourceLayers`: the file decides each node's layer.
   - `.newLayer` / `.existingLayer`: only new nodes go to the target; updated nodes keep their layer.
+  - Nodes without a usable layer go to a layer named after the file (or the `.newLayer` name). With `matchByName`, an existing layer of that name is reused, so re-importing a layerless OBJ/STL/glTF does not create a second layer.
   - A scene root that changes layer keeps its world height, compensating for the difference in layer elevation.
 - **User state:** with `preserveUserState` (the default), updated nodes, layers and classes keep their visibility and lock flags.
 - **Not changed by a merge:**
   - Nodes that are in the document but not in the fragment are kept.
   - Children of updated nodes keep their order; new nodes are appended.
   - The fragment's `info` and `units` are ignored.
+- **Known limits:**
+  - Re-import restores the file's hierarchy, so nodes the user regrouped in VisionStage are moved back out.
+  - Nodes deleted in the source stay in the document. Removing them needs provenance, such as a per-source tag; that is future work.
+
+## Notes for the next cards
+
+- **I-02 (MVR/GDTF):**
+  - Use `ZipArchive` for the MVR and the nested GDTFs.
+  - MVR meshes are bytes inside the archive, but `Importer` takes a URL. I-06 should expose a data-based mesh loader (GLB, 3DS) that I-02 calls directly.
+  - Use `SourceSpace.mvrScene` for the scene, `.gltf` for GLB and `.threeDSInMVR` for 3DS (R-01 §4.4). Add a report note when the bounds suggest a 1000× unit error.
+  - If GDTF fixture types gain mesh references, extend `MeshRecentring` and `FragmentNormalizer` to cover them (today they only walk node geometry items).
+- **I-04 (DXF):**
+  - Map `$INSUNITS` to a `LinearUnit`. With no `$INSUNITS` (R12), pass `fileUnit: nil` so the unit is "assumed" and the dialog asks.
+  - Derive IDs from handles with `DeterministicID`.
+  - The file name as the ID key collides for two different files with the same name and changes on rename. Consider a key the user can confirm on re-import.
+- **I-06 (generic 3D):**
+  - Build in source space, then call `FragmentNormalizer.convert`.
+  - FBX `UnitScaleFactor` and USD `metersPerUnit` must be read by hand (R-03 §4).
+  - The ID-key caveat from I-04 applies here too.
+- **I-08 (UI):**
+  - Show `report`, `report.bounds` and the `plan(for:).summary` before applying.
+  - `centreOnOrigin` and `centreOnFloor` recompute from the bounds, so a changed file shifts every root on re-import. Store `summary.originOffset` and pass `.translate(offset)` next time.
+- **Shared files:** every format card edits `Package.swift` (for dependencies such as GLTFKit2 and Assimp) and may add formats in `InterchangeFormat.knownFormats`. Keep those edits small to avoid merge conflicts.

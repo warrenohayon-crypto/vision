@@ -144,6 +144,11 @@ public struct ZipArchive: Sendable {
 
     static func inflate(_ compressed: Data, expectedSize: Int, name: String) throws -> Data {
         if expectedSize == 0 { return Data() }
+        // DEFLATE cannot expand more than about 1032:1; a larger claim is a corrupt or hostile
+        // header, and allocating it could exhaust memory.
+        guard expectedSize <= compressed.count * 1032 + 1024 else {
+            throw ZipError.corrupt("\(name) claims an impossible size (\(expectedSize) bytes from \(compressed.count))")
+        }
         var out = Data(count: expectedSize)
         let written = out.withUnsafeMutableBytes { dst -> Int in
             compressed.withUnsafeBytes { src -> Int in

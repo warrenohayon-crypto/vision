@@ -102,6 +102,50 @@ struct MergeTests {
         }
     }
 
+    @Test func reimportingALayerlessFragmentReusesItsLayer() throws {
+        // OBJ/STL/glTF-style content has no layers: the first import puts it on a layer named
+        // after the file; a re-import must not create another one or move the nodes.
+        var fragment = StageDocument()
+        let a = try fragment.add(StageNode(name: "A", kind: .group))
+        let b = try fragment.add(StageNode(name: "B", kind: .group), under: a)
+        for placement in [LayerPlacement.sourceLayers, .newLayer(name: "Venue")] {
+            let options = ImportOptions(layerPlacement: placement)
+            var doc = try SampleDocuments.demoRig()
+            _ = try ImportMergeCommand(fragment: fragment, options: options, sourceName: "chair.obj").apply(to: &doc)
+            let layerCount = doc.layers.count
+            let layer = doc.node(a)?.layerID
+            let again = ImportMergeCommand(fragment: fragment, options: options, sourceName: "chair.obj")
+            #expect(try again.plan(for: doc).isNoOp, "\(placement)")
+            // A changed file with one new node goes to the same layer, not a second one.
+            var grown = fragment
+            let c = try grown.add(StageNode(name: "C", kind: .group))
+            _ = try ImportMergeCommand(fragment: grown, options: options, sourceName: "chair.obj").apply(to: &doc)
+            #expect(doc.layers.count == layerCount, "\(placement)")
+            #expect(doc.node(c)?.layerID == layer)
+            #expect(doc.node(b)?.layerID == layer)
+            #expect(doc.validate().isEmpty)
+        }
+    }
+
+    @Test func anExistingNodeWithoutALayerGetsTheTargetLayer() throws {
+        // A node that was symbol content (no layer) becomes a scene root in the new file.
+        var doc = StageDocument()
+        let symbol = SymbolDefinition(name: "S")
+        try doc.addSymbol(symbol)
+        let content = StageNode(name: "Part", kind: .group)
+        try doc.insert(content, into: .symbol(symbol.id))
+        var fragment = StageDocument()
+        try fragment.addSymbol(SymbolDefinition(id: symbol.id, name: "S"))
+        try fragment.add(StageNode(id: content.id, name: "Part", kind: .group))
+        let layerID = LayerID()
+        let command = ImportMergeCommand(fragment: fragment, options: ImportOptions(layerPlacement: .newLayer(name: "New")),
+                                         sourceName: "x", newLayerID: layerID)
+        let (after, _) = try applyUndoRedo(command, to: doc)
+        #expect(after.node(content.id)?.parent == .scene)
+        #expect(after.node(content.id)?.layerID == layerID)
+        #expect(after.layer(layerID) != nil)
+    }
+
     @Test func reimportWithoutPreservingUserStateTakesTheFilesFlags() throws {
         var doc = StageDocument()
         _ = try ImportMergeCommand(fragment: try F.make(), sourceName: "a").apply(to: &doc)
@@ -165,11 +209,11 @@ struct MergeTests {
         let rig = try SampleDocuments.demoRig()
         let fragment = try F.make()
         let layerID = LayerID()
-        let command = ImportMergeCommand(fragment: fragment, options: ImportOptions(layerPlacement: .newLayer(name: "Venue")),
+        let command = ImportMergeCommand(fragment: fragment, options: ImportOptions(layerPlacement: .newLayer(name: "Imported venue")),
                                          sourceName: "venue.dxf", newLayerID: layerID)
         let (doc, _) = try applyUndoRedo(command, to: rig)
         #expect(doc.layers.count == rig.layers.count + 1)
-        #expect(doc.layers.last == DesignLayer(id: layerID, name: "Venue"))
+        #expect(doc.layers.last == DesignLayer(id: layerID, name: "Imported venue"))
         for id in fragment.sceneNodeIDs() { #expect(doc.node(id)?.layerID == layerID) }
         // The rigging layer had elevation 6; the truss keeps its world height on the new layer.
         let fw = fragment.worldTransforms(), dw = doc.worldTransforms()

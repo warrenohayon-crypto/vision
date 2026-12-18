@@ -107,10 +107,13 @@ private struct MergePlanner {
     // Resolved tables (the document's after the table edit).
     var layers: [DesignLayer] = []
     var classes: IDTable<StageClass> = IDTable()
-    var createsNewLayer = false
+    /// Where nodes go that the placement sends to "the target": the existing layer, a document
+    /// layer with the new layer's name (so a re-import reuses it), or ``ImportMergeCommand/newLayerID``.
+    var targetLayerID: LayerID
 
     init(command: ImportMergeCommand, document: StageDocument) {
         self.command = command; self.document = document; self.fragment = command.fragment
+        self.targetLayerID = command.newLayerID
     }
 
     mutating func run() throws -> ImportMergePlan {
@@ -179,13 +182,21 @@ private struct MergePlanner {
                 }
             }
         }
-        // The new layer is added if any new scene node lands on it (decided below, before nodes).
-        createsNewLayer = needsNewLayer()
-        if createsNewLayer {
+        // The target layer: given, or found by name, or created if some scene node lands on it.
+        switch options.layerPlacement {
+        case .existingLayer(let id):
+            targetLayerID = id
+        case .sourceLayers, .newLayer:
             let name: String
             if case .newLayer(let n) = options.layerPlacement { name = n } else { name = command.sourceName }
-            layers.append(DesignLayer(id: command.newLayerID, name: name))
-            summary.addedLayers.append(command.newLayerID)
+            if options.matchByName, let match = layers.first(where: { $0.name == name }) {
+                targetLayerID = match.id
+            } else if fragment.sceneNodeIDs().contains(where: { id in
+                fragment.node(id).map { sceneLayer(for: $0, existing: document.node(id)) == nil } ?? false
+            }) {
+                layers.append(DesignLayer(id: command.newLayerID, name: name))
+                summary.addedLayers.append(command.newLayerID)
+            }
         }
         if layers != document.layers { edit.layers = layers }
 
@@ -231,18 +242,13 @@ private struct MergePlanner {
         }
     }
 
-    /// Whether some new scene node will be placed on ``ImportMergeCommand/newLayerID``.
-    func needsNewLayer() -> Bool {
-        let newSceneNodes = fragment.sceneNodeIDs().filter { !document.contains($0) }
-        switch options.layerPlacement {
-        case .existingLayer: return false
-        case .newLayer: return !newSceneNodes.isEmpty
-        case .sourceLayers:
-            // Any scene node (new or updated) whose layer resolves to nothing.
-            return fragment.sceneNodeIDs().contains { id in
-                resolvedSourceLayer(fragment.node(id)?.layerID) == nil
-            }
-        }
+    /// The layer a fragment scene node ends up on, or nil for the target layer.
+    /// - `.sourceLayers`: the file's layer (after name mapping); if it has none, an updated node
+    ///   keeps its current layer and a new one goes to the target.
+    /// - `.newLayer` / `.existingLayer`: an updated node keeps its layer; a new one goes to the target.
+    func sceneLayer(for source: StageNode, existing: StageNode?) -> LayerID? {
+        if case .sourceLayers = options.layerPlacement, let resolved = resolvedSourceLayer(source.layerID) { return resolved }
+        return existing?.layerID
     }
 
     /// For ``LayerPlacement/sourceLayers``: the document layer a fragment layer ID ends up as,
@@ -304,14 +310,7 @@ private struct MergePlanner {
             let l = resolvedSourceLayerForContent(node.layerID)
             node.layerID = l
         } else {
-            switch options.layerPlacement {
-            case .sourceLayers:
-                node.layerID = resolvedSourceLayer(source.layerID) ?? command.newLayerID
-            case .newLayer:
-                node.layerID = existing?.layerID ?? command.newLayerID
-            case .existingLayer(let target):
-                node.layerID = existing?.layerID ?? target
-            }
+            node.layerID = sceneLayer(for: source, existing: existing) ?? targetLayerID
         }
         // A scene root keeps its world height when it changes layer (elevation differs).
         if parent == .scene {

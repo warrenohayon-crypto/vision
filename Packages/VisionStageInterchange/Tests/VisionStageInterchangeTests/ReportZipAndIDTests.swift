@@ -116,6 +116,17 @@ struct ZipTests {
         #expect(throws: ZipArchive.ZipError.unsupported("compression method 12 in a.txt")) { try ZipArchive(data: bzip).read(named: "a.txt") }
     }
 
+    @Test func rejectsImpossibleUncompressedSizesBeforeAllocating() throws {
+        var writer = ZipWriter()
+        try writer.add("a.txt", Data(String(repeating: "abc", count: 100).utf8))
+        var zip = try writer.finish()
+        let cd = try #require(Self.centralDirectoryOffset(zip))
+        #expect(zip[cd + 10] == 8)
+        // Claim ~4 GB uncompressed from a few compressed bytes.
+        for i in 0..<4 { zip[cd + 24 + i] = 0xFE }
+        #expect(throws: ZipArchive.ZipError.self) { try ZipArchive(data: zip).read(named: "a.txt") }
+    }
+
     @Test func detectionSeesWrittenArchivesAsZip() throws {
         var writer = ZipWriter()
         try writer.add("GeneralSceneDescription.xml", Data("<GeneralSceneDescription/>".utf8))
