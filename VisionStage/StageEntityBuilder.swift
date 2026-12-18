@@ -38,17 +38,28 @@ enum StageEntityBuilder {
         }
         container.addChild(model)
 
-        // Collision box around the visible geometry (beams excluded would be
-        // nicer, but bounds keep the hit target generous and cheap).
+        // Collision. Structures you can stand under or inside (roofs, tents,
+        // big decks) get one box per part so taps on fixtures inside reach
+        // the fixture; everything else gets one box around the visible geometry.
         let bounds = model.visualBounds(relativeTo: container)
         let hasBeam = element.type == .lighting || element.type == .sfx
-        let size = hasBeam
-            ? SIMD3(spec.width, spec.height, spec.depth) * element.scale
-            : bounds.extents
-        let hitSize = simd_clamp(size, SIMD3(repeating: 0.15), SIMD3(30, 12, 30))
-        container.components.set(CollisionComponent(shapes: [
-            .generateBox(size: hitSize).offsetBy(translation: hitCenter(bounds, element: element, spec: spec))
-        ]))
+        let parts = !hasBeam && isStructural(spec, scale: element.scale)
+            ? partBounds(of: model, in: container, scale: element.scale) : []
+        if !parts.isEmpty {
+            let minSize = SIMD3<Float>(repeating: minPartThickness * element.scale)
+            container.components.set(CollisionComponent(shapes: parts.map { part in
+                .generateBox(size: simd_max(part.extents, minSize))
+                    .offsetBy(translation: part.center)
+            }))
+        } else {
+            let size = hasBeam
+                ? SIMD3(spec.width, spec.height, spec.depth) * element.scale
+                : bounds.extents
+            let hitSize = simd_clamp(size, SIMD3(repeating: 0.15), SIMD3(30, 12, 30))
+            container.components.set(CollisionComponent(shapes: [
+                .generateBox(size: hitSize).offsetBy(translation: hitCenter(bounds, element: element, spec: spec))
+            ]))
+        }
         container.components.set(InputTargetComponent())
         container.components.set(HoverEffectComponent())
 
@@ -63,6 +74,70 @@ enum StageEntityBuilder {
         label.position = [-lb.center.x, topY, 0]
         container.addChild(label)
         return container
+    }
+
+    // MARK: Structural hit boxes
+
+    /// Shapes larger than this in two axes are treated as structures.
+    static let structuralSpan: Float = 4
+    /// A part (leg, tower, beam) is at most this thick in two of its axes.
+    private static let maxPartThickness: Float = 1.0
+    /// Thin parts (tent poles) are padded to at least this size so they stay tappable.
+    private static let minPartThickness: Float = 0.15
+    /// Gap allowed between child bounds that still count as touching.
+    private static let touchTolerance: Float = 0.05
+
+    /// Roof systems, mobile stages, tents, and anything over `structuralSpan`
+    /// in two axes enclose other elements, so a single box would swallow taps.
+    /// Uses the product's own size, not the visual bounds, so light beams and
+    /// projector cones don't count.
+    static func isStructural(_ spec: ModelSpec, scale: Float) -> Bool {
+        switch spec.shape {
+        case .roofSystem, .mobileStage, .tent:
+            return true
+        default:
+            let e = SIMD3(spec.width, spec.height, spec.depth) * scale
+            return [e.x, e.y, e.z].filter { $0 > structuralSpan }.count >= 2
+        }
+    }
+
+    /// One bounding box per structural part, built from the model's child
+    /// entities: touching children (a tower's chords and lacing, a leg and its
+    /// base plate) merge as long as the result stays a leg- or beam-like part,
+    /// so the space between legs and under the top grid stays empty.
+    /// Thresholds are in model units, so they grow with `scale`.
+    static func partBounds(of model: Entity, in container: Entity, scale: Float = 1) -> [BoundingBox] {
+        var parts: [BoundingBox] = []
+        for child in model.children {
+            var current = child.visualBounds(relativeTo: container)
+            guard !current.isEmpty else { continue }
+            var i = 0
+            while i < parts.count {
+                if canMerge(parts[i], current, scale: scale) {
+                    current = current.union(parts[i])
+                    parts.remove(at: i)
+                    i = 0   // the grown part may now touch earlier ones
+                } else {
+                    i += 1
+                }
+            }
+            parts.append(current)
+        }
+        return parts
+    }
+
+    private static func canMerge(_ a: BoundingBox, _ b: BoundingBox, scale: Float) -> Bool {
+        let t = SIMD3<Float>(repeating: touchTolerance * scale)
+        // Details lying on a part (deck seams, LED nosing) are absorbed.
+        if contains(a, b, tolerance: t) || contains(b, a, tolerance: t) { return true }
+        let touching = all(a.min - t .<= b.max) && all(b.min - t .<= a.max)
+        guard touching else { return false }
+        let e = a.union(b).extents
+        return [e.x, e.y, e.z].filter { $0 > maxPartThickness * scale }.count <= 1
+    }
+
+    private static func contains(_ outer: BoundingBox, _ inner: BoundingBox, tolerance t: SIMD3<Float>) -> Bool {
+        all(outer.min - t .<= inner.min) && all(inner.max .<= outer.max + t)
     }
 
     /// Keep the hit box on the physical object, not on long light beams.

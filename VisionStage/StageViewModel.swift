@@ -32,7 +32,8 @@ class StageViewModel: ObservableObject {
 
         var rig: [StageElement] = []
         func put(_ id: String, _ x: Float, _ y: Float, _ z: Float, rot: Float = 0,
-                 qty: Int = 1, color: StageElement.ElementColor = .white, name: String? = nil) {
+                 qty: Int = 1, color: StageElement.ElementColor = .white, name: String? = nil,
+                 locked: Bool = false) {
             guard let p = ProductLibrary.product(id: id) else {
                 // Unknown ID: log it and show a visible placeholder instead of
                 // crashing (Debug) or silently dropping the item (Release).
@@ -47,12 +48,13 @@ class StageViewModel: ObservableObject {
             }
             rig.append(StageElement(name: name ?? p.model, type: p.elementType,
                                     position: [x, y, z], rotation: rot, scale: 1,
-                                    color: color, isActive: true, notes: "", productID: p.id, quantity: qty))
+                                    color: color, isActive: true, notes: "", productID: p.id, quantity: qty,
+                                    isLocked: locked))
         }
 
         // Stage, roof & wings (stage front edge at z = -3, deck height 1.5 m)
-        put("generique-scene-12-10-m-h150", 0, 0, -8, color: .blue, name: "Scène principale 12×10")
-        put("prolyte-st-roof-14-12-m", 0, 0, -8, name: "Toit de scène 14×12")
+        put("generique-scene-12-10-m-h150", 0, 0, -8, color: .blue, name: "Scène principale 12×10", locked: true)
+        put("prolyte-st-roof-14-12-m", 0, 0, -8, name: "Toit de scène 14×12", locked: true)
         put("generique-escalier-h160-cm", -5.5, 0, -12.5, rot: 90, name: "Escalier jardin")
 
         // Video
@@ -98,7 +100,7 @@ class StageViewModel: ObservableObject {
         put("magicfx-co2-jet", 3, 1.5, -3.6, name: "CO2 D")
 
         // FOH
-        put("generique-regie-foh-3-3-m", 0, 0, 7, name: "Régie façade")
+        put("generique-regie-foh-3-3-m", 0, 0, 7, name: "Régie façade", locked: true)
         put("digico-sd7-quantum", -0.8, 0, 7, name: "Console son")
         put("ma-lighting-grandma3-full-size", 0.9, 0, 7, name: "Console lumière")
         put("robert-juliat-cyrano-2500", -2.5, 0, 8, name: "Poursuite 1")

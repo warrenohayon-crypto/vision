@@ -339,6 +339,7 @@ struct ElementDetailView: View {
                     }
                 }
                 Toggle("Actif", isOn: $element.isActive)
+                Toggle("Verrouillé (sélection seule, pas de déplacement)", isOn: $element.isLocked)
             }
 
             Section("Position 3D") {
