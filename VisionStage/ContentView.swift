@@ -110,10 +110,7 @@ struct SidebarView: View {
     @EnvironmentObject var model: StageViewModel
 
     var body: some View {
-        List(selection: Binding(
-            get: { model.selectedElement?.id },
-            set: { id in model.selectedElement = model.elements.first(where: { $0.id == id }) }
-        )) {
+        List(selection: $model.selectedID) {
             ForEach(StageElement.ElementType.allCases, id: \.self) { type in
                 let filtered = model.elements.filter { $0.type == type }
                 if !filtered.isEmpty {
@@ -177,11 +174,34 @@ struct DetailView: View {
     @EnvironmentObject var model: StageViewModel
 
     var body: some View {
-        if let binding = Binding(unwrapping: $model.selectedElement) {
-            ElementDetailView(element: binding)
+        if let id = model.selectedID,
+           let index = model.elements.firstIndex(where: { $0.id == id }) {
+            ElementDetailView(element: elementBinding(index: index, id: id))
+                .id(id)
         } else {
             StageOverviewView()
         }
+    }
+
+    /// A binding into `model.elements` at `index`. It re-checks the ID on every
+    /// access, so a deletion or reorder never reads or writes the wrong element.
+    private func elementBinding(index: Int, id: UUID) -> Binding<StageElement> {
+        let fallback = model.elements[index]
+        return Binding(
+            get: {
+                if model.elements.indices.contains(index), model.elements[index].id == id {
+                    return model.elements[index]
+                }
+                return model.elements.first { $0.id == id } ?? fallback
+            },
+            set: { newValue in
+                if model.elements.indices.contains(index), model.elements[index].id == id {
+                    model.elements[index] = newValue
+                } else if let i = model.elements.firstIndex(where: { $0.id == id }) {
+                    model.elements[i] = newValue
+                }
+            }
+        )
     }
 }
 
@@ -389,9 +409,6 @@ struct ElementDetailView: View {
             }
         }
         .navigationTitle(element.name)
-        .onChange(of: element) { _, newValue in
-            model.updateElement(newValue)
-        }
     }
 }
 
@@ -486,19 +503,6 @@ struct EventInfoSheet: View {
             }
         }
         .frame(minWidth: 400, minHeight: 450)
-    }
-}
-
-// MARK: - Utility
-
-extension Binding {
-    /// Turns a `Binding<Value?>` into a `Binding<Value>` while the value is non-nil.
-    init?(unwrapping base: Binding<Value?>) {
-        guard let value = base.wrappedValue else { return nil }
-        self.init(
-            get: { base.wrappedValue ?? value },
-            set: { base.wrappedValue = $0 }
-        )
     }
 }
 
