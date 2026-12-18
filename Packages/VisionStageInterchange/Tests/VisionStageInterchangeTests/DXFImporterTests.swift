@@ -9,9 +9,9 @@ struct DXFSampleTests {
     /// LINE entities after block expansion, compared with ezdxf's `virtual_entities` (ends and
     /// layer). ezdxf keeps layer `0` on block content; we apply AutoCAD's layer-0 rule (content
     /// takes the insert's layer), so a truth layer of `0` accepts any layer.
-    func checkFlatLines(_ result: ImportResult, truth: [String: Any], scale: Double, excludeDimensions: Bool = true) {
+    func checkFlatLines(_ result: ImportResult, truth: [String: Any], scale: Double) {
         let flat = FlatGeometry(result.fragment)
-        let ours = flat.polylines.filter { $0.isLine && $0.nodeName == "Line" && !(excludeDimensions && $0.underDimension) }
+        let ours = flat.polylines.filter { $0.isLine && $0.nodeName == "Line" }
         let expected = truth["flat_lines"] as! [[String: Any]]
         #expect(ours.count == expected.count, "LINE count after expansion")
         let layerNames = Dictionary(uniqueKeysWithValues: result.fragment.layers.map { ($0.id, $0.name) })
@@ -165,6 +165,12 @@ struct DXFEntityTests {
             let origin = world[n.id]!.translation
             #expect(simd_distance(origin, (t["insert"] as! [Any]).vector * 0.001) < 1e-9, "\(handle) position")
         }
+        // Orientation: TEXT rotated 30°, MTEXT 45° (group 50 is degrees in practice).
+        for (handle, degrees) in [("B6", 30.0), ("B8", 45.0)] {
+            let n = try #require(node(handle: handle))
+            let x = world[n.id]!.apply(toVector: SIMD3(1, 0, 0))
+            #expect(simd_distance(simd_normalize(x), SIMD3(cos(degrees * .pi / 180), sin(degrees * .pi / 180), 0)) < 1e-9, "\(handle) rotation")
+        }
         let annotations = doc.nodes.values.compactMap { n -> String? in if case .annotation(let a) = n.kind { a.text } else { nil } }
         #expect(annotations.contains("Bühne 12° ☀"))
         #expect(annotations.contains("Line one\nLine two/three red"))
@@ -212,7 +218,8 @@ struct DXFEntityTests {
         let dim = try #require(doc.nodes.values.first { $0.name == "Dimension" })
         #expect(dim.kind == .group)
         #expect(dim.childIDs.count >= 3)
-        #expect(report.tally("entity.DIMENSION").approximated == 1)
+        #expect(report.tally("entity.DIMENSION").approximated == 2)
+        // Their lines (including the mirrored one) are checked against ezdxf in blockExpansionMatchesEzdxf.
         // Content on layer 0 takes the dimension's layer.
         let curves = doc.layers.first { $0.name == "CURVES" }!.id
         #expect(dim.childIDs.allSatisfy { doc.node($0)?.layerID != nil })
@@ -220,11 +227,12 @@ struct DXFEntityTests {
     }
 
     @Test func reportListsWhatWasSkipped() {
-        #expect(report.tally("entity.POINT").lost >= 1)   // plus the dimension's definition points
+        #expect(report.tally("entity.POINT").lost == 1)   // a dimension's definition points are not reported
         #expect(report.tally("entity.XLINE").lost == 1)
         #expect(report.tally("paperSpace").lost >= 1)
         #expect(report.tally("entity.ELLIPSE").approximated == 2)
         #expect(report.tally("entity.HATCH").converted == 1)
+        #expect(report.tally("entity.HATCH").lost == 0)
         #expect(report.tally("entity.HATCH").approximated == 1)
         #expect(report.tally("entity.SPLINE").converted == 4)
         #expect(report.tally("entity.SPLINE").approximated == 2)   // the rational and the non-planar one
@@ -427,7 +435,10 @@ struct DXFMalformedTests {
     }
 
     @Test func badReferencesAreReportedNotFatal() throws {
-        let blocks = DXFBuilder.record("BLOCK", [(2, "LOOP"), (70, 0), (10, 0), (20, 0), (30, 0)])
+        let blocks = DXFBuilder.record("BLOCK", [(2, "LOOP2"), (70, 0), (10, 0), (20, 0), (30, 0)])
+            + DXFBuilder.record("LINE", [(5, "29"), (8, "0"), (10, 0), (20, 0), (11, 1), (21, 0)])
+            + DXFBuilder.record("ENDBLK", [])
+            + DXFBuilder.record("BLOCK", [(2, "LOOP"), (70, 0), (10, 0), (20, 0), (30, 0)])
             + DXFBuilder.record("LINE", [(5, "30"), (8, "0"), (10, 0), (20, 0), (11, 1), (21, 0)])
             + DXFBuilder.record("INSERT", [(5, "31"), (8, "0"), (2, "LOOP"), (10, 1), (20, 0)])
             + DXFBuilder.record("ENDBLK", [])
@@ -440,6 +451,10 @@ struct DXFMalformedTests {
             + DXFBuilder.record("SPLINE", [(5, "45"), (8, "0"), (71, 3), (72, 99), (73, 2), (40, 0), (10, 1), (20, 1)])
             + DXFBuilder.record("3DSOLID", [(5, "46"), (8, "0"), (1, "acis")])
             + DXFBuilder.record("HATCH", [(5, "47"), (8, "0"), (70, 1), (91, 5), (92, 2), (93, 1000)])
+            + DXFBuilder.record("INSERT", [(5, "48"), (8, "0"), (2, "LOOP2"), (10, 0), (20, 0), (41, 0), (66, 1)])
+            + DXFBuilder.record("ATTRIB", [(5, "49"), (8, "0"), (10, 1), (20, 1), (40, 1), (1, "x"), (2, "TAG")])
+            + DXFBuilder.record("SEQEND", [])
+            + DXFBuilder.record("LINE", [(5, "50"), (8, "0"), (10, ""), (20, "  "), (11, 3), (21, 4)])   // blank values
         let r = try DXFBuilder.importText(DXFBuilder.file(blocks: blocks, entities: entities))
         #expect(r.fragment.validate().isEmpty)
         #expect(r.report.tally("entity.INSERT").lost == 2)   // recursion inside LOOP, and MISSING
@@ -447,8 +462,14 @@ struct DXFMalformedTests {
         #expect(r.report.tally("entity.3DSOLID").lost == 1)
         #expect(r.report.tally("entity.MESH").lost == 1)
         for node in r.fragment.nodes.values {
-            #expect(node.transform.matrix.columns.3.x.isFinite)
+            #expect(node.transform.matrix.columns.0.x.isFinite && node.transform.matrix.columns.3.x.isFinite)
         }
+        #expect(r.report.messages.contains { $0.text.contains("zero scale") })
+        // A blank value reads as 0 instead of swallowing the next line.
+        let blank = try #require(r.fragment.nodes.values.first { $0.foreignData["dxf.handle"] == "50" })
+        guard case .line(let a, let b)? = blank.kind.geometry?.curves?.curves.first else { Issue.record("not a line"); return }
+        #expect(a == .zero)
+        #expect(b == SIMD2(3, 4) * 0.001)
     }
 }
 
@@ -458,6 +479,20 @@ struct DXFTextTests {
         #expect(DXFText.decodeSpecialCodes("45%%d %%c20 %%p1 100%%% %%169") == "45° ⌀20 ±1 100% ©")
         #expect(DXFText.decodeUnicodeEscapes("B\\U+00FChne \\U+2600") == "Bühne ☀")
         #expect(DXFText.plainMText("{\\fArial|b1;Bold}\\PNext\\~line \\Sa^b; \\\\ \\{x\\}") == "Bold\nNext\u{00A0}line a/b \\ {x}")
+    }
+
+    @Test func numberParsing() {
+        func parse(_ s: String) -> Double {
+            var bytes = Array(s.utf8) + [10, 0]
+            return bytes.withUnsafeMutableBufferPointer { DXFTokens.parseDouble($0.baseAddress!, 0, s.utf8.count) }
+        }
+        for s in ["0", "1.5", "-2.25", "+3", " 12000.0", "1e-3", "6.02E23", "1187.9385241571817", "0.1", "-0.000123456789012345678901",
+                  "123456789012345678901234", "4.9e-324", "1.7976931348623157e308"] {
+            #expect(parse(s) == Double(s.trimmingCharacters(in: .whitespaces)), "\(s)")
+        }
+        #expect(parse("") == 0)
+        #expect(parse("abc") == 0)
+        #expect(parse("1,5") == 1)   // decimal commas are not DXF
     }
 
     @Test func tokenizerHandlesLineEndingsAndPadding() {

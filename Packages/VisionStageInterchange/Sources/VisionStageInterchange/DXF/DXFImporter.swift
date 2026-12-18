@@ -54,6 +54,9 @@ public struct DXFImporter: Importer {
     public static func importData(_ data: Data, fileName: String, format: InterchangeFormat = .dxf,
                                   options: ImportOptions = ImportOptions(),
                                   progress: ProgressReporter = .none) throws -> ImportResult {
+        guard data.count < Int(Int32.max) else {
+            throw InterchangeError.unsupported("DXF files larger than 2 GB")
+        }
         let readProgress = progress.subrange(0...0.3)
         let tokens = try DXFTokens.tokenize(data) { try readProgress.report($0 * 0.8, phase: "Reading DXF") }
         guard !tokens.pairs.isEmpty else {
@@ -116,6 +119,8 @@ private struct DXFContainer {
     var key: String
     /// Block names being expanded, for cycle detection.
     var stack: [String] = []
+    /// Content of a dimension block (its definition POINTs are not drawn).
+    var isDimension = false
 }
 
 private struct FaceBatch {
@@ -385,7 +390,7 @@ private final class DXFConverter {
         switch type {
         case "LINE": try line(v, in: c)
         case "POINT":
-            report.lost("entity.POINT", message: "Points are not imported", source: v.handle)
+            if !c.isDimension { report.lost("entity.POINT", message: "Points are not imported", source: v.handle) }
         case "CIRCLE":
             let centre = v.point(10)
             try addCurves(v, type: type, name: "Circle", curves: [.circle(center: SIMD2(centre.x, centre.y) * s, radius: v.double(40, default: 0) * s)],
@@ -651,7 +656,8 @@ private final class DXFConverter {
             x = simd_length(projected) > 1e-12 ? simd_normalize(projected) : DXFGeometry.ocsBasis(z).columns.0
         } else {
             let basis = DXFGeometry.ocsBasis(z)
-            let angle = v.double(50, default: 0)   // radians for MTEXT
+            // Degrees, as AutoCAD writes it (the DXF reference says radians; ezdxf documents the error).
+            let angle = v.double(50, default: 0) * .pi / 180
             x = basis.columns.0 * cos(angle) + basis.columns.1 * sin(angle)
         }
         let frame = DXFGeometry.matrix(simd_double3x3(columns: (x, simd_cross(z, x), z)), v.point(10))
@@ -696,7 +702,11 @@ private final class DXFConverter {
             return
         }
         let ins = v.point(10)
-        let scale = SIMD3(v.double(41, default: 1), v.double(42, default: 1), v.double(43, default: 1))
+        var scale = SIMD3(v.double(41, default: 1), v.double(42, default: 1), v.double(43, default: 1))
+        if scale.x == 0 || scale.y == 0 || scale.z == 0 {
+            report.approximated("entity.INSERT", count: 0, message: "Insert of “\(name)” has a zero scale; 1 was used instead", source: v.handle)
+            scale = SIMD3(scale.x == 0 ? 1 : scale.x, scale.y == 0 ? 1 : scale.y, scale.z == 0 ? 1 : scale.z)
+        }
         let placement = DXFGeometry.ocsFrame(extrusion: v.extrusion, elevation: 0) * DXFGeometry.translation(ins)
             * DXFGeometry.rotationZ(degrees: v.double(50, default: 0))
         let columns = max(1, v.int(70) ?? 1), rows = max(1, v.int(71) ?? 1)
@@ -788,10 +798,18 @@ private final class DXFConverter {
         }
         let key = entityKey(v, type: type, in: c)
         let layer = resolveLayer(v, in: c)
-        let frame = DXFGeometry.ocsFrame(extrusion: v.extrusion, elevation: 0)
+        // The block content lies in the dimension's OCS at the text's elevation (as ezdxf's
+        // virtual_entities), moved by the optional insertion point (12/22/32, OCS).
+        let extrusion = v.extrusion
+        var frame = DXFGeometry.isDefaultExtrusion(extrusion)
+            ? matrix_identity_double4x4 : DXFGeometry.ocsFrame(extrusion: extrusion, elevation: v.point(11).z)
+        if v.hasCode(12) {
+            frame = DXFGeometry.translation(DXFGeometry.ocsBasis(extrusion) * v.point(12)) * frame
+        }
         let id = try addNode(v, key: key, name: "Dimension", kind: .group, transform: placeInstance(frame, in: c), in: c)
-        let inner = DXFContainer(parent: .node(id), base: block.base, idPath: c.idPath + [key], inSymbol: c.inSymbol, layerZero: layer,
+        var inner = DXFContainer(parent: .node(id), base: block.base, idPath: c.idPath + [key], inSymbol: c.inSymbol, layerZero: layer,
                                  byBlockColour: resolvedBlockColour(v, in: c), key: "inline:\(id)", stack: c.stack + [name.uppercased()])
+        inner.isDimension = true
         for r in block.entities { try convert(r, in: inner) }
         report.approximated("entity.\(type)", message: "Dimensions are imported as their drawn geometry (lines, arrows, text), not as editable dimensions", source: v.handle)
     }
@@ -877,8 +895,14 @@ private final class DXFConverter {
                         let ccw = (takeInt(73) ?? 1) != 0
                         let (start, end) = ccw ? (a0, a1) : (360 - a1, 360 - a0)
                         let full = abs(abs(end - start) - 360) < 1e-9
+                        // 50/51 are angles from the major axis; convert to ellipse parameters (as ezdxf).
+                        func param(_ degrees: Double) -> Double {
+                            let a = degrees * .pi / 180
+                            return atan2(sin(a) / max(ratio, 1e-12), cos(a))
+                        }
+                        let t0 = full ? 0 : param(start), t1 = full ? 2 * .pi : param(end)
                         curves.append(.cubicBezier(points: DXFGeometry.ellipseBezier(centre: SIMD2(cx, cy) * s, major: SIMD2(mx, my) * s, ratio: ratio,
-                                                                                      t0: start * .pi / 180, t1: (full ? start + 360 : end) * .pi / 180),
+                                                                                      t0: t0, t1: t1),
                                                    isClosed: full))
                     case 4:
                         flush()

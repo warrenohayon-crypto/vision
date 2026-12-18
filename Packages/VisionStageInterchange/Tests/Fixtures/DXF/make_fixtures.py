@@ -72,7 +72,9 @@ def flat_lines(doc):
     def walk(entities):
         for e in entities:
             t = e.dxftype()
-            if t == "INSERT":
+            if t == "DIMENSION":
+                walk(e.virtual_entities())
+            elif t == "INSERT":
                 if e.mcount > 1:  # MINSERT: every cell
                     for cell in e.multi_insert():
                         walk(cell.virtual_entities())
@@ -163,6 +165,9 @@ def entities_r2018():
     ep.add_arc((0, 100), 100, 270, 90, ccw=False)
     ep2 = h2.paths.add_edge_path()
     ep2.add_ellipse((100, 100), (40, 0), 0.5, 0, 360)
+    ep3 = h2.paths.add_edge_path()
+    ep3.add_ellipse((300, 100), (30, 30), 0.5, 20, 160)
+    ep3.add_ellipse((300, 300), (40, 0), 0.4, 200, 330, ccw=False)
     # SOLID and LEADER.
     msp.add_solid([(0, 0), (100, 0), (0, 50), (100, 50)], dxfattribs=a)
     msp.add_leader([(0, 0), (100, 100), (200, 100)], dxfattribs=a)
@@ -204,6 +209,9 @@ def entities_r2018():
     # A dimension (rendered into an anonymous *D block).
     dim = msp.add_linear_dim(base=(0, -100), p1=(0, 0), p2=(300, 0), dimstyle="EZDXF", dxfattribs={"layer": "CURVES"})
     dim.render()
+    tilted = msp.add_linear_dim(base=(0, 50), p1=(0, 0), p2=(200, 0), dimstyle="EZDXF",
+                                dxfattribs={"layer": "CURVES", "extrusion": (0, 0, -1)})
+    tilted.render()
     # Unsupported and skipped.
     msp.add_point((1, 2, 3))
     msp.add_xline((0, 0), (1, 1))

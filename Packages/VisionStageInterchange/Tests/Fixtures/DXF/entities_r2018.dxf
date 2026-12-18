@@ -493,7 +493,7 @@ $SKPOLY
   9
 $TDCREATE
  40
-2461394.030891204
+2461394.043460648
   9
 $TDUCREATE
  40
@@ -501,7 +501,7 @@ $TDUCREATE
   9
 $TDUPDATE
  40
-2461394.030891204
+2461394.043460648
   9
 $TDUUPDATE
  40
@@ -553,7 +553,7 @@ $SPLINESEGS
   9
 $HANDSEED
   5
-100
+10F
   9
 $SURFTAB1
  70
@@ -933,11 +933,11 @@ $PSTYLEMODE
   9
 $FINGERPRINTGUID
   2
-{416B8C52-F294-41CB-8F5E-22CCEB556A13}
+{4867E050-6D88-41EA-A7F5-188C15B38FDB}
   9
 $VERSIONGUID
   2
-{226CAAAB-EAC0-4CF0-8DB5-D1EB32FD9AD0}
+{18EDF7D5-DBAC-48B4-B10B-52FC5C36F4C8}
   9
 $EXTNAMES
 290
@@ -1327,9 +1327,9 @@ ISM
   0
 CLASS
   1
-ACDBPLACEHOLDER
+LAYOUT
   2
-AcDbPlaceHolder
+AcDbLayout
   3
 ObjectDBX Classes
  90
@@ -1343,9 +1343,9 @@ ObjectDBX Classes
   0
 CLASS
   1
-LAYOUT
+ACDBPLACEHOLDER
   2
-AcDbLayout
+AcDbPlaceHolder
   3
 ObjectDBX Classes
  90
@@ -3259,7 +3259,7 @@ ACAD
   0
 APPID
   5
-FD
+10C
 330
 3
 100
@@ -3273,7 +3273,7 @@ HATCHBACKGROUNDCOLOR
   0
 APPID
   5
-FE
+10D
 330
 3
 100
@@ -4975,7 +4975,7 @@ BLOCK_RECORD
 100
 AcDbSymbolTable
  70
-8
+9
   0
 BLOCK_RECORD
   5
@@ -5128,6 +5128,26 @@ AcDbSymbolTableRecord
 AcDbBlockTableRecord
   2
 *D1
+340
+0
+ 70
+0
+280
+1
+281
+0
+  0
+BLOCK_RECORD
+  5
+FA
+330
+9
+100
+AcDbSymbolTableRecord
+100
+AcDbBlockTableRecord
+  2
+*D2
 340
 0
  70
@@ -5876,6 +5896,246 @@ ENDBLK
 ED
 330
 EB
+100
+AcDbEntity
+  8
+0
+100
+AcDbBlockEnd
+  0
+BLOCK
+  5
+FB
+330
+FA
+100
+AcDbEntity
+  8
+0
+100
+AcDbBlockBegin
+  2
+*D2
+ 70
+1
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+  3
+*D2
+  1
+
+  0
+LINE
+  5
+FD
+330
+FA
+100
+AcDbEntity
+  8
+0
+100
+AcDbLine
+ 10
+0.0
+ 20
+0.125
+ 30
+0.0
+ 11
+0.0
+ 21
+50.375
+ 31
+0.0
+  0
+LINE
+  5
+FE
+330
+FA
+100
+AcDbEntity
+  8
+0
+100
+AcDbLine
+ 10
+200.0
+ 20
+0.125
+ 30
+0.0
+ 11
+200.0
+ 21
+50.375
+ 31
+0.0
+  0
+INSERT
+  5
+FF
+330
+FA
+100
+AcDbEntity
+  8
+CURVES
+100
+AcDbBlockReference
+  2
+_ARCHTICK
+ 10
+0.0
+ 20
+50.0
+ 30
+0.0
+ 41
+0.175
+ 42
+0.175
+ 50
+180.0
+  0
+INSERT
+  5
+101
+330
+FA
+100
+AcDbEntity
+  8
+CURVES
+100
+AcDbBlockReference
+  2
+_ARCHTICK
+ 10
+200.0
+ 20
+50.0
+ 30
+0.0
+ 41
+0.175
+ 42
+0.175
+  0
+LINE
+  5
+103
+330
+FA
+100
+AcDbEntity
+  8
+0
+100
+AcDbLine
+ 10
+0.0
+ 20
+50.0
+ 30
+0.0
+ 11
+200.0
+ 21
+50.0
+ 31
+0.0
+  0
+MTEXT
+  5
+104
+330
+FA
+100
+AcDbEntity
+  8
+CURVES
+100
+AcDbMText
+ 10
+100.0
+ 20
+50.225
+ 30
+0.0
+ 40
+0.25
+ 71
+5
+  1
+20000
+  7
+OpenSansCondensed-Light
+  0
+POINT
+  5
+105
+330
+FA
+100
+AcDbEntity
+  8
+Defpoints
+100
+AcDbPoint
+ 10
+0.0
+ 20
+50.0
+ 30
+0.0
+  0
+POINT
+  5
+106
+330
+FA
+100
+AcDbEntity
+  8
+Defpoints
+100
+AcDbPoint
+ 10
+0.0
+ 20
+0.0
+ 30
+0.0
+  0
+POINT
+  5
+107
+330
+FA
+100
+AcDbEntity
+  8
+Defpoints
+100
+AcDbPoint
+ 10
+200.0
+ 20
+0.0
+ 30
+0.0
+  0
+ENDBLK
+  5
+FC
+330
+FA
 100
 AcDbEntity
   8
@@ -7051,7 +7311,7 @@ ANSI31
  71
 0
  91
-2
+3
  92
 1
  93
@@ -7128,6 +7388,48 @@ ANSI31
 360
  73
 1
+ 97
+0
+ 92
+1
+ 93
+2
+ 72
+3
+ 10
+300.0
+ 20
+100.0
+ 11
+30.0
+ 21
+30.0
+ 40
+0.5
+ 50
+20
+ 51
+160
+ 73
+1
+ 72
+3
+ 10
+300.0
+ 20
+300.0
+ 11
+40.0
+ 21
+0.0
+ 40
+0.4
+ 50
+30.0
+ 51
+160.0
+ 73
+0
  97
 0
  75
@@ -8207,9 +8509,69 @@ AcDbAlignedDimension
 100
 AcDbRotatedDimension
   0
-POINT
+DIMENSION
   5
 F9
+330
+17
+100
+AcDbEntity
+  8
+CURVES
+100
+AcDbDimension
+280
+0
+  2
+*D2
+  3
+EZDXF
+ 10
+0.0
+ 20
+50.0
+ 30
+0.0
+ 11
+100.0
+ 21
+50.225
+ 31
+0.0
+ 70
+32
+ 71
+5
+  1
+<>
+210
+0.0
+220
+0.0
+230
+-1.0
+100
+AcDbAlignedDimension
+ 13
+0.0
+ 23
+0.0
+ 33
+0.0
+ 14
+200.0
+ 24
+0.0
+ 34
+0.0
+ 50
+0.0
+100
+AcDbRotatedDimension
+  0
+POINT
+  5
+108
 330
 17
 100
@@ -8227,7 +8589,7 @@ AcDbPoint
   0
 XLINE
   5
-FA
+109
 330
 17
 100
@@ -8251,7 +8613,7 @@ AcDbXline
   0
 LINE
   5
-FC
+10B
 330
 1B
 100
@@ -9365,7 +9727,7 @@ CREATED_BY_EZDXF
   3
 WRITTEN_BY_EZDXF
 350
-FF
+10E
   0
 DICTIONARYVAR
   5
@@ -9377,7 +9739,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-18T22:44:29.012227+00:00
+1.4.5 @ 2026-12-18T23:02:35.141697+00:00
   0
 VISUALSTYLE
   5
@@ -15931,7 +16293,7 @@ strokes_ogs.tif
   0
 DICTIONARYVAR
   5
-FF
+10E
 330
 2D
 100
@@ -15939,7 +16301,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-18T22:44:29.015786+00:00
+1.4.5 @ 2026-12-18T23:02:35.146418+00:00
   0
 ENDSEC
   0

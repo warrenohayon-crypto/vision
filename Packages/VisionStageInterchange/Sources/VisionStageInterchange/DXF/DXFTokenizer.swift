@@ -9,10 +9,8 @@ struct DXFPair {
 
 /// A DXF file split into group-code/value pairs, without decoding values up front.
 ///
-/// ASCII DXF is read in place: values are byte ranges, numbers are parsed on demand with
-/// `strtod` (the buffer ends in a NUL, and every value is followed by a line break, so `strtod`
-/// stops at the right place). Binary DXF is transcoded into the same layout, so everything after
-/// the tokenizer handles both.
+/// ASCII DXF is read in place: values are byte ranges and numbers are parsed on demand.
+/// Binary DXF is transcoded into the same layout, so everything after the tokenizer handles both.
 final class DXFTokens {
     /// File bytes plus a trailing NUL.
     let buffer: UnsafeMutableBufferPointer<UInt8>
@@ -96,13 +94,72 @@ final class DXFTokens {
     // MARK: Values
 
     @inline(__always) func double(_ p: DXFPair) -> Double {
-        let ptr = UnsafeMutableRawPointer(buffer.baseAddress! + Int(p.start)).assumingMemoryBound(to: CChar.self)
-        let v = strtod(ptr, nil)
+        let v = DXFTokens.parseDouble(buffer.baseAddress!, Int(p.start), Int(p.end))
         return v.isFinite ? v : 0
     }
 
+    private static let powersOfTen: [Double] = (0...22).map { pow(10, Double($0)) }
+
+    /// Parses a decimal number without the C locale (a decimal-comma locale cannot change it).
+    /// Exact fast path when the digits fit in 2^53 and the power of ten is at most 22 (both
+    /// operands exact, one correctly rounded operation); otherwise Swift's `Double(String)`.
+    static func parseDouble(_ b: UnsafeMutablePointer<UInt8>, _ start: Int, _ end: Int) -> Double {
+        var j = start
+        while j < end, b[j] == 32 || b[j] == 9 { j += 1 }
+        let numberStart = j
+        var negative = false
+        if j < end, b[j] == 45 || b[j] == 43 { negative = b[j] == 45; j += 1 }
+        var mantissa: UInt64 = 0
+        var significant = 0
+        var exponent = 0
+        var sawDigit = false
+        var inexact = false
+        while j < end, b[j] >= 48, b[j] <= 57 {
+            sawDigit = true
+            if significant < 19 {
+                mantissa = mantissa * 10 + UInt64(b[j] - 48)
+                if mantissa != 0 { significant += 1 }
+            } else {
+                exponent += 1
+                if b[j] != 48 { inexact = true }
+            }
+            j += 1
+        }
+        if j < end, b[j] == 46 {
+            j += 1
+            while j < end, b[j] >= 48, b[j] <= 57 {
+                sawDigit = true
+                if significant < 19 {
+                    mantissa = mantissa * 10 + UInt64(b[j] - 48)
+                    if mantissa != 0 { significant += 1 }
+                    exponent -= 1
+                } else if b[j] != 48 {
+                    inexact = true
+                }
+                j += 1
+            }
+        }
+        guard sawDigit else { return 0 }
+        if j < end, b[j] == 101 || b[j] == 69 {
+            var k = j + 1
+            var expNegative = false
+            if k < end, b[k] == 45 || b[k] == 43 { expNegative = b[k] == 45; k += 1 }
+            var e = 0
+            var any = false
+            while k < end, b[k] >= 48, b[k] <= 57 { e = min(e * 10 + Int(b[k] - 48), 100_000); k += 1; any = true }
+            if any { exponent += expNegative ? -e : e; j = k }
+        }
+        if !inexact, mantissa < (1 << 53), abs(exponent) <= 22 {
+            let m = Double(mantissa)
+            let v = exponent >= 0 ? m * powersOfTen[exponent] : m / powersOfTen[-exponent]
+            return negative ? -v : v
+        }
+        let text = String(decoding: UnsafeBufferPointer(start: b + numberStart, count: j - numberStart), as: UTF8.self)
+        return Double(text) ?? 0
+    }
+
     @inline(__always) func int(_ p: DXFPair) -> Int {
-        // Integers are written as integers, but some writers use "1.0"; strtod handles both.
+        // Integers are written as integers, but some writers use "1.0"; fall back to the double parser.
         var j = Int(p.start)
         let e = Int(p.end)
         let b = buffer.baseAddress!
