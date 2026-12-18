@@ -24,11 +24,25 @@ class StageViewModel: ObservableObject {
 
     /// A festival-style demo rig built from real library products.
     func loadDefaultStage() {
+        #if DEBUG
+        for problem in ProductLibrary.validate() {
+            print("[ProductLibrary] \(problem)")
+        }
+        #endif
+
         var rig: [StageElement] = []
         func put(_ id: String, _ x: Float, _ y: Float, _ z: Float, rot: Float = 0,
                  qty: Int = 1, color: StageElement.ElementColor = .white, name: String? = nil) {
             guard let p = ProductLibrary.product(id: id) else {
-                assertionFailure("Unknown product id \(id)")
+                // Unknown ID: log it and show a visible placeholder instead of
+                // crashing (Debug) or silently dropping the item (Release).
+                // The ID is kept so the reference isn't lost.
+                print("[StageViewModel] Unknown product id \"\(id)\"; adding a placeholder")
+                rig.append(StageElement(name: "Missing: \(id)", type: .table,
+                                        position: [x, y, z], rotation: rot, scale: 1,
+                                        color: .red, isActive: true,
+                                        notes: "Product \"\(id)\" is not in the library.",
+                                        productID: id, quantity: qty))
                 return
             }
             rig.append(StageElement(name: name ?? p.model, type: p.elementType,
