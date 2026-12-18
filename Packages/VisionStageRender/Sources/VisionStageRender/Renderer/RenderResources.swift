@@ -98,17 +98,57 @@ final class RenderResources {
     /// One `MeshResource` per document mesh and version; nil for empty or invalid mesh data.
     func documentMesh(_ mesh: StageMesh, version: Int) -> MeshResource? {
         if let cached = documentMeshes[mesh.id], cached.version == version { return cached.resource }
+        if let prepared = preparedMeshes.removeValue(forKey: mesh.id), prepared.mesh == mesh {
+            preparedMeshUseCount += 1
+            documentMeshes[mesh.id] = (version, prepared.resource)
+            return prepared.resource
+        }
         documentMeshBuildCount += 1
         let resource = Self.makeResource(mesh)
         documentMeshes[mesh.id] = (version, resource)
         return resource
     }
 
+    /// Meshes built ahead of use by ``prepareDocumentMeshes(_:)``, with the data they were built from.
+    /// ``documentMesh(_:version:)`` takes one only if the mesh data is still equal.
+    private var preparedMeshes: [MeshID: (mesh: StageMesh, resource: MeshResource?)] = [:]
+    private(set) var preparedMeshUseCount = 0
+
+    /// Builds the given meshes off the main actor, concurrently (F-10). Meshes already prepared with
+    /// equal data are skipped.
+    func prepareDocumentMeshes(_ meshes: [StageMesh]) async {
+        let todo = meshes.filter { preparedMeshes[$0.id]?.mesh != $0 }
+        guard !todo.isEmpty else { return }
+        let built = await withTaskGroup(of: (StageMesh, MeshResource?).self) { group in
+            for mesh in todo {
+                group.addTask { (mesh, await Self.makeResourceOffMain(mesh)) }
+            }
+            var out: [(StageMesh, MeshResource?)] = []
+            for await r in group { out.append(r) }
+            return out
+        }
+        for (mesh, resource) in built { preparedMeshes[mesh.id] = (mesh, resource) }
+    }
+
+    /// Drops prepared meshes nothing used (call after a build that would have used them).
+    func clearPreparedMeshes() { preparedMeshes.removeAll() }
+
     func forgetDocumentMeshes(except ids: Set<MeshID>) {
         documentMeshes = documentMeshes.filter { ids.contains($0.key) }
     }
 
     private static func makeResource(_ mesh: StageMesh) -> MeshResource? {
+        guard let d = descriptor(mesh) else { return nil }
+        return try? MeshResource.generate(from: [d])
+    }
+
+    /// `MeshResource(from:)` is nonisolated and async: the mesh is built off the main actor.
+    private nonisolated static func makeResourceOffMain(_ mesh: StageMesh) async -> MeshResource? {
+        guard let d = descriptor(mesh) else { return nil }
+        return try? await MeshResource(from: [d])
+    }
+
+    private nonisolated static func descriptor(_ mesh: StageMesh) -> MeshDescriptor? {
         guard mesh.dataIssues.isEmpty, mesh.triangleCount > 0 else { return nil }
         var d = MeshDescriptor(name: mesh.name)
         d.positions = MeshBuffer(mesh.positions)
@@ -122,7 +162,7 @@ final class RenderResources {
         }
         d.primitives = .triangles(indices)
         d.materials = mesh.materialSlotCount <= 1 ? .allFaces(0) : .perFace(slots)
-        return try? MeshResource.generate(from: [d])
+        return d
     }
 
     // MARK: Lines and text

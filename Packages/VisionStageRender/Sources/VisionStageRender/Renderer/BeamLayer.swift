@@ -91,6 +91,10 @@ final class BeamLayer {
             m.blending = .transparent(opacity: .init(floatLiteral: key.opacity))
         }
         m.faceCulling = .none
+        // Light volumes add up and never hide each other: no depth writes, so the picture does not
+        // depend on instance order (which changes as slots are swap-removed). They still read depth,
+        // so solid geometry hides them.
+        m.writesDepth = false
         materials[key] = m
         return m
     }

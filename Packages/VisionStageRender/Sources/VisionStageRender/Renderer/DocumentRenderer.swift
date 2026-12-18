@@ -109,11 +109,24 @@ public final class DocumentRenderer {
         statistics.fullBuilds += 1
         statistics.nodeEntities = records.count
         sweepProductCache()
+        resources.clearPreparedMeshes()
         beamLayer.clear()
         beamFocus.removeAll(); fixturesByFocus.removeAll()
         beamsAllDirty = true
         flushBeams()
         refreshSelection()
+    }
+
+    /// Builds `document`'s imported meshes off the main actor, concurrently (F-10). Await it before
+    /// ``load(_:)`` or ``attach(to:)`` (or before applying an import) and the build finds them cached:
+    /// a large venue mesh then no longer stalls the main thread. Optional; without it the meshes are
+    /// built synchronously on first use, as before.
+    public func prepare(_ document: StageDocument) async {
+        let state = Self.signposter.beginInterval("DocumentPrepare", id: Self.signposter.makeSignpostID(), "\(document.meshes.count) meshes")
+        defer { Self.signposter.endInterval("DocumentPrepare", state) }
+        // Only meshes the renderer does not already show at this content need building.
+        let needed = document.meshes.filter { lastMeshes[$0.id] != $0 }
+        await resources.prepareDocumentMeshes(Array(needed))
     }
 
     // MARK: - Incremental updates
@@ -209,6 +222,7 @@ public final class DocumentRenderer {
         statistics.nodeEntities = records.count
         statistics.lastUpdateContentBuilds = statistics.contentBuilds - contentBuildsBefore
         if statistics.lastUpdateContentBuilds > 0 || !change.removed.isEmpty { sweepProductCache() }
+        if !meshesChanged.isEmpty { resources.clearPreparedMeshes() }
         flushBeams()
         refreshSelection()
     }
@@ -499,11 +513,12 @@ public final class DocumentRenderer {
         statistics.lastUpdateBeamNodes = ids.count
         guard !ids.isEmpty else { return }
         statistics.beamBuilds += 1
-        for id in ids { updateBeams(id) }
+        var focusPositions: [NodeID: SIMD3<Float>] = [:]
+        for id in ids { updateBeams(id, focusPositions: &focusPositions) }
         beamLayer.commit()
     }
 
-    private func updateBeams(_ id: NodeID) {
+    private func updateBeams(_ id: NodeID, focusPositions: inout [NodeID: SIMD3<Float>]) {
         guard let r = records[id], !r.beams.isEmpty, r.entity.isEnabledInHierarchy else {
             setBeamFocus(of: id, to: nil)
             beamLayer.set(id, beams: [])
@@ -512,7 +527,13 @@ public final class DocumentRenderer {
         let focusID = r.node.kind.fixture?.focusPointID
         setBeamFocus(of: id, to: focusID)
         let m = r.entity.transformMatrix(relativeTo: root)
-        let target = focusID.flatMap { records[$0] }.map { $0.entity.transformMatrix(relativeTo: root).columns.3.xyz }
+        var target: SIMD3<Float>?
+        if let focusID {
+            if let p = focusPositions[focusID] { target = p } else if let f = records[focusID] {
+                target = f.entity.transformMatrix(relativeTo: root).columns.3.xyz
+                focusPositions[focusID] = target
+            }
+        }
         beamLayer.set(id, beams: r.beams.map { hint in
             var b = hint.transformed(by: m)
             if let target {

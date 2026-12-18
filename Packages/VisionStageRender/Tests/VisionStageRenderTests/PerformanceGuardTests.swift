@@ -149,13 +149,33 @@ struct PerformanceGuardTests {
         expectTransformsMatchDocument(renderer, store.document)
     }
 
-    /// The instanced beams really draw: the same rig with beams on and off renders differently.
-    @Test func instancedBeamsRender() async throws {
+    @Test func preparedMeshesAreBuiltOffMainAndUsedByTheBuild() async throws {
+        let doc = try StressDocuments.make(.meshHeavy, objects: 300)
+        let renderer = DocumentRenderer()
+        await renderer.prepare(doc)
+        renderer.load(doc)
+        #expect(renderer.resources.preparedMeshUseCount == doc.meshes.count)
+        #expect(renderer.resources.documentMeshBuildCount == 0)
+        expectMatchesFreshBuild(renderer, doc, "prepared build")
+
+        // A prepared mesh whose data changed before use is not used (built synchronously instead).
+        let other = DocumentRenderer()
+        await other.prepare(doc)
+        var edited = doc
+        let venue = edited.meshes.first { $0.name == "Venue shell" }!.id
+        edited.meshes[venue] = StressDocuments.tessellatedBox(id: venue, name: "Venue shell", size: [10, 10, 5], subdivisions: 4)
+        other.load(edited)
+        #expect(other.resources.documentMeshBuildCount == 1)
+        #expect(other.resources.preparedMeshUseCount == doc.meshes.count - 1)
+        expectMatchesFreshBuild(other, edited, "stale prepared mesh")
+    }
+
+    /// The instanced beams really draw, and partial instance-buffer updates (a move, a removal that
+    /// shrinks a bucket) draw the same picture as a fresh build.
+    @Test func instancedBeamsRenderAndPartialUpdatesMatchAFreshBuild() async throws {
         guard let device = MTLCreateSystemDefaultDevice() else { return }
-        let doc = try SampleDocuments.demoRig()
-        func render(_ beams: RenderOptions.BeamStyle) async throws -> [UInt8] {
-            let renderer = DocumentRenderer(options: RenderOptions(beams: beams))
-            renderer.load(doc)
+        let store = DocumentStore(document: try SampleDocuments.demoRig())
+        func render(_ renderer: DocumentRenderer) async throws -> [UInt8] {
             await renderer.prepareBeamMaterials()
             let (w, h) = (400, 250)
             let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: false)
@@ -175,15 +195,44 @@ struct PerformanceGuardTests {
                     do { try rr.updateAndRender(deltaTime: 1 / 60, cameraOutput: output, onComplete: { _ in k.resume() }) } catch { k.resume() }
                 }
             }
+            rr.entities.removeAll()
             var bytes = [UInt8](repeating: 0, count: w * h * 4)
             texture.getBytes(&bytes, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
             return bytes
         }
-        let on = try await render(.simple), off = try await render(.off)
-        var brighter = 0
-        for i in stride(from: 0, to: on.count, by: 4) where Int(on[i]) + Int(on[i + 1]) + Int(on[i + 2]) > Int(off[i]) + Int(off[i + 1]) + Int(off[i + 2]) + 12 {
-            brighter += 1
+        func fresh(_ beams: RenderOptions.BeamStyle = .simple) -> DocumentRenderer {
+            let r = DocumentRenderer(options: RenderOptions(beams: beams))
+            r.load(store.document)
+            return r
         }
-        #expect(Double(brighter) / Double(on.count / 4) > 0.01, "beams brightened only \(brighter) pixels")
+        func differing(_ a: [UInt8], _ b: [UInt8], by threshold: Int = 12) -> Double {
+            var n = 0
+            for i in stride(from: 0, to: a.count, by: 4)
+            where abs(Int(a[i]) - Int(b[i])) + abs(Int(a[i + 1]) - Int(b[i + 1])) + abs(Int(a[i + 2]) - Int(b[i + 2])) > threshold { n += 1 }
+            return Double(n) / Double(a.count / 4)
+        }
+        // Beams draw at all.
+        let on = try await render(fresh()), off = try await render(fresh(.off))
+        #expect(differing(on, off) > 0.01, "beams changed only \(differing(on, off) * 100)% of the frame")
+
+        // Incremental: drag the front fixtures, move one fixture, delete two (shrinks the buckets).
+        let renderer = DocumentRenderer()
+        renderer.attach(to: store)
+        _ = try await render(renderer)   // first draw uploads the full buffers
+        let group = store.document.id(named: "Front fixtures")
+        var t = store.document.node(group)!.transform
+        for _ in 0..<5 {
+            t.translation += SIMD3(0.4, -0.3, 0)
+            try store.apply(SetTransformsCommand.setTransform(t, of: group), coalescingKey: "drag")
+        }
+        store.endCoalescing()
+        let fixtures = store.document.fixtures().map(\.node.id)
+        try store.apply(SetTransformsCommand.setTransform(StageTransform(translation: [3, 1, 0]), of: fixtures[12]))
+        try store.apply(RemoveSubtreeCommand(fixtures[3]))
+        try store.apply(RemoveSubtreeCommand(fixtures[15]))
+        #expect(renderer.beamCount == 18)
+        let incremental = try await render(renderer), expected = try await render(fresh())
+        #expect(differing(incremental, expected) < 0.001, "incremental beams differ on \(differing(incremental, expected) * 100)% of the frame")
+        #expect(differing(incremental, on) > 0.005, "the edits should have changed the picture")
     }
 }

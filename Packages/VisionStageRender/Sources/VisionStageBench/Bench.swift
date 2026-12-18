@@ -74,6 +74,10 @@ struct Row: Codable {
     var materialAddMs: Double?
     var frameMs: Double?
     var frameP90Ms: Double?
+    /// Main-thread `load` after `await prepare(_:)` built the document meshes off the main actor
+    /// (F-10 API; nil in the baseline), and the wall time of that prepare.
+    var preparedBuildMs: Double?
+    var prepareMs: Double?
 }
 
 // MARK: - Timing
@@ -157,6 +161,18 @@ struct Scenarios {
             return ms(a, b)
         }
         return (t, last!)
+    }
+
+    /// `await prepare(doc)` (off the main actor), then the main-thread `load`.
+    func preparedBuild() async -> (prepare: Double, load: Double) {
+        var prepares: [Double] = [], loads: [Double] = []
+        for run in 0...runs {
+            let r = DocumentRenderer()
+            let a = now(); await r.prepare(doc); let b = now()
+            r.load(doc); let c = now()
+            if run > 0 { prepares.append(ms(a, b)); loads.append(ms(b, c)) }
+        }
+        return (median(prepares), median(loads))
     }
 
     /// Renderer time for one transform change of `id` (store time excluded).
@@ -326,6 +342,10 @@ enum Bench {
                 var row = Row(profile: profile.rawValue, objects: size, buildMs: buildMs, entities: stats.entities,
                               modelEntities: stats.models, uniqueMeshes: stats.meshes, meshParts: stats.parts,
                               materialSlots: stats.materials, beams: renderer.beamCount)
+                if !doc.meshes.isEmpty {
+                    let p = await sc.preparedBuild()
+                    row.prepareMs = p.prepare; row.preparedBuildMs = p.load
+                }
                 if opts.memory, let (total, delta) = memoryChild(profile, size) { row.footprintMB = total; row.renderMB = delta }
                 row.moveFixtureMs = try sc.move(sc.fixture)
                 row.storeMoveMs = try sc.storeMove(sc.fixture)
@@ -379,16 +399,156 @@ enum Bench {
 
     static func printRow(_ r: Row, header: Bool) {
         if header {
-            print("| profile | objects | build ms | entities | models | meshes | parts | beams | MB (render) | move ms | store move ms | span drag total / sample / max ms | focus drag ms | deck drag ms | store drag ms | class edit ms | material add ms | frame ms (p90) |")
-            print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+            print("| profile | objects | build ms | entities | models | meshes | parts | beams | MB (render) | move ms | store move ms | span drag total / sample / max ms | focus drag ms | deck drag ms | store drag ms | class edit ms | material add ms | frame ms (p90) | build after prepare ms (prepare) |")
+            print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
         }
-        print("| \(r.profile) | \(r.objects) | \(f(r.buildMs, 1)) | \(r.entities) | \(r.modelEntities) | \(r.uniqueMeshes) | \(r.meshParts) | \(r.beams) | \(f(r.footprintMB, 0)) (\(f(r.renderMB, 0))) | \(f(r.moveFixtureMs, 3)) | \(f(r.storeMoveMs, 3)) | \(f(r.dragSpanTotalMs, 1)) / \(f(r.dragSpanSampleMs, 3)) / \(f(r.dragSpanMaxMs, 2)) | \(f(r.dragFocusTotalMs, 1)) | \(f(r.dragDeckTotalMs, 1)) | \(f(r.storeDragTotalMs, 1)) | \(f(r.classEditMs, 3)) | \(f(r.materialAddMs, 3)) | \(f(r.frameMs)) (\(f(r.frameP90Ms))) |")
+        print("| \(r.profile) | \(r.objects) | \(f(r.buildMs, 1)) | \(r.entities) | \(r.modelEntities) | \(r.uniqueMeshes) | \(r.meshParts) | \(r.beams) | \(f(r.footprintMB, 0)) (\(f(r.renderMB, 0))) | \(f(r.moveFixtureMs, 3)) | \(f(r.storeMoveMs, 3)) | \(f(r.dragSpanTotalMs, 1)) / \(f(r.dragSpanSampleMs, 3)) / \(f(r.dragSpanMaxMs, 2)) | \(f(r.dragFocusTotalMs, 1)) | \(f(r.dragDeckTotalMs, 1)) | \(f(r.storeDragTotalMs, 1)) | \(f(r.classEditMs, 3)) | \(f(r.materialAddMs, 3)) | \(f(r.frameMs)) (\(f(r.frameP90Ms))) | \(f(r.preparedBuildMs, 1)) (\(f(r.prepareMs, 1))) |")
         fflush(stdout)
     }
 }
 
+/// Experiments that decide whether instancing repeated parts and a level of detail for distant
+/// fixtures are worth building (`--probe`). Each renders the same document three or four ways at
+/// the benchmark's fixed camera and reports the median frame time.
 enum Probes {
     @MainActor static func run(_ opts: Options) async throws {
-        print("no probes yet")
+        print("VisionStageBench probes — \(Bench.machine()), frames \(opts.frames)")
+        print("| profile | objects | variant | draw entities | triangles | frame ms (p90) |")
+        print("|---|---:|---|---:|---:|---:|")
+        for size in opts.sizes {
+            for profile in opts.profiles {
+                let doc = try StressDocuments.make(profile, objects: size)
+                let renderer = DocumentRenderer()
+                renderer.load(doc)
+                await renderer.prepareBeamMaterials()
+                func report(_ name: String, _ root: Entity) async throws {
+                    let (entities, tris) = drawStats(root)
+                    guard let xs = try await frameTimes(root, frames: opts.frames) else { return }
+                    print("| \(profile) | \(size) | \(name) | \(entities) | \(tris) | \(Bench.f(median(xs))) (\(Bench.f(percentile(xs, 0.9)))) |")
+                    fflush(stdout)
+                }
+                try await report("entities (current)", renderer.root)
+                try await report("entities, no collision/input/hover", stripped(renderer))
+                try await report("flattened entities (no hierarchy)", flattened(renderer))
+                try await report("instanced by mesh", instanced(renderer))
+                try await report("fixtures as boxes (LOD bound)", lod(renderer, doc, distance: 0))
+                try await report("fixtures > 15 m as boxes", lod(renderer, doc, distance: 15))
+                try await report("empty scene", Entity())
+            }
+        }
+    }
+
+    /// Model entities and triangles under `root` (enabled ones; instances counted once per instance).
+    @MainActor static func drawStats(_ root: Entity) -> (Int, Int) {
+        var entities = 0, tris = 0
+        func visit(_ e: Entity) {
+            guard e.isEnabled else { return }
+            if let m = e.components[ModelComponent.self] {
+                entities += 1
+                let t = m.mesh.contents.models.reduce(0) { $0 + $1.parts.reduce(0) { $0 + ($1.triangleIndices?.count ?? 0) / 3 } }
+                let n = e.components[MeshInstancesComponent.self]?[partIndex: 0]?.data.instanceCount ?? 1
+                tris += t * n
+            }
+            for c in e.children { visit(c) }
+        }
+        visit(root)
+        return (entities, tris)
+    }
+
+    /// The scene without collision, input-target and hover components (is the cost in those systems?).
+    @MainActor static func stripped(_ renderer: DocumentRenderer) -> Entity {
+        let root = renderer.root.clone(recursive: true)
+        func visit(_ e: Entity) {
+            e.components.remove(CollisionComponent.self)
+            e.components.remove(InputTargetComponent.self)
+            e.components.remove(HoverEffectComponent.self)
+            for c in e.children { visit(c) }
+        }
+        visit(root)
+        return root
+    }
+
+    /// One entity per visible model, directly under the root (is the cost in the hierarchy depth?).
+    @MainActor static func flattened(_ renderer: DocumentRenderer) -> Entity {
+        let out = Entity()
+        out.orientation = renderer.root.orientation
+        func visit(_ e: Entity) {
+            guard e.isEnabled else { return }
+            if let m = e.components[ModelComponent.self] {
+                let c = Entity()
+                c.components.set(m)
+                if let i = e.components[MeshInstancesComponent.self] { c.components.set(i) }
+                c.transform = Transform(matrix: e.transformMatrix(relativeTo: renderer.root))
+                out.addChild(c)
+            }
+            for c in e.children { visit(c) }
+        }
+        visit(renderer.root)
+        return out
+    }
+
+    /// The same scene with every visible model entity that shares a mesh collapsed into one entity
+    /// with a `MeshInstancesComponent` (materials of the first user; fine for timing).
+    @MainActor static func instanced(_ renderer: DocumentRenderer) -> Entity {
+        let out = Entity()
+        out.orientation = renderer.root.orientation
+        var groups: [ObjectIdentifier: (model: ModelComponent, transforms: [simd_float4x4])] = [:]
+        var order: [ObjectIdentifier] = []
+        func visit(_ e: Entity) {
+            guard e.isEnabled else { return }
+            if let m = e.components[ModelComponent.self] {
+                if e.components[MeshInstancesComponent.self] != nil {
+                    let clone = e.clone(recursive: false)
+                    clone.transform = Transform(matrix: e.transformMatrix(relativeTo: renderer.root))
+                    out.addChild(clone)
+                } else {
+                    let key = ObjectIdentifier(m.mesh)
+                    if groups[key] == nil { groups[key] = (m, []); order.append(key) }
+                    groups[key]!.transforms.append(e.transformMatrix(relativeTo: renderer.root))
+                }
+            }
+            for c in e.children { visit(c) }
+        }
+        visit(renderer.root)
+        for key in order {
+            let (model, transforms) = groups[key]!
+            let e = Entity()
+            e.components.set(model)
+            if transforms.count > 1, let data = try? LowLevelInstanceData(instanceCount: transforms.count) {
+                data.replaceMutableTransforms { b in for (i, m) in transforms.enumerated() { b[i] = m } }
+                var c = MeshInstancesComponent()
+                c[partIndex: 0] = .init(data: data)
+                // Every part of the mesh is instanced.
+                let parts = model.mesh.contents.models.reduce(0) { $0 + $1.parts.count }
+                for p in 1..<max(parts, 1) { c[partIndex: p] = .init(data: data) }
+                e.components.set(c)
+            } else {
+                e.transform = Transform(matrix: transforms[0])
+            }
+            out.addChild(e)
+        }
+        return out
+    }
+
+    /// The scene with fixture bodies replaced by one grey box each (farther than `distance` metres
+    /// from the camera; 0 = all), an upper bound for what a fixture LOD can save.
+    @MainActor static func lod(_ renderer: DocumentRenderer, _ doc: StageDocument, distance: Float) -> Entity {
+        let root = renderer.root.clone(recursive: true)
+        let box = MeshResource.generateBox(size: [0.4, 0.4, 0.6])
+        let grey = SimpleMaterial(color: .gray, isMetallic: false)
+        let cameraModel = SIMD3<Float>(6, -26, 6)   // the frame camera (6, 6, 26) in model space
+        let fixtures = Set(doc.fixtures().map { RenderEntityName.node($0.node.id) })
+        func visit(_ e: Entity) {
+            if fixtures.contains(e.name), let content = e.children.first(where: { $0.name == RenderEntityName.content }),
+               content.components[ModelComponent.self] != nil {
+                let p = e.transformMatrix(relativeTo: root).columns.3
+                if simd_distance(SIMD3(p.x, p.y, p.z), cameraModel) > distance {
+                    content.components.set(ModelComponent(mesh: box, materials: [grey]))
+                }
+            }
+            for c in e.children { visit(c) }
+        }
+        visit(root)
+        return root
     }
 }
