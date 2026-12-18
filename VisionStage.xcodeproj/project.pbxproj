@@ -7,12 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		126C7BEF29848075B4B92BF7 /* VisionStageRender in Frameworks */ = {isa = PBXBuildFile; productRef = 29E680EB127048DF14645761 /* VisionStageRender */; };
 		553736A2FBAD456959AAB405 /* VisionStageInterchange in Frameworks */ = {isa = PBXBuildFile; productRef = 35D02813AE647157CF86F060 /* VisionStageInterchange */; };
 		79B8C2EEE8120E52B8DB1941 /* VisionStageCore in Frameworks */ = {isa = PBXBuildFile; productRef = DE9DB7B3E6230DD3AC7F05AF /* VisionStageCore */; };
 		862790202F59C44700A0FFBD /* RealityKitContent in Frameworks */ = {isa = PBXBuildFile; productRef = 8627901F2F59C44700A0FFBD /* RealityKitContent */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		4936D80731842BEEEBC2338E /* VisionStageRender */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = VisionStageRender; sourceTree = "<group>"; };
 		1632DF59A6EEE7D9C6A9E9D3 /* VisionStageInterchange */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = VisionStageInterchange; sourceTree = "<group>"; };
 		36C8E8544F6243E45396F865 /* VisionStageCore */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = VisionStageCore; sourceTree = "<group>"; };
 		8627901A2F59C44700A0FFBD /* VisionStage.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = VisionStage.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -45,6 +47,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				126C7BEF29848075B4B92BF7 /* VisionStageRender in Frameworks */,
 				553736A2FBAD456959AAB405 /* VisionStageInterchange in Frameworks */,
 				79B8C2EEE8120E52B8DB1941 /* VisionStageCore in Frameworks */,
 				862790202F59C44700A0FFBD /* RealityKitContent in Frameworks */,
@@ -74,6 +77,7 @@
 		8627901D2F59C44700A0FFBD /* Packages */ = {
 			isa = PBXGroup;
 			children = (
+				4936D80731842BEEEBC2338E /* VisionStageRender */,
 				1632DF59A6EEE7D9C6A9E9D3 /* VisionStageInterchange */,
 				36C8E8544F6243E45396F865 /* VisionStageCore */,
 				8627901E2F59C44700A0FFBD /* RealityKitContent */,
@@ -101,6 +105,7 @@
 			);
 			name = VisionStage;
 			packageProductDependencies = (
+				29E680EB127048DF14645761 /* VisionStageRender */,
 				35D02813AE647157CF86F060 /* VisionStageInterchange */,
 				DE9DB7B3E6230DD3AC7F05AF /* VisionStageCore */,
 				8627901F2F59C44700A0FFBD /* RealityKitContent */,
@@ -363,6 +368,10 @@
 /* End XCConfigurationList section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		29E680EB127048DF14645761 /* VisionStageRender */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = VisionStageRender;
+		};
 		35D02813AE647157CF86F060 /* VisionStageInterchange */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = VisionStageInterchange;
