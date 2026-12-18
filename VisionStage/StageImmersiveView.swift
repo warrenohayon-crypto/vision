@@ -22,6 +22,9 @@ struct StageImmersiveView: View {
 
     var body: some View {
         RealityView { content, attachments in
+            let signposter = StageSignpost.signposter
+            let openState = signposter.beginInterval("SpaceOpen", id: signposter.makeSignpostID())
+            defer { signposter.endInterval("SpaceOpen", openState) }
             content.add(scene.presentation)
             content.add(scene.controlAnchor)
             scene.root.addChild(FloorGrid.make())

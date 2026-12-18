@@ -6,6 +6,19 @@
 import Foundation
 import RealityKit
 import UIKit
+import os
+
+// MARK: - Timing markers
+
+/// Signposts for the device test (docs/DEVICE_TEST.md, 4.1). They appear in
+/// Instruments under Points of Interest, subsystem `WeProds.VisionStage`:
+/// - `SpaceOpen`: the RealityView's make closure, through the first sync.
+/// - `SceneSync`: one `SceneCache.sync`.
+/// - `ModelBuild`: building one element's entity (inside a sync).
+/// - `ApplyScale`: regrowing hit boxes and the selection for a new scale.
+enum StageSignpost {
+    static let signposter = OSSignposter(subsystem: "WeProds.VisionStage", category: .pointsOfInterest)
+}
 
 // MARK: - Scene cache
 
@@ -86,6 +99,10 @@ final class SceneCache {
     }
 
     func sync(with elements: [StageElement], selectedID: UUID?) {
+        let signposter = StageSignpost.signposter
+        let syncState = signposter.beginInterval("SceneSync", id: signposter.makeSignpostID(),
+                                                 "\(elements.count) elements")
+        defer { signposter.endInterval("SceneSync", syncState) }
         let visible = elements.filter(\.isActive)
         let ids = Set(visible.map(\.id))
         for (id, entry) in entries where !ids.contains(id) {
@@ -99,7 +116,10 @@ final class SceneCache {
                 entity = entry.entity
             } else {
                 entries[element.id]?.entity.removeFromParent()
+                let buildState = signposter.beginInterval("ModelBuild", id: signposter.makeSignpostID(),
+                                                          "\(element.productID ?? element.type.rawValue, privacy: .public)")
                 let built = StageEntityBuilder.build(element)
+                signposter.endInterval("ModelBuild", buildState)
                 entity = built.entity
                 let bounds = StageEntityBuilder.selectionBounds(for: element, container: entity)
                 root.addChild(entity)
@@ -140,6 +160,9 @@ final class SceneCache {
     /// `sync`), and does nothing if the scale is unchanged.
     func setDisplayScale(_ scale: Float) {
         guard scale > 0, scale != displayScale else { return }
+        let signposter = StageSignpost.signposter
+        let state = signposter.beginInterval("ApplyScale", id: signposter.makeSignpostID(), "1:\(Int((1 / scale).rounded()))")
+        defer { signposter.endInterval("ApplyScale", state) }
         displayScale = scale
         presentation.scale = SIMD3(repeating: scale)
         for entry in entries.values {
