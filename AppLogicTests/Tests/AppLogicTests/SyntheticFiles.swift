@@ -1,0 +1,1 @@
+../../../Packages/VisionStageInterchange/Tests/VisionStageInterchangeTests/MVR/SyntheticFiles.swift

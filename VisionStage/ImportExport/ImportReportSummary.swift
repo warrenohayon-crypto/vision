@@ -4,7 +4,9 @@
 //
 //  What the import report sheet shows, in French (card I-08): counts, the merge's effect on the
 //  document, the size and the unit and axis decisions, warnings, and what was approximated or
-//  dropped. UI-free; checked on the Mac by AppLogicTests.
+//  dropped. A re-import that would replace existing objects with less (I-08b) says what will be
+//  lost, kind by kind. The importers' English messages go through `ReportFrench`. UI-free;
+//  checked on the Mac by AppLogicTests.
 //
 
 import Foundation
@@ -18,6 +20,17 @@ nonisolated struct ImportReportSummary: Sendable, Equatable {
         var converted: Int
         var approximated: Int
         var lost: Int
+    }
+
+    /// One kind of loss of a re-import, and whether its existing objects are kept as they are.
+    struct ReimportLine: Sendable, Equatable, Identifiable {
+        var id: String { kind.rawValue }
+        var kind: ReimportImpact.Kind
+        /// What will happen, e.g. "3 appareils seront reliés à un autre type GDTF…".
+        var text: String
+        /// The label of the option that keeps those objects as they are.
+        var skipLabel: String
+        var isSkipped: Bool
     }
 
     struct Issue: Sendable, Equatable, Identifiable {
@@ -43,7 +56,7 @@ nonisolated struct ImportReportSummary: Sendable, Equatable {
     var size: String?
     /// The unit and up-axis used, and where each came from.
     var decisions: [String]
-    /// Warnings (assumed units, suspicious size …). The importers write these in English.
+    /// Warnings (assumed units, suspicious size …), in French when ``ReportFrench`` knows them.
     var warnings: [String]
     var notes: [String]
     var rows: [Row]
@@ -51,12 +64,30 @@ nonisolated struct ImportReportSummary: Sendable, Equatable {
     var issues: [Issue]
     /// Messages the importer did not keep (over its per-category cap).
     var hiddenIssueCount: Int
+    /// What a re-import would lose by replacing existing objects; empty for a plain import.
+    var reimport: [ReimportLine] = []
 
-    var isClean: Bool { approximated == 0 && lost == 0 && warnings.isEmpty }
+    var isClean: Bool {
+        approximated == 0 && lost == 0 && warnings.isEmpty && reimport.allSatisfy(\.isSkipped)
+    }
 
     init(_ prepared: PreparedImport) {
         self.init(report: prepared.report, fileName: prepared.request.fileName, formatName: prepared.request.format.name,
                   summary: prepared.summary, isNoOp: prepared.isNoOp)
+        if prepared.reusedStoredOrigin {
+            placement.append("Même décalage que l’import précédent de ce fichier, pour qu’il retombe au même endroit")
+        }
+        reimport = prepared.impact.kinds.map { kind in
+            ReimportLine(kind: kind, text: kind.warning(prepared.impact.count(kind)), skipLabel: kind.skipLabel,
+                         isSkipped: prepared.skipped.contains(kind))
+        }
+    }
+
+    /// The re-import's warning, in one sentence, or nil for a plain import.
+    var reimportIntro: String? {
+        guard !reimport.isEmpty else { return nil }
+        return "Ce fichier remplace des objets déjà présents dans le document par ce que le format a pu en garder. "
+            + "Une fois l’import ajouté :"
     }
 
     init(report: ImportReport, fileName: String, formatName: String, summary: MergeSummary?, isNoOp: Bool) {
@@ -84,8 +115,8 @@ nonisolated struct ImportReportSummary: Sendable, Equatable {
         } else {
             decisions = []
         }
-        warnings = report.warnings.map(\.text)
-        notes = report.notes.filter { $0.severity == .info }.map(\.text)
+        warnings = report.warnings.map { ReportFrench.text($0.text) }
+        notes = report.notes.filter { $0.severity == .info }.map { ReportFrench.text($0.text) }
         rows = report.categories.map { category in
             let tally = report.tally(category)
             return Row(category: category, label: Self.label(forCategory: category),
@@ -94,7 +125,7 @@ nonisolated struct ImportReportSummary: Sendable, Equatable {
         issues = report.messages.enumerated().compactMap { index, message in
             guard message.outcome != .converted else { return nil }
             return Issue(id: index, isLost: message.outcome == .lost, category: Self.label(forCategory: message.category),
-                         text: message.text, source: message.sourceReference)
+                         text: ReportFrench.text(message.text), source: message.sourceReference)
         }
         hiddenIssueCount = report.droppedMessageCount
     }

@@ -37,6 +37,10 @@ nonisolated struct ImportSettings: Sendable, Equatable {
     /// nil = what the file says (or the format's convention).
     var upAxis: UpAxis?
     var origin: Origin = .keep
+    /// With a centring ``origin``: reuse the offset the previous import of the same file with the
+    /// same option stored in the document, so a changed file lands in the same place (I-08b).
+    /// Off, the import is centred on its own bounds again.
+    var reuseStoredOrigin = true
     var layer: Layer = .fileLayers
     /// The name for ``Layer/newLayer``.
     var newLayerName: String = ""
