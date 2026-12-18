@@ -240,6 +240,35 @@ struct FileFormatTests {
         #expect(throws: VStageError.self) { try reader.read(contentsOf: URL(fileURLWithPath: "/nonexistent/x.vstage")) }
     }
 
+    /// A hand-edited document.json whose child lists form cycles (in the scene and inside a symbol)
+    /// must load and report them, not hang in validate().
+    @Test(.timeLimit(.minutes(1))) func cyclicTreeIsReportedNotHung() throws {
+        var (doc, layer) = makeEmptyDoc()
+        let symbol = SymbolDefinition(name: "S")
+        try doc.addSymbol(symbol)
+        let a = StageNode(name: "A", kind: .group), b = StageNode(name: "B", kind: .group)
+        try doc.insert(a, into: .symbol(symbol.id))
+        try doc.insert(b, into: .node(a.id))
+        let x = try doc.add(group("X", layer: layer)), y = try doc.add(group("Y", layer: layer), under: x)
+        var contents = try writer.fileContents(of: VStagePackage(document: doc))
+
+        var json = try #require(JSONSerialization.jsonObject(with: contents.files["document.json"]!) as? [String: Any])
+        var nodes = try #require(json["nodes"] as? [[String: Any]])
+        for i in nodes.indices {
+            switch nodes[i]["id"] as? String {
+            case b.id.uuidString: nodes[i]["childIDs"] = [a.id.uuidString] // B → A → B
+            case y.uuidString: nodes[i]["childIDs"] = [x.uuidString]       // Y → X → Y
+            default: break
+            }
+        }
+        json["nodes"] = nodes
+        contents.files["document.json"] = try JSONSerialization.data(withJSONObject: json)
+
+        let result = try reader.read(contents)
+        #expect(result.validationIssues.contains(.brokenParentLink(a.id)))
+        #expect(result.validationIssues.contains(.brokenParentLink(x)))
+    }
+
     // MARK: Migration hook
 
     @Test func migrationHookUpgradesAnOlderVersion() throws {
@@ -267,10 +296,8 @@ struct FileFormatTests {
         #expect(result.wasMigrated)
         #expect(result.manifest.formatVersion == VStageFormat.currentVersion)
         #expect(result.problems == [])
-        // JSONSerialization can round some doubles differently; compare the parts that matter.
-        #expect(result.document.info.title == package.document.info.title)
-        #expect(result.document.meshes == package.document.meshes)
-        #expect(result.document.nodeCount == package.document.nodeCount)
+        // The JSON tree passes through JSONSerialization; every field, doubles and dates included, survives.
+        #expect(result.package == package)
 
         let failing = VStageMigrations([VStageMigration(from: 0) { _ in throw CocoaError(.fileReadCorruptFile) }])
         #expect(throws: VStageError.self) { try VStageReader(migrations: failing).read(contents) }
