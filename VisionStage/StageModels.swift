@@ -21,6 +21,8 @@ struct StageElement: Identifiable, Codable, Equatable {
     var productID: String? = nil
     /// Number of cabinets for line arrays / subs (hang or stack size).
     var quantity: Int = 1
+    /// Locked elements can be selected but not dragged (roofs, decks, tents).
+    var isLocked: Bool = false
 
     var product: LibraryProduct? { productID.flatMap { ProductLibrary.product(id: $0) } }
 
@@ -122,6 +124,27 @@ struct StageElement: Identifiable, Codable, Equatable {
             case .orange: return .orange
             }
         }
+    }
+}
+
+extension StageElement {
+    /// Fields added after the first release are optional in the file, so
+    /// older documents still decode. Declared in an extension to keep the
+    /// memberwise initializer.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        type = try c.decode(ElementType.self, forKey: .type)
+        position = try c.decode(SIMD3<Float>.self, forKey: .position)
+        rotation = try c.decode(Float.self, forKey: .rotation)
+        scale = try c.decode(Float.self, forKey: .scale)
+        color = try c.decode(ElementColor.self, forKey: .color)
+        isActive = try c.decode(Bool.self, forKey: .isActive)
+        notes = try c.decode(String.self, forKey: .notes)
+        productID = try c.decodeIfPresent(String.self, forKey: .productID)
+        quantity = try c.decodeIfPresent(Int.self, forKey: .quantity) ?? 1
+        isLocked = try c.decodeIfPresent(Bool.self, forKey: .isLocked) ?? false
     }
 }
 
