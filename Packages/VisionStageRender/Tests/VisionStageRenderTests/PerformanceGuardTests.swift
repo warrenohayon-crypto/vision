@@ -52,11 +52,28 @@ struct PerformanceGuardTests {
         let (_, renderer) = try attached(.mixed)
         func holdsDocument(_ value: Any, depth: Int = 0) -> Bool {
             if value is StageDocument { return true }
-            guard depth < 2 else { return false }
+            // The attached store (held weakly) owns the document; that reference is the store's own.
+            guard depth < 2, !(value is DocumentStore) else { return false }
             return Mirror(reflecting: value).children.contains { holdsDocument($0.value, depth: depth + 1) }
         }
         #expect(!holdsDocument(renderer))
         #expect(renderer.isLoaded)
+    }
+
+    /// `document` reads the attached store's current document (the app's pivot and picking use it).
+    @Test func documentIsTheAttachedStoresDocument() throws {
+        let (store, renderer) = try attached(.mixed, objects: 100)
+        let span = busiestSpan(store.document)
+        var t = store.document.node(span)!.transform
+        t.translation += SIMD3(1, 0, 0)
+        try store.apply(SetTransformsCommand.setTransform(t, of: span))
+        #expect(renderer.document?.node(span)?.transform == t)
+        #expect(renderer.document?.nodeCount == store.document.nodeCount)
+
+        let loose = DocumentRenderer()
+        loose.load(store.document)
+        #expect(loose.isLoaded)
+        #expect(loose.document == nil)
     }
 
     @Test func aFocusPointDragReAimsOnlyItsFixtures() throws {

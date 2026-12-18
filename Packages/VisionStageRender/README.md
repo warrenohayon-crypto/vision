@@ -115,7 +115,7 @@ Product meshes that no node or symbol template uses any more are dropped after e
 ## Tests
 
 ```sh
-swift test                                          # 44 tests
+swift test                                          # 45 tests
 VISIONSTAGE_RENDER_OUT=/some/folder swift test      # also writes demo-rig.png there
 ```
 
@@ -127,6 +127,7 @@ The render test draws the demo rig with `RealityRenderer` offscreen, using test-
 swift run -c release VisionStageBench                      # all stress profiles × 500 / 2,000 / 10,000 objects
 swift run -c release VisionStageBench --instancing         # the same with RenderOptions.instancing
 swift run -c release VisionStageBench --probe              # instancing and LOD experiments
+swift run -c release VisionStageBench --no-beams           # with beams off, to separate their frame cost
 swift run -c release VisionStageBench --profiles mixed --sizes 2000 --runs 9 --json out.json
 ```
 

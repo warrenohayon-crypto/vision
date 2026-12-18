@@ -32,8 +32,17 @@ recorded by a person (see [Recording device numbers](#recording-device-numbers))
   - **Not measured:** how much of the `prepare` wall time blocks the main thread (see the
     [prepare table](#document-meshes-off-the-main-actor-meshheavy)).
   - **App work needed:** the app must call `prepare(_:)`; nothing changes until it does.
-- **Full build time did not change measurably**: about 35 ms at 500 objects, 80–100 ms at 2,000 and
-  330–460 ms at 10,000, with or without instancing.
+- **Full build time: no consistent change.** It is about 35–40 ms at 500 objects, 80–145 ms at 2,000
+  and 330–600 ms at 10,000 across all runs and versions. Differences between versions are up to ±20 %,
+  and they flip direction from one check to the next (see [Statistics](#statistics)).
+- **Possible frame-time regression with default options (unresolved).** At 2,000 objects, fixtureHeavy
+  measured 16.6 ms after vs 13.7 ms before in an alternating re-check.
+  - **Other profiles:** mixed and meshHeavy moved by 2–5 %, inside the noise.
+  - **Suspect:** beams. fixtureHeavy has the most of them, and beams now use instancing and no longer
+    write depth.
+  - **Not settled:** a with/without-beams check (`--no-beams`) was too noisy on this loaded machine.
+    Before: 13.8 ms with beams, 13.8 ms without. After: 15.4 ms with beams, 14.5 ms without.
+  - **What it needs:** a quiet machine or the device; see [risks](#open-performance-risks).
 
 ## Method
 
@@ -101,8 +110,18 @@ separate checkout. For each profile and size it measures:
   machine state.
 - **Noise:** under the background load, frame times and full builds vary by up to ±25 % between runs.
   For example, fixtureHeavy at 10,000 has a 708 ms build and a 157 ms p90 frame in the after column, and
-  both are outliers. A build-only re-check alternating the three versions
-  (`raw/build-check-10000.md`) gave medians within ±10 % of each other, in no consistent order.
+  both are outliers, and so is its render-memory drop from 211 to 157 MB (it is not a saving).
+- **Re-checks:** these alternate the versions run by run, so slow drift hits them equally.
+  - **10,000-object builds** (`raw/build-check-10000.md`): the three versions came within ±10 % of each
+    other, and instancing was the fastest. In the matrix, instancing was the slowest. The direction is
+    unresolved.
+  - **2,000-object frames and builds** (`raw/frame-check-2000.md`):
+    - **Builds:** meshHeavy builds were equal (124.5 vs 123.2 ms). That means the matrix's 97 → 145 ms
+      was noise. mixed was 13 % slower after.
+    - **Frames:** fixtureHeavy frames were 22 % slower after (13.7 → 16.6 ms); the other profiles
+      moved by 2–5 %.
+  - **Beams on and off, fixtureHeavy at 2,000** (`raw/beam-check-2000.md`): inconclusive; see the
+    [summary](#summary).
 - **Earlier pass:** a pass on a quieter machine (`first-pass/`) gave the same picture.
   - It ran before the copy-on-write fix (`6f08008`), so its edit times still include about 0.45 ms per
     sample at 10,000 objects that the fix removed.
@@ -113,7 +132,8 @@ separate checkout. For each profile and size it measures:
 - `raw/before-*.{md,json}`, `raw/after-*.{md,json}`, `raw/instancing-*.{md,json}`: the final interleaved
   matrix (F-07 renderer; default options; `RenderOptions(instancing: true)`). The tables below come from
   these.
-- `raw/build-check-10000.md`: the 10,000-object build re-check.
+- `raw/build-check-10000.md`, `raw/frame-check-2000.md`, `raw/beam-check-2000.md`: the alternating
+  re-checks.
 - `first-pass/`: the earlier sequential pass (before `6f08008`).
 - `probes.md`: the instancing and LOD experiments.
 
@@ -123,6 +143,7 @@ separate checkout. For each profile and size it measures:
 swift run -c release VisionStageBench --sizes 2000 --runs 5 --json after-2000.json
 swift run -c release VisionStageBench --sizes 2000 --runs 5 --instancing
 swift run -c release VisionStageBench --probe --profiles fixtureHeavy,mixed --sizes 2000,10000
+swift run -c release VisionStageBench --profiles fixtureHeavy --sizes 2000 --no-beams   # beam share of the frame
 # F-07 numbers: check out 004b5e7, copy in this Bench.swift and build with
 #   swift build -c release -Xswiftc -DBASELINE
 ```
@@ -189,8 +210,10 @@ document's node table before changing it, which costs about 0.8 ms per edit at 1
 | mixed | 10,000 | 410.6 → 413.4 | 576.8 | 10,722 (1,374) | 23,780 (1,460) | 203 → 196 | 57.49 (62.85) → 72.60 (78.34) | **19.96 (21.62)** |
 | meshHeavy | 10,000 | 384.5 → 456.3 | 600.4 | 10,739 (2,581) | 22,587 (2,667) | 226 → 224 | 53.18 (56.09) → 64.96 (75.79) | **18.25 (23.38)** |
 
-- **Default options:** frame time is unchanged within noise. Beams went from one merged mesh to a few
-  instanced buckets, so they cost about the same to draw.
+- **Default options:** most rows are higher after than before, including all four at 10,000 objects.
+  The alternating re-check confirms that only for fixtureHeavy at 2,000 (+22 %), so treat it as a
+  possible regression (see the [summary](#summary) and [risks](#open-performance-risks)). Beams went from
+  one merged mesh per colour to a few instanced buckets that no longer write depth.
 - **Instancing:** the frame-time gain needs `instancing`. With it, 10,000 objects draw 226–2,667 mesh
   parts instead of 21,000–26,000.
 - **Build time:** within noise, and so is instancing's effect on it (see
@@ -335,6 +358,13 @@ The benchmark executable runs only on the Mac. On the headset, measure the app w
 
 ## Open performance risks
 
+- **Possible beam frame-time regression with default options.** fixtureHeavy at 2,000 objects
+  re-measured at +22 % (13.7 → 16.6 ms). Beams are the suspect, through instancing overhead or more
+  blended overdraw now that they don't write depth.
+  - **To settle it on a quiet machine:** run
+    `VisionStageBench --profiles fixtureHeavy --sizes 2000 [--no-beams]` against the `-DBASELINE` build.
+  - **Fallback if confirmed:** a merged mesh per bucket, rebuilt only when that bucket changes. It also
+    covers the next risk.
 - **Beams depend on `MeshInstancesComponent` with no fallback.** If it misbehaves on visionOS 26, no
   beams are drawn. A fallback is cheap to add: one merged mesh per bucket, rebuilt only when that
   bucket's slots change.
@@ -363,9 +393,12 @@ The benchmark executable runs only on the Mac. On the headset, measure the app w
 - **Beams no longer write depth.** Overlapping cones now blend the same way whatever order they are
   drawn in. Before, the result depended on draw order and was not stable under partial updates.
   Solid objects still hide beams behind them.
-- **`DocumentRenderer.document` was removed.** Holding the document is what caused the copy-on-write.
-  `isLoaded` replaces its use as a "has loaded" check; callers that need the document read it from the
-  store.
+- **`DocumentRenderer.document` no longer stores the document.** Storing it is what caused the
+  copy-on-write.
+  - **What it returns now:** a computed property that reads the attached store's current document; the
+    store is held weakly. Code that uses `attach(to:)`, as the app does, sees the same value as before.
+  - **Direct `load`/`apply` use:** it returns `nil` when the renderer is driven with `load` and `apply`
+    directly. In that case `isLoaded` says whether a document was built.
 - **Test rewrite:** the F-07 test `beamsAreMergedPerColour` became `beamsAreInstancedPerColour`.
 - **New API:** `RenderOptions.instancing` (off by default), `prepare(_:)`, `instancedNodeCount`, and
   the statistics `lastUpdateKeyChecks` and `lastUpdateBeamNodes`.

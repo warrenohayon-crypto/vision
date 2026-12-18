@@ -27,6 +27,8 @@ struct Options {
     var probe = false
     /// Render with ``RenderOptions/instancing`` (F-10 option; the baseline had no such option).
     var instancing = false
+    /// Render without beams (`RenderOptions.beams = .off`), to separate their frame cost.
+    var beams = true
     var memoryChild: (StressDocuments.Profile, Int)?
 
     init(_ args: [String]) {
@@ -44,6 +46,7 @@ struct Options {
             case "--json": json = value()
             case "--probe": probe = true
             case "--instancing": instancing = true
+            case "--no-beams": beams = false
             case "--memory-child":
                 let p = StressDocuments.Profile(rawValue: value())!
                 memoryChild = (p, Int(value())!)
@@ -329,9 +332,9 @@ enum Bench {
         let opts = Options(CommandLine.arguments)
         instancingFlag = opts.instancing
         #if BASELINE
-        renderOptions = RenderOptions()
+        renderOptions = RenderOptions(beams: opts.beams ? .simple : .off)
         #else
-        renderOptions = RenderOptions(instancing: opts.instancing)
+        renderOptions = RenderOptions(beams: opts.beams ? .simple : .off, instancing: opts.instancing)
         #endif
         if let (profile, size) = opts.memoryChild {
             // Child process: footprint after one build, relative to the document alone.
@@ -355,7 +358,7 @@ enum Bench {
         #else
         let flavour = opts.instancing ? ", instancing on" : ""
         #endif
-        print("VisionStageBench — \(machine()), runs \(opts.runs), frames \(opts.frames) × \(opts.frameSessions) sessions\(flavour)")
+        print("VisionStageBench — \(machine()), runs \(opts.runs), frames \(opts.frames) × \(opts.frameSessions) sessions\(flavour)\(opts.beams ? "" : ", beams off")")
         var rows: [Row] = []
         for size in opts.sizes {
             for profile in opts.profiles {

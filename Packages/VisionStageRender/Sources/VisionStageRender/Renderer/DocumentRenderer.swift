@@ -39,6 +39,13 @@ public final class DocumentRenderer {
     /// and free the old copy here, about 1.4 ms per drag sample at 10,000 objects. It keeps only the
     /// small tables it diffs.
     public private(set) var isLoaded = false
+    /// The document on screen, when the renderer follows a store (``attach(to:)``): that store's
+    /// current document, which every change has already been applied to. `nil` before `attach`, or
+    /// when the renderer is driven with ``load(_:)`` and ``apply(_:to:origin:)`` directly (keep the
+    /// document yourself then). The store is held weakly, so this never adds a reference to the
+    /// document between edits.
+    public var document: StageDocument? { attachedStore?.document }
+    private weak var attachedStore: DocumentStore?
     /// The class, material and fixture-type tables as last rendered (diffed by table edits).
     private var lastTables = RenderedTables()
     struct RenderedTables {
@@ -252,6 +259,7 @@ public final class DocumentRenderer {
     @discardableResult
     public func attach(to store: DocumentStore) -> DocumentStore.ObserverToken {
         load(store.document)
+        attachedStore = store
         return store.addChangeObserver { [weak self, weak store] event in
             guard let self, let store else { return }
             self.apply(event.change, to: store.document, origin: event.origin)
