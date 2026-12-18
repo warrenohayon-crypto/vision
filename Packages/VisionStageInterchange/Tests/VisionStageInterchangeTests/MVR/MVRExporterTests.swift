@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import simd
 import Testing
@@ -217,11 +218,101 @@ struct MVRExporterTests {
             checked += 1
         }
         #expect(checked > 5)
+        // Nothing extra comes back.
+        let expected = Set(doc.sceneNodeIDs().filter { id in
+            guard let n = doc.node(id) else { return false }
+            return ![.camera, .annotation, .lightSource].contains(n.kind.tag) || !n.childIDs.isEmpty
+        })
+        #expect(Set(back.sceneNodeIDs()) == expected)
         #expect(back.layers.map(\.id) == doc.layers.map(\.id))
         #expect(back.layers.map(\.elevation) == doc.layers.map(\.elevation))
         #expect(Set(back.symbols.map(\.id)) == Set(doc.symbols.map(\.id)))
         #expect(Set(back.classes.map(\.id)) == Set(doc.classes.map(\.id)))
         #expect(report.tally("fixture").converted > 0)
+    }
+
+    /// Re-importing the demo rig (which has content MVR cannot hold) into itself: what changes is
+    /// pinned here and listed in the README's scope limits.
+    @Test func demoRigReimportChangesOnlyWhatMVRCannotHold() throws {
+        let doc = try SampleDocuments.demoRig()
+        let again = try Self.reimport(try Self.export(doc, includeHidden: true).data)
+        let plan = try ImportMergeCommand(again, sourceName: "export.mvr").plan(for: doc)
+        #expect(plan.summary.addedNodes.isEmpty)
+        #expect(plan.summary.addedLayers.isEmpty && plan.summary.addedClasses.isEmpty && plan.summary.addedSymbols.isEmpty)
+        // Every updated node is one whose kind or fields MVR does not hold.
+        var relinked = 0
+        for id in plan.summary.updatedNodes {
+            let node = try #require(doc.node(id))
+            let other = try #require(again.fragment.node(id))
+            switch node.kind {
+            case .parametric:
+                break   // parameters and catalog product are not part of MVR; the geometry is a box
+            case .fixture(let f) where f.gdtf != nil:
+                // The demo rig's fixture types have no GDTF bytes: MVR keeps only the file name, so
+                // the re-import links the fixture to a placeholder type of that name. Nothing else changes.
+                var g = try #require(other.kind.fixture)
+                #expect(g.gdtf != f.gdtf)
+                g.gdtf = f.gdtf
+                var same = other
+                same.kind = .fixture(g)
+                #expect(same == node, "\(node.name)")
+                relinked += 1
+            default:
+                Issue.record("\(node.name) changed: \(node)\n→ \(other)")
+            }
+        }
+        #expect(relinked > 0)
+    }
+
+    @Test func registryImportsAndExportsFilesWithTheirGDTFs() async throws {
+        let registry = FormatRegistry(importers: [MVRImporter(), GDTFImporter()], exporters: [MVRExporter()])
+        let source = try TestFiles.write(Synth.rig(), named: "rig.mvr")
+        let first = try await registry.importFile(at: source)
+        #expect(first.gdtfFiles["Robin MegaPointe.gdtf"] == Synth.gdtf())
+        var doc = StageDocument()
+        _ = try ImportMergeCommand(first).apply(to: &doc)
+
+        let out = try TestFiles.makeDirectory().appendingPathComponent("out.mvr")
+        let report = try await registry.exportFile(doc, to: out, options: ExportOptions(gdtfFiles: first.gdtfFiles))
+        #expect(report.tally("gdtf").lost == 0)
+        let second = try await registry.importFile(at: out)
+        #expect(second.gdtfFiles == first.gdtfFiles)
+        let plan = try ImportMergeCommand(second, sourceName: "rig.mvr").plan(for: doc)
+        #expect(plan.isNoOp, "\(plan.summary)")
+    }
+
+    @Test func selectionKeepsWorldTransforms() throws {
+        let doc = try Self.awkwardDocument()
+        let deck = try #require(doc.sceneNodeIDs().first { doc.node($0)?.name == "Deck" })
+        let spot = try #require(doc.sceneNodeIDs().first { doc.node($0)?.name == "Spot" })
+        let (data, _) = try Self.export(doc, scope: .nodes([deck, spot]))
+        let back = try Self.reimport(data).fragment
+        #expect(Set(back.sceneNodeIDs()) == [deck, spot])
+        let a = doc.worldTransforms(), b = back.worldTransforms()
+        for id in [deck, spot] {
+            #expect(Self.maxDifference(try #require(a[id]), try #require(b[id])) < 1e-9)
+        }
+        // The spot's focus point is not exported: reported, not written.
+        #expect(back.node(spot)?.kind.fixture?.focusPointID == nil)
+    }
+
+    /// Opt-in: `VISIONSTAGE_PRINT_DIGESTS=1 swift test --filter exportDigests` prints SHA-256 digests
+    /// of exports, to compare across processes (hash-seed independence).
+    @Test func exportDigests() throws {
+        guard ProcessInfo.processInfo.environment["VISIONSTAGE_PRINT_DIGESTS"] != nil else { return }
+        var placeholderDoc = try SampleDocuments.demoRig()
+        let product = try #require(ProductCatalog.bundled.products(in: .lighting).first)
+        var f = FixtureData()
+        f.catalogProductID = product.id
+        f.patch = DMXPatch(addresses: [DMXAddress(dmxBreak: 0, universe: 1, address: 100), DMXAddress(dmxBreak: 2, universe: 2, address: 1)])
+        try placeholderDoc.add(StageNode(id: NodeID(UUID(uuidString: "C0000000-0000-4000-8000-000000000001")!), name: "Wash", kind: .fixture(f),
+                                         layerID: placeholderDoc.layers.first?.id))
+        let (rig, gdtf) = try Self.imported(Synth.rig())
+        for (name, data) in [("demo", try Self.export(SampleDocuments.demoRig(), includeHidden: true).data),
+                             ("placeholder", try Self.export(placeholderDoc, includeHidden: true).data),
+                             ("rig", try Self.export(rig, gdtf: gdtf).data)] {
+            print("DIGEST \(name) \(SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined())")
+        }
     }
 
     // MARK: Files

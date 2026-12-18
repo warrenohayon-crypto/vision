@@ -99,9 +99,12 @@ cd Packages/VisionStageInterchange && swift build && swift test
 - **Scope limits:**
   - **Kinds that come back differently.** Decks, stairs and other non-MVR parametric types re-import as free geometry. Lights, cameras and annotations do not come back.
     - On re-import into the source document, `ImportMergeCommand` replaces those nodes with what came back. Today that replacement is destructive: catalog-only fixtures, for example, gain a placeholder GDTF type.
-    - The UI should warn about this, or offer a per-kind skip (I-08).
+    - Truss, support, video screen and projector objects keep their kind, but lose their parameters. If they had no imported geometry, they gain a box mesh.
+    - **Fixture types without GDTF bytes.** A fixture type exported without its GDTF bytes comes back as a placeholder type with an ID derived from its file name. Its fixtures are then relinked to that placeholder; nothing else about them changes. Types imported from GDTF files always have derived IDs, so with their bytes they re-import unchanged.
+    - The UI should warn about this, or offer a per-kind skip (I-08). `demoRigReimportChangesOnlyWhatMVRCannotHold` pins what changes.
   - **Symbol content.** It re-imports as one geometry node per symbol, with an ID derived from the symbol. Richer content (several nodes, groups, fixtures) comes back flattened, and the original content nodes stay as well. Only documents whose symbol content already has that shape re-import as a no-op.
   - **Hidden content.** Hidden objects, layers and classes are left out unless `includeHidden` is set. `targetSpace` is ignored.
+- **Determinism across processes:** `VISIONSTAGE_PRINT_DIGESTS=1 swift test --filter exportDigests` prints SHA-256 digests of three exports. Compare them across runs.
 - **XSD:** `VISIONSTAGE_MVR_XSD=/path/to/mvr.xsd swift test --filter validatesAgainstTheXSD` validates three exported documents with `xmllint`. The schema comes from the gdtf-share/mvr repository and is not committed.
   - The XSD makes `Gobo` and `ScaleHandeling` empty types. The spec text gives `Gobo` a file name, and VisionStage writes it, so a document with gobos fails that one XSD rule.
 - **Importer changes made for the round trip:**
@@ -110,7 +113,7 @@ cd Packages/VisionStageInterchange && swift build && swift test
   - glTF primitives that share accessors share vertices
   - unit-length normals are not renormalised
   - glTF `emissiveFactor` is read
-  - a `SceneObject` holding only an exporter-generated `Symbol` imports as a symbol instance
+  - a `SceneObject` holding only an exporter-generated `Symbol` imports as a symbol instance. The `Symbol` must sit at the origin, and its `uuid` must be the generated one or missing. A third-party file with such an object therefore also imports it as an instance. A free-geometry node holding only one bare symbol item comes back as an instance too.
 
 ## Notes for the next cards
 
