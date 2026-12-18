@@ -65,7 +65,12 @@ public struct RenderStatistics: Sendable, Equatable {
     public var lastUpdateTransformWrites = 0
     /// Scene node entities currently alive.
     public var nodeEntities = 0
-    /// Beam-layer rebuilds.
+    /// Beam-layer updates (each recomputes only the dirty nodes' beams).
     public var beamBuilds = 0
+    /// Unlisted nodes whose geometry key the last update recomputed because a table entry they use
+    /// changed (F-10: unrelated table edits check none).
+    public var lastUpdateKeyChecks = 0
+    /// Nodes whose beams the last update recomputed.
+    public var lastUpdateBeamNodes = 0
     public init() {}
 }
