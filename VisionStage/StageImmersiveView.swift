@@ -17,9 +17,9 @@ struct StageImmersiveView: View {
         RealityView { content in
             content.add(scene.root)
             scene.root.addChild(FloorGrid.make())
-            scene.sync(with: model.elements)
+            scene.sync(with: model.elements, selectedID: model.selectedID)
         } update: { _ in
-            scene.sync(with: model.elements)
+            scene.sync(with: model.elements, selectedID: model.selectedID)
         }
         // Tap an element to select it in the control panel.
         .gesture(SpatialTapGesture().targetedToAnyEntity().onEnded { value in

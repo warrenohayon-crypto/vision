@@ -63,17 +63,19 @@ enum StageEntityBuilder {
         container.components.set(InputTargetComponent())
         container.components.set(HoverEffectComponent())
 
-        // Label above the element
-        let label = ModelEntity(
-            mesh: .generateText(element.name, extrusionDepth: 0.001,
-                                font: .systemFont(ofSize: 0.07), alignment: .center),
-            materials: [UnlitMaterial(color: .white)]
-        )
-        let lb = label.visualBounds(relativeTo: nil)
-        let topY = spec.elevated && element.type == .lighting ? 0.15 : min(bounds.max.y, spec.height * element.scale + 0.3) + 0.12
-        label.position = [-lb.center.x, topY, 0]
-        container.addChild(label)
         return container
+    }
+
+    /// The box the selection highlight is drawn around, in the container's
+    /// space: the physical object, without light beams or projector cones.
+    /// Call it on a freshly built container, before anything else is attached.
+    static func selectionBounds(for element: StageElement, container: Entity) -> BoundingBox {
+        let spec = spec(for: element)
+        let bounds = container.visualBounds(relativeTo: container)
+        guard element.type == .lighting || element.type == .sfx else { return bounds }
+        let size = SIMD3(spec.width, spec.height, spec.depth) * element.scale
+        let center = hitCenter(bounds, element: element, spec: spec)
+        return BoundingBox(min: center - size / 2, max: center + size / 2)
     }
 
     // MARK: Structural hit boxes
