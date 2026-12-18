@@ -267,6 +267,13 @@ struct FileFormatTests {
         let result = try reader.read(contents)
         #expect(result.validationIssues.contains(.brokenParentLink(a.id)))
         #expect(result.validationIssues.contains(.brokenParentLink(x)))
+
+        // The one-pass scene queries the renderer uses must not recurse forever on the cycle either:
+        // each node is visited once.
+        let loaded = result.package.document
+        #expect(Set(loaded.worldTransforms().keys) == [x, y])
+        #expect(Set(loaded.visibleSceneNodeIDs()) == [x, y])
+        #expect(loaded.visibleSceneNodeIDs().count == 2)
     }
 
     // MARK: Migration hook

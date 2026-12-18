@@ -113,12 +113,13 @@ extension StageDocument {
         return result
     }
 
-    /// World transforms of all scene nodes, computed in one pass (O(n)).
+    /// World transforms of all scene nodes, computed in one pass (O(n)). Each node is visited once,
+    /// so a corrupt (cyclic) child list read from a file cannot make this recurse forever.
     public func worldTransforms() -> [NodeID: StageTransform] {
         var result: [NodeID: StageTransform] = [:]
         result.reserveCapacity(nodes.count)
         func visit(_ id: NodeID, parentWorld: StageTransform) {
-            guard let n = nodes[id] else { return }
+            guard result[id] == nil, let n = nodes[id] else { return }
             let world = parentWorld * n.transform
             result[id] = world
             for child in n.childIDs { visit(child, parentWorld: world) }
@@ -138,11 +139,12 @@ extension StageDocument {
         return ancestorIDs(of: id).allSatisfy { nodes[$0].map(isLocallyVisible) ?? false }
     }
 
-    /// All effectively visible scene nodes, in one pass.
+    /// All effectively visible scene nodes, in one pass. Each node is visited once (cycle guard, as above).
     public func visibleSceneNodeIDs() -> [NodeID] {
         var result: [NodeID] = []
+        var visited = Set<NodeID>()
         func visit(_ id: NodeID) {
-            guard let n = nodes[id], isLocallyVisible(n) else { return }
+            guard visited.insert(id).inserted, let n = nodes[id], isLocallyVisible(n) else { return }
             result.append(id)
             for child in n.childIDs { visit(child) }
         }
