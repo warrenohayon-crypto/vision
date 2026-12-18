@@ -75,6 +75,13 @@ public enum DocumentBounds {
         if case .symbolInstance(let s) = node.kind {
             add(symbolBounds(s.symbolID, in: document, depth: depth + 1))
         }
+        // 2D curves lie in the node's local XY plane.
+        if case .geometry(let g) = node.kind, let curves = g.curves {
+            for curve in curves.curves {
+                guard let b = curve.bounds2D else { continue }
+                add(ModelBounds(min: SIMD3(b.min, 0), max: SIMD3(b.max, 0)))
+            }
+        }
         if result == nil, node.kind != .group {
             result = ModelBounds(min: .zero, max: .zero)
         }
@@ -100,5 +107,34 @@ public enum DocumentBounds {
 
     static func transformed(_ b: ModelBounds, by t: StageTransform) -> ModelBounds {
         ModelBounds(points: b.corners.map { t.apply(toPoint: $0) })!
+    }
+}
+
+extension Curve2D {
+    /// Bounds of the curve in its plane (arcs exactly; Béziers by their control points).
+    var bounds2D: (min: SIMD2<Double>, max: SIMD2<Double>)? {
+        func box(_ pts: [SIMD2<Double>]) -> (SIMD2<Double>, SIMD2<Double>)? {
+            guard var lo = pts.first else { return nil }
+            var hi = lo
+            for p in pts { lo = simd_min(lo, p); hi = simd_max(hi, p) }
+            return (lo, hi)
+        }
+        switch self {
+        case let .line(a, b): return box([a, b])
+        case let .circle(c, r): return (c - r, c + r)
+        case let .arc(c, r, start, end):
+            var pts = [c + r * SIMD2(cos(start * .pi / 180), sin(start * .pi / 180)),
+                       c + r * SIMD2(cos(end * .pi / 180), sin(end * .pi / 180))]
+            var sweep = (end - start).truncatingRemainder(dividingBy: 360)
+            if sweep <= 0 { sweep += 360 }
+            for k in 0..<8 {
+                let angle = Double(k) * 90
+                var delta = (angle - start).truncatingRemainder(dividingBy: 360)
+                if delta < 0 { delta += 360 }
+                if delta <= sweep { pts.append(c + r * SIMD2(cos(angle * .pi / 180), sin(angle * .pi / 180))) }
+            }
+            return box(pts)
+        case let .polyline(pts, _), let .cubicBezier(pts, _): return box(pts)
+        }
     }
 }

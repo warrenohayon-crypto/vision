@@ -85,6 +85,8 @@ The Model I/O, GLTFKit2 and Assimp loaders live in the sibling package `Packages
   - Map `$INSUNITS` to a `LinearUnit`. With no `$INSUNITS` (R12), pass `fileUnit: nil` so the unit is "assumed" and the dialog asks.
   - Derive IDs from handles with `DeterministicID`.
   - The file name as the ID key collides for two different files with the same name and changes on rename. Consider a key the user can confirm on re-import.
+- **I-04 (DXF), done:** `DXF/DXFImporter.swift`; register it with `registry.register(DXFImporter())`. One node per entity (IDs from handles), 3DFACEs batched per layer and colour, named blocks as symbols, anonymous blocks (dimensions) expanded inline. Every node keeps `foreignData["dxf.handle"]`; insert attributes are in `foreignData["dxf.attribute.<TAG>"]`. Settings: `dxf.sourceKey` (ID key instead of the file name) and `dxf.importPaperSpace`. Fixtures and their ezdxf ground truth are in `Tests/Fixtures/DXF` (`make_fixtures.py` regenerates them). `DocumentBounds` now includes 2D curves.
+- **I-05 (DXF export):** write `dxf.handle` back where present so AutoCAD round trips keep handles; layer-0 symbol content has `layerID == nil`.
 - **I-06 (generic 3D), done:**
   - Whole-file imports go through `MeshSceneImporter` → `MeshSceneBuilder`: one root group named after the file, then groups and geometry nodes, built in source space and converted once.
   - IDs are keyed by `["mesh3d", fileName]` plus each node's name path. The ID-key caveat from I-04 applies: renaming the file creates new nodes.
