@@ -54,6 +54,8 @@ final class SpaceRig {
     private let labelPivot = Entity()
     private var labelText: String?
     private var labelledID: NodeID?
+    /// The selection last given to the renderer (which draws the outline even while hidden).
+    private var outlinedID: NodeID?
 
     init() {
         presentation.name = "presentation"
@@ -84,6 +86,10 @@ final class SpaceRig {
         observers.removeAll()
         editor.onSelectionChange = nil
         self.editor = nil
+        renderer.setSelection([])
+        outlinedID = nil
+        labelledID = nil
+        labelPivot.removeFromParent()
     }
 
     /// The scene node a tapped or dragged entity belongs to.
@@ -165,8 +171,9 @@ final class SpaceRig {
         guard let editor else { return }
         let doc = editor.store.document
         let id = editor.selectedID.flatMap { doc.isInScene($0) ? $0 : nil }
-        if id != labelledID {
+        if id != outlinedID {
             renderer.setSelection(id.map { [$0] } ?? [])
+            outlinedID = id
         }
         guard let id, let node = doc.node(id), let entity = renderer.entity(for: id) else {
             labelPivot.removeFromParent()

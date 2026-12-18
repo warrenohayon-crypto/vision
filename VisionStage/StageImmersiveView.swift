@@ -17,11 +17,18 @@ import VisionStageRender
 /// the space. Empty if no document is active (its window closed; the space is then dismissed).
 struct ImmersiveSpaceRoot: View {
     @Environment(StageViewModel.self) private var model
+    @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
 
     var body: some View {
-        if let editor = model.activeEditor {
-            StageImmersiveView(editor: editor)
-                .id(ObjectIdentifier(editor))
+        Group {
+            if let editor = model.activeEditor {
+                StageImmersiveView(editor: editor)
+                    .id(ObjectIdentifier(editor))
+            }
+        }
+        // Without a document there is nothing to show, not even the in-space controls: close.
+        .onChange(of: model.activeEditor == nil, initial: true) { _, noDocument in
+            if noDocument { Task { await dismissImmersiveSpace() } }
         }
     }
 }

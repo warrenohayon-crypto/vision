@@ -56,7 +56,7 @@ func render(_ entries: [Entry]) throws -> Data {
     let text = """
     {
       "schemaVersion": 1,
-      "source": "Generated from VisionStage/ProductLibrary.swift by Packages/VisionStageCore/Tools/generate-catalog.sh. Do not edit by hand.",
+      "source": "Generated from Tools/CatalogGenerator/CatalogSource/ProductLibrary.swift by Packages/VisionStageCore/Tools/generate-catalog.sh. Do not edit by hand.",
       "units": {"depth": "m", "height": "m", "power": "W", "weight": "kg", "width": "m"},
       "products": [
     \(lines.joined(separator: ",\n"))
