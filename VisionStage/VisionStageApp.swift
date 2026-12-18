@@ -14,13 +14,12 @@ struct VisionStageApp: App {
     @StateObject private var stageModel = StageViewModel()
 
     var body: some Scene {
-        // Main 2D window (control panel)
-        WindowGroup("Stage Vision", id: "main") {
+        // Main 2D window (control panel). A single-instance `Window`, so
+        // `openWindow(id: "main")` from the 3D space reopens it if it was
+        // closed and just brings it forward if it is open.
+        Window("Stage Vision", id: "main") {
             ContentView()
                 .environmentObject(stageModel)
-                // Lets the 3D space's "show panel" know whether it's closed.
-                .onAppear { stageModel.mainWindowCount += 1 }
-                .onDisappear { stageModel.mainWindowCount = max(0, stageModel.mainWindowCount - 1) }
         }
         .windowStyle(.automatic)
         .defaultSize(width: 900, height: 600)

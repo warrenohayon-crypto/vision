@@ -143,14 +143,14 @@ struct StageSpaceControls: View {
             .pickerStyle(.segmented)
             HStack(spacing: 12) {
                 Button("Recentrer", systemImage: "scope", action: onRecenter)
-                // Always enabled: if the window-count signal is wrong, the
-                // worst case is a second window, not a dead button.
+                // "main" is a single-instance Window: opening it when it is
+                // already open just brings it forward.
                 Button("Panneau", systemImage: "macwindow") {
                     openWindow(id: "main")
                 }
                 Button("Quitter", systemImage: "xmark.circle", role: .destructive) {
-                    // Leave a window behind, or the app has no UI left.
-                    if !model.isMainWindowOpen { openWindow(id: "main") }
+                    // Leave the panel behind, or the app has no UI left.
+                    openWindow(id: "main")
                     Task { await dismissImmersiveSpace() }
                 }
             }
