@@ -18,6 +18,9 @@ struct VisionStageApp: App {
         WindowGroup("Stage Vision", id: "main") {
             ContentView()
                 .environmentObject(stageModel)
+                // Lets the 3D space's "show panel" know whether it's closed.
+                .onAppear { stageModel.mainWindowCount += 1 }
+                .onDisappear { stageModel.mainWindowCount = max(0, stageModel.mainWindowCount - 1) }
         }
         .windowStyle(.automatic)
         .defaultSize(width: 900, height: 600)

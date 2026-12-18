@@ -14,7 +14,15 @@ import UIKit
 /// the transform), so big rigs stay smooth while you edit them.
 @MainActor
 final class SceneCache {
+    /// Holds the display scale and the placement (P0-12). Add this, not
+    /// `root`, to the RealityView content.
+    let presentation = Entity()
+    /// Element space: real metres, whatever the display scale. Drags and
+    /// taps are converted to this space.
     let root = Entity()
+    /// Parent of the in-space control panel. Added to the content next to
+    /// `presentation` (not under it) so the panel is never scaled.
+    let controlAnchor = Entity()
     private var entries: [UUID: Entry] = [:]
 
     private struct Entry {
@@ -22,7 +30,14 @@ final class SceneCache {
         var entity: Entity
         /// Box the selection highlight goes around, in the entity's space.
         var selectionBounds: BoundingBox
+        /// Hit boxes before padding, and the builder's minimum side at 1:1,
+        /// so the collision can be regrown when the display scale changes.
+        var hitBoxes: [BoundingBox]
+        var minHitSize: Float
     }
+
+    /// Real-world metres per model metre (the presentation's scale).
+    private(set) var displayScale: Float = 1
 
     // Selection: one label and one highlight, moved onto the selected
     // element's container so they follow it (drags included).
@@ -30,6 +45,9 @@ final class SceneCache {
     private let labelPivot = Entity()
     private var labelText: String?
     private weak var highlightedEntity: Entity?
+    /// Display scale the current highlight was built for.
+    private var highlightScale: Float = 0
+    private var selectedID: UUID?
 
     /// The element being dragged, if any. Kept here (not in SwiftUI state or
     /// the model) so a drag doesn't re-render the panel on every frame.
@@ -59,6 +77,9 @@ final class SceneCache {
     }
 
     init() {
+        presentation.name = "presentation"
+        presentation.addChild(root)
+        controlAnchor.name = "controls"
         selectionAnchor.name = "selection"
         labelPivot.components.set(BillboardComponent())
         selectionAnchor.addChild(labelPivot)
@@ -78,10 +99,14 @@ final class SceneCache {
                 entity = entry.entity
             } else {
                 entries[element.id]?.entity.removeFromParent()
-                entity = StageEntityBuilder.makeEntity(for: element)
+                let built = StageEntityBuilder.build(element)
+                entity = built.entity
                 let bounds = StageEntityBuilder.selectionBounds(for: element, container: entity)
                 root.addChild(entity)
-                entries[element.id] = Entry(signature: sig, entity: entity, selectionBounds: bounds)
+                let entry = Entry(signature: sig, entity: entity, selectionBounds: bounds,
+                                  hitBoxes: built.hitBoxes, minHitSize: built.minHitSize)
+                entries[element.id] = entry
+                if displayScale != 1 { applyHitSize(entry) }
             }
             // The dragged entity is moved directly; don't snap it back to the
             // model's (stale) position if something else changes mid-drag.
@@ -95,6 +120,43 @@ final class SceneCache {
         updateSelection(selectedID.flatMap { id in visible.first { $0.id == id } })
     }
 
+    // MARK: Placement and display scale
+
+    /// Places and scales the rig (see `StagePresentation.placement`), and
+    /// moves the control panel. Cancels a drag in progress, since the space
+    /// under the user's fingers just moved.
+    func place(_ placement: StagePresentation.Placement) {
+        cancelDrag()
+        presentation.position = placement.position
+        presentation.orientation = StagePresentation.rotation(yaw: placement.yaw)
+        presentation.scale = SIMD3(repeating: placement.scale)
+        root.position = placement.rootOffset
+        controlAnchor.position = placement.controlPosition
+        setDisplayScale(placement.scale)
+    }
+
+    /// Keeps hit targets, the selection outline and the label at their
+    /// minimum real-world size for `scale`. Runs right away (not on the next
+    /// `sync`), and does nothing if the scale is unchanged.
+    func setDisplayScale(_ scale: Float) {
+        guard scale > 0, scale != displayScale else { return }
+        displayScale = scale
+        presentation.scale = SIMD3(repeating: scale)
+        for entry in entries.values {
+            applyHitSize(entry)
+        }
+        if let selectedID, let entry = entries[selectedID] {
+            layoutSelection(on: entry)
+        }
+    }
+
+    /// Regrows the entry's collision so no hit box side is under
+    /// `StagePresentation.minRealHitSize` in the real world.
+    private func applyHitSize(_ entry: Entry) {
+        let minSize = StagePresentation.minHitSize(builderMinimum: entry.minHitSize, scale: displayScale)
+        entry.entity.components.set(StageEntityBuilder.collision(entry.hitBoxes, minSize: minSize))
+    }
+
     // MARK: Selection
 
     /// Label font size and highlight edge thickness, in meters.
@@ -102,34 +164,53 @@ final class SceneCache {
     static let highlightThickness: Float = 0.02
     private static let highlightMargin: Float = 0.04
 
+    /// Gap between the top of the selected object and the label's centre, in
+    /// metres at 1:1 (it grows with the label).
+    private static let labelLift: Float = 0.15
+
     private func updateSelection(_ element: StageElement?) {
         guard let element, let entry = entries[element.id] else {
             selectionAnchor.removeFromParent()
             highlightedEntity = nil
+            selectedID = nil
             return
         }
-        if highlightedEntity !== entry.entity {
-            rebuildHighlight(around: entry.selectionBounds)
-            labelPivot.position = [entry.selectionBounds.center.x, entry.selectionBounds.max.y + 0.15, entry.selectionBounds.center.z]
+        selectedID = element.id
+        if highlightedEntity !== entry.entity || highlightScale != displayScale {
             entry.entity.addChild(selectionAnchor)
             highlightedEntity = entry.entity
+            layoutSelection(on: entry)
         }
         let text = element.name.isEmpty ? element.type.displayName : element.name
         if text != labelText {
             rebuildLabel(text)
             labelText = text
         }
-        // Keep the label a fixed real-world size even if the scene is scaled.
-        labelPivot.setScale([1, 1, 1], relativeTo: nil)
     }
 
-    /// An outline box: 12 thin edges around `bounds`.
+    /// Sizes the outline and the label for the current display scale, so
+    /// they keep a readable real-world size (`StagePresentation` minimums).
+    private func layoutSelection(on entry: Entry) {
+        rebuildHighlight(around: entry.selectionBounds)
+        highlightScale = displayScale
+        let k = StagePresentation.labelScale(fontSize: Float(Self.labelFontSize), scale: displayScale)
+        let b = entry.selectionBounds
+        labelPivot.position = [b.center.x, b.max.y + Self.labelLift * k, b.center.z]
+        // Relative to `root`, so element and container scales don't matter.
+        labelPivot.setScale(SIMD3(repeating: k), relativeTo: root)
+    }
+
+    /// An outline box: 12 thin edges around `bounds`, at least
+    /// `minRealStroke` thick in the real world.
     private func rebuildHighlight(around bounds: BoundingBox) {
         selectionAnchor.children.filter { $0 !== labelPivot }.forEach { $0.removeFromParent() }
-        let m = SIMD3<Float>(repeating: Self.highlightMargin)
+        let s = displayScale
+        let m = SIMD3<Float>(repeating: StagePresentation.modelLength(
+            base: Self.highlightMargin, minReal: StagePresentation.minRealMargin, scale: s))
         let lo = bounds.min - m, hi = bounds.max + m
         let size = hi - lo, center = (lo + hi) / 2
-        let t = Self.highlightThickness
+        let t = StagePresentation.modelLength(
+            base: Self.highlightThickness, minReal: StagePresentation.minRealStroke, scale: s)
         let material = UnlitMaterial(color: .systemYellow)
         for axis in 0..<3 {
             var edge = SIMD3<Float>(repeating: t)

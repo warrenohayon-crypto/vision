@@ -20,6 +20,13 @@ class StageViewModel: ObservableObject {
         return elements.first { $0.id == selectedID }
     }
     @Published var isImmersiveSpaceOpen = false
+    /// How big the rig is shown in the 3D space (P0-12). Tabletop by default,
+    /// so the whole rig is visible on opening.
+    @Published var displayScale: DisplayScale = .tabletop
+    /// Number of open control-panel windows, so the 3D space can reopen the
+    /// panel only when it was closed (opening a `WindowGroup` adds a window).
+    @Published var mainWindowCount = 0
+    var isMainWindowOpen: Bool { mainWindowCount > 0 }
     @Published var eventInfo = EventInfo()
     @Published var showAddSheet = false
     @Published var showEventSheet = false
