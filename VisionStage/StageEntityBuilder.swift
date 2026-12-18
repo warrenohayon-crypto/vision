@@ -180,11 +180,11 @@ enum StageEntityBuilder {
     /// entities: touching children (a tower's chords and lacing, a leg and its
     /// base plate) merge as long as the result stays a leg- or beam-like part,
     /// so the space between legs and under the top grid stays empty.
-    /// Covers (canopies, see `ProductModelFactory.coverName`) are left out.
+    /// Covers and base plates (`ProductModelFactory.noHitName`) are left out.
     /// Thresholds are in model units, so they grow with `scale`.
     static func partBounds(of model: Entity, in container: Entity, scale: Float = 1) -> [BoundingBox] {
         var parts: [BoundingBox] = []
-        for child in model.children where child.name != ProductModelFactory.coverName {
+        for child in model.children where child.name != ProductModelFactory.noHitName {
             var current = child.visualBounds(relativeTo: container)
             guard !current.isEmpty else { continue }
             var i = 0

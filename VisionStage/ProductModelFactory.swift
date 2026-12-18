@@ -113,10 +113,11 @@ enum ProductModelFactory {
 
     // MARK: Builder
 
-    /// Name of cover meshes (roof and tent canopies, a mobile stage's back
-    /// wall). They get no hit box, so taps reach what's under them; the
-    /// structure stays selectable by its legs and beams.
-    static let coverName = "cover"
+    /// Name of meshes that get no hit box in a structure: covers (roof and
+    /// tent canopies, a mobile stage's back wall), so taps reach what's under
+    /// them, and roof leg base plates, which would double a leg's hit box.
+    /// The structure stays selectable by its legs and beams.
+    static let noHitName = "noHit"
 
     final class Builder {
         let root = Entity()
@@ -673,13 +674,13 @@ enum ProductModelFactory {
             for sx: Float in [-1, 1] { for sz: Float in [-1, 1] {
                 verticalTruss(b, height: h - deckH, size: s, at: [sx * (w / 2 - s / 2), deckH, sz * (d / 2 - s / 2)])
             } }
-            b.box(w, 0.05, d, canopy, at: [0, h + 0.35, 0]).name = coverName
-            b.box(w, h - deckH, 0.02, canopy, at: [0, deckH + (h - deckH) / 2, -d / 2]).name = coverName
+            b.box(w, 0.05, d, canopy, at: [0, h + 0.35, 0]).name = noHitName
+            b.box(w, h - deckH, 0.02, canopy, at: [0, deckH + (h - deckH) / 2, -d / 2]).name = noHitName
             return
         }
         for sx: Float in [-1, 1] { for sz: Float in [-1, 1] {
             let p = SIMD3<Float>(sx * (w / 2 - s / 2), 0, sz * (d / 2 - s / 2))
-            b.box(0.8, 0.02, 0.8, steel, at: p + [0, 0.01, 0])
+            b.box(0.8, 0.02, 0.8, steel, at: p + [0, 0.01, 0]).name = noHitName
             verticalTruss(b, height: h, size: s, at: p + [0, 0.02, 0])
         } }
         // Top grid (front, back, sides, middle)
@@ -698,8 +699,8 @@ enum ProductModelFactory {
         }
         // Canopy (ridge roof)
         let slope = simd_quatf(angle: 0.12, axis: [1, 0, 0])
-        b.box(w + 0.6, 0.03, d / 2 + 0.4, canopy, at: [0, h + 0.55, d / 4], rot: slope).name = coverName
-        b.box(w + 0.6, 0.03, d / 2 + 0.4, canopy, at: [0, h + 0.55, -d / 4], rot: slope.inverse).name = coverName
+        b.box(w + 0.6, 0.03, d / 2 + 0.4, canopy, at: [0, h + 0.55, d / 4], rot: slope).name = noHitName
+        b.box(w + 0.6, 0.03, d / 2 + 0.4, canopy, at: [0, h + 0.55, -d / 4], rot: slope.inverse).name = noHitName
     }
 
     // MARK: - Rigging
@@ -952,7 +953,7 @@ enum ProductModelFactory {
         } }
         let tilt: Float = atan2(h - eave, d / 2)
         let half = sqrtf(powf(d / 2, 2) + powf(h - eave, 2))
-        b.box(w, 0.02, half, canopy, at: [0, (eave + h) / 2, d / 4], rot: simd_quatf(angle: tilt, axis: [1, 0, 0])).name = coverName
-        b.box(w, 0.02, half, canopy, at: [0, (eave + h) / 2, -d / 4], rot: simd_quatf(angle: -tilt, axis: [1, 0, 0])).name = coverName
+        b.box(w, 0.02, half, canopy, at: [0, (eave + h) / 2, d / 4], rot: simd_quatf(angle: tilt, axis: [1, 0, 0])).name = noHitName
+        b.box(w, 0.02, half, canopy, at: [0, (eave + h) / 2, -d / 4], rot: simd_quatf(angle: -tilt, axis: [1, 0, 0])).name = noHitName
     }
 }
