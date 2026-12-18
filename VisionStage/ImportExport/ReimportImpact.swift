@@ -65,17 +65,30 @@ nonisolated struct ReimportImpact: Sendable, Equatable {
         }
     }
 
-    /// Gives the fragment's nodes of the `skipped` kinds the document's kind back, so the merge
-    /// leaves what they are untouched (it still applies the file's name, position and layer).
-    /// Fixture types the fragment then no longer uses, and that the document does not have, are
-    /// dropped, with their GDTF files.
+    /// Gives the fragment's nodes of the `skipped` kinds back what the document has, so the merge
+    /// does not lose it (it still applies the file's name, position and layer):
+    /// - parametric objects and changed kinds get the document's kind back, parameters included;
+    /// - fixtures keep the file's patch, mode, IDs and focus, and only get their GDTF type (and
+    ///   catalog product) back.
+    /// Fixture types, meshes and materials the fragment then no longer uses, and that the document
+    /// does not have, are dropped (the fixture types with their GDTF files): the box meshes and
+    /// placeholder types an MVR export made for the objects kept do not pile up in the document.
     func keepExisting(_ skipped: Set<Kind>, in fragment: inout StageDocument, gdtfFiles: inout [String: Data],
                       document: StageDocument) throws {
-        let ids = skipped.flatMap { nodes[$0] ?? [] }
-        guard !ids.isEmpty else { return }
-        for id in ids {
-            guard let existing = document.node(id) else { continue }
-            try fragment.updateNode(id) { $0.kind = existing.kind }
+        guard skipped.contains(where: { count($0) > 0 }) else { return }
+        for kind in skipped {
+            for id in nodes[kind] ?? [] {
+                guard let existing = document.node(id) else { continue }
+                try fragment.updateNode(id) { node in
+                    if kind == .fixtureRelinked, case .fixture(let old) = existing.kind, case .fixture(var new) = node.kind {
+                        new.gdtf = old.gdtf
+                        if old.catalogProductID != nil { new.catalogProductID = old.catalogProductID }
+                        node.kind = .fixture(new)
+                    } else {
+                        node.kind = existing.kind
+                    }
+                }
+            }
         }
         var used = Set<FixtureTypeID>()
         for node in fragment.nodes.values {
@@ -91,6 +104,39 @@ nonisolated struct ReimportImpact: Sendable, Equatable {
                 gdtfFiles[type.fileName] = nil
             }
         }
+        let (meshes, materials) = Self.meshAndMaterialReferences(of: fragment)
+        for mesh in fragment.meshes.sortedByID where !meshes.contains(mesh.id) && document.meshes[mesh.id] == nil {
+            fragment.meshes.remove(mesh.id)
+        }
+        for material in fragment.materials.sortedByID where !materials.contains(material.id) && document.materials[material.id] == nil {
+            fragment.materials.remove(material.id)
+        }
+    }
+
+    /// The meshes and materials `document`'s nodes (symbol content included), classes and fixture
+    /// type models refer to.
+    static func meshAndMaterialReferences(of document: StageDocument) -> (meshes: Set<MeshID>, materials: Set<MaterialID>) {
+        var meshes = Set<MeshID>(), materials = Set<MaterialID>()
+        func visit(_ items: [GeometryItem]) {
+            for item in items {
+                guard case .mesh(let ref) = item.source else { continue }
+                meshes.insert(ref.meshID)
+                materials.formUnion(ref.materials.compactMap { $0 })
+            }
+        }
+        for node in document.nodes.values {
+            switch node.kind {
+            case .geometry(let g): visit(g.items)
+            case .parametric(let p): visit(p.importedGeometry)
+            case .fixture(let f): visit(f.geometry)
+            default: break
+            }
+        }
+        for type in document.fixtureTypes.values {
+            for model in type.details?.models ?? [] { if let id = model.meshID { meshes.insert(id) } }
+        }
+        for c in document.classes.values { if let id = c.materialID { materials.insert(id) } }
+        return (meshes, materials)
     }
 }
 
@@ -125,7 +171,7 @@ nonisolated extension ReimportImpact.Kind {
         switch self {
         case .parametricToGeometry: "Ne pas modifier les objets paramétriques existants"
         case .parametricParameters: "Ne pas modifier les structures, supports et écrans existants"
-        case .fixtureRelinked: "Garder le type actuel des appareils existants"
+        case .fixtureRelinked: "Garder le type GDTF actuel des appareils existants"
         case .kindChanged: "Ne pas changer la nature des autres objets existants"
         }
     }

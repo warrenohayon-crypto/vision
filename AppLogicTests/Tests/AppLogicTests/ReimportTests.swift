@@ -253,10 +253,13 @@ struct ReimportWarningTests {
         for id in relinked + parametric {
             #expect(after.node(id)?.kind == before.node(id)?.kind, "\(before.node(id)?.name ?? "?")")
         }
-        // No fixture type was added that no fixture uses.
+        // No fixture type, mesh or material was added that nothing uses.
         let added = Set(after.fixtureTypes.ids).subtracting(before.fixtureTypes.ids)
         let used = Set(after.fixtures().compactMap { $0.fixture.gdtf?.fixtureTypeID })
         #expect(added.isSubset(of: used))
+        let (meshes, materials) = Self.references(after)
+        #expect(Set(after.meshes.ids).subtracting(before.meshes.ids).isSubset(of: meshes))
+        #expect(Set(after.materials.ids).subtracting(before.materials.ids).isSubset(of: materials))
         #expect(Set(editor.gdtfFiles(for: after).keys).isSubset(of: Set(after.fixtureTypes.values.map(\.fileName))))
 
         // Turning an option off again plans the loss back in.
@@ -268,6 +271,55 @@ struct ReimportWarningTests {
         guard case let .review(again, _) = controller.importStage else { Issue.record("no review"); return }
         #expect(again.skipped.isEmpty)
         #expect(again.summary == prepared.summary)
+    }
+
+    /// Every mesh and material a node, a symbol's content or a fixture type refers to.
+    static func references(_ doc: StageDocument) -> (meshes: Set<MeshID>, materials: Set<MaterialID>) {
+        var meshes = Set<MeshID>(), materials = Set<MaterialID>()
+        func visit(_ items: [GeometryItem]) {
+            for item in items {
+                if case .mesh(let ref) = item.source {
+                    meshes.insert(ref.meshID)
+                    materials.formUnion(ref.materials.compactMap { $0 })
+                }
+            }
+        }
+        for node in doc.nodes.values {
+            switch node.kind {
+            case .geometry(let g): visit(g.items)
+            case .parametric(let p): visit(p.importedGeometry)
+            case .fixture(let f): visit(f.geometry)
+            default: break
+            }
+        }
+        for type in doc.fixtureTypes.values {
+            for model in type.details?.models ?? [] { if let id = model.meshID { meshes.insert(id) } }
+        }
+        for c in doc.classes.values { if let id = c.materialID { materials.insert(id) } }
+        return (meshes, materials)
+    }
+
+    /// Skipping relinked fixtures keeps their GDTF type only: a patch changed in the file (the
+    /// usual round trip: export, patch in a console, re-import) still comes in.
+    @Test func skippingRelinkedFixturesKeepsTheFilesPatch() async throws {
+        let (editor, _, controller, url) = try await exportedDemoRig()
+        let before = editor.store.document
+        let (prepared, _) = try await review(controller, url)
+        controller.cancelImport()
+        let id = try #require(prepared.impact.nodes[.fixtureRelinked]?.first)
+        let old = try #require(before.node(id)?.kind.fixture)
+        var result = prepared.result
+        try result.fragment.updateNode(id) { node in
+            guard case .fixture(var f) = node.kind else { return }
+            f.patch = DMXPatch(addresses: [DMXAddress(dmxBreak: 1, universe: 9, address: 101)])
+            node.kind = .fixture(f)
+        }
+        let again = try ImportPipeline.prepare(prepared.request, settings: prepared.settings, result: result,
+                                               document: before, skipping: [.fixtureRelinked])
+        #expect(ImportPipeline.apply(again, to: editor))
+        let new = try #require(editor.store.document.node(id)?.kind.fixture)
+        #expect(new.gdtf == old.gdtf)
+        #expect(new.patch?.addresses.first?.universe == 9 && new.patch?.addresses.first?.address == 101)
     }
 
     @Test func aPlainImportHasNoWarning() async throws {
