@@ -53,7 +53,22 @@ enum StageEntityBuilder {
             && (element.mounting == .hung || element.type == .lighting)
     }
 
+    /// A built element: its container entity, plus the hit boxes its
+    /// collision was made from, so the collision can be regrown when the
+    /// display scale changes without rebuilding the model.
+    struct Built {
+        let entity: Entity
+        /// Hit boxes in the container's space, before padding to `minHitSize`.
+        let hitBoxes: [BoundingBox]
+        /// Smallest hit box side at 1:1, in model metres.
+        let minHitSize: Float
+    }
+
     static func makeEntity(for element: StageElement) -> Entity {
+        build(element).entity
+    }
+
+    static func build(_ element: StageElement) -> Built {
         let spec = spec(for: element)
         let container = Entity()
         container.name = "stage_\(element.id.uuidString)"
@@ -73,25 +88,34 @@ enum StageEntityBuilder {
         let hasBeam = element.type == .lighting || element.type == .sfx
         let parts = !hasBeam && isStructural(spec, scale: element.scale)
             ? partBounds(of: model, in: container, scale: element.scale) : []
+        let hitBoxes: [BoundingBox]
+        let minHit: Float
         if !parts.isEmpty {
-            let minSize = SIMD3<Float>(repeating: minPartThickness * element.scale)
-            container.components.set(CollisionComponent(shapes: parts.map { part in
-                .generateBox(size: simd_max(part.extents, minSize))
-                    .offsetBy(translation: part.center)
-            }))
+            hitBoxes = parts
+            minHit = minPartThickness * element.scale
         } else {
             let size = hasBeam
                 ? SIMD3(spec.width, spec.height, spec.depth) * element.scale
                 : bounds.extents
-            let hitSize = simd_clamp(size, SIMD3(repeating: 0.15), SIMD3(30, 12, 30))
-            container.components.set(CollisionComponent(shapes: [
-                .generateBox(size: hitSize).offsetBy(translation: hitCenter(bounds, element: element, spec: spec))
-            ]))
+            let capped = simd_min(size, SIMD3(30, 12, 30))
+            let center = hitCenter(bounds, element: element, spec: spec)
+            hitBoxes = [BoundingBox(min: center - capped / 2, max: center + capped / 2)]
+            minHit = minHitSize
         }
+        container.components.set(collision(hitBoxes, minSize: minHit))
         container.components.set(InputTargetComponent())
         container.components.set(HoverEffectComponent())
 
-        return container
+        return Built(entity: container, hitBoxes: hitBoxes, minHitSize: minHit)
+    }
+
+    /// One collision box per hit box, each grown to at least `minSize` per
+    /// side around its own centre.
+    static func collision(_ boxes: [BoundingBox], minSize: Float) -> CollisionComponent {
+        let floor = SIMD3<Float>(repeating: minSize)
+        return CollisionComponent(shapes: boxes.map { box in
+            .generateBox(size: simd_max(box.extents, floor)).offsetBy(translation: box.center)
+        })
     }
 
     /// The box the selection highlight is drawn around, in the container's
@@ -114,6 +138,8 @@ enum StageEntityBuilder {
     private static let maxPartThickness: Float = 1.0
     /// Thin parts (tent poles) are padded to at least this size so they stay tappable.
     private static let minPartThickness: Float = 0.15
+    /// Smallest side of a whole-element hit box at 1:1, in metres.
+    private static let minHitSize: Float = 0.15
     /// Gap allowed between child bounds that still count as touching.
     private static let touchTolerance: Float = 0.05
 
