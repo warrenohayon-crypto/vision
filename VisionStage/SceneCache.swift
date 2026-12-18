@@ -43,10 +43,9 @@ final class SceneCache {
         var entity: Entity
         /// Box the selection highlight goes around, in the entity's space.
         var selectionBounds: BoundingBox
-        /// Hit boxes before padding, and the builder's minimum side at 1:1,
-        /// so the collision can be regrown when the display scale changes.
-        var hitBoxes: [BoundingBox]
-        var minHitSize: Float
+        /// The builder's hit boxes, so the collision can be regrown when
+        /// the display scale changes.
+        var hit: StageEntityBuilder.HitShape
     }
 
     /// Real-world metres per model metre (the presentation's scale).
@@ -124,7 +123,7 @@ final class SceneCache {
                 let bounds = StageEntityBuilder.selectionBounds(for: element, container: entity)
                 root.addChild(entity)
                 let entry = Entry(signature: sig, entity: entity, selectionBounds: bounds,
-                                  hitBoxes: built.hitBoxes, minHitSize: built.minHitSize)
+                                  hit: built.hit)
                 entries[element.id] = entry
                 if displayScale != 1 { applyHitSize(entry) }
             }
@@ -174,11 +173,10 @@ final class SceneCache {
         }
     }
 
-    /// Regrows the entry's collision so no hit box side is under
-    /// `StagePresentation.minRealHitSize` in the real world.
+    /// Regrows the entry's collision for the display scale (see
+    /// `StageEntityBuilder.HitShape.minSize(at:)`).
     private func applyHitSize(_ entry: Entry) {
-        let minSize = StagePresentation.minHitSize(builderMinimum: entry.minHitSize, scale: displayScale)
-        entry.entity.components.set(StageEntityBuilder.collision(entry.hitBoxes, minSize: minSize))
+        entry.entity.components.set(entry.hit.collision(at: displayScale))
     }
 
     // MARK: Selection

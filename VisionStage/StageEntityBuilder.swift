@@ -58,10 +58,31 @@ enum StageEntityBuilder {
     /// display scale changes without rebuilding the model.
     struct Built {
         let entity: Entity
-        /// Hit boxes in the container's space, before padding to `minHitSize`.
-        let hitBoxes: [BoundingBox]
-        /// Smallest hit box side at 1:1, in model metres.
-        let minHitSize: Float
+        let hit: HitShape
+    }
+
+    /// The boxes an element's collision is made from, and how they are
+    /// padded so they stay tappable at every display scale.
+    struct HitShape {
+        /// Hit boxes in the container's space, before padding.
+        let boxes: [BoundingBox]
+        /// Smallest hit box side, in model metres.
+        let minSize: Float
+        /// Whether the boxes also grow to `StagePresentation.minRealHitSize`
+        /// in the real world. False for structural parts: at 1:50 that is
+        /// 1.5 model metres, which would swallow the fixtures under a roof
+        /// beam or standing on a deck. Big structures are easy to hit anyway.
+        let keepsRealMinimum: Bool
+
+        /// Smallest hit box side, in model metres, at display `scale`.
+        func minSize(at scale: Float) -> Float {
+            keepsRealMinimum ? StagePresentation.minHitSize(builderMinimum: minSize, scale: scale) : minSize
+        }
+
+        /// The collision for display `scale`.
+        func collision(at scale: Float) -> CollisionComponent {
+            StageEntityBuilder.collision(boxes, minSize: minSize(at: scale))
+        }
     }
 
     static func makeEntity(for element: StageElement) -> Entity {
@@ -88,25 +109,23 @@ enum StageEntityBuilder {
         let hasBeam = element.type == .lighting || element.type == .sfx
         let parts = !hasBeam && isStructural(spec, scale: element.scale)
             ? partBounds(of: model, in: container, scale: element.scale) : []
-        let hitBoxes: [BoundingBox]
-        let minHit: Float
+        let hit: HitShape
         if !parts.isEmpty {
-            hitBoxes = parts
-            minHit = minPartThickness * element.scale
+            hit = HitShape(boxes: parts, minSize: minPartThickness * element.scale, keepsRealMinimum: false)
         } else {
             let size = hasBeam
                 ? SIMD3(spec.width, spec.height, spec.depth) * element.scale
                 : bounds.extents
             let capped = simd_min(size, SIMD3(30, 12, 30))
             let center = hitCenter(bounds, element: element, spec: spec)
-            hitBoxes = [BoundingBox(min: center - capped / 2, max: center + capped / 2)]
-            minHit = minHitSize
+            hit = HitShape(boxes: [BoundingBox(min: center - capped / 2, max: center + capped / 2)],
+                           minSize: minHitSize, keepsRealMinimum: true)
         }
-        container.components.set(collision(hitBoxes, minSize: minHit))
+        container.components.set(hit.collision(at: 1))
         container.components.set(InputTargetComponent())
         container.components.set(HoverEffectComponent())
 
-        return Built(entity: container, hitBoxes: hitBoxes, minHitSize: minHit)
+        return Built(entity: container, hit: hit)
     }
 
     /// One collision box per hit box, each grown to at least `minSize` per
@@ -161,10 +180,11 @@ enum StageEntityBuilder {
     /// entities: touching children (a tower's chords and lacing, a leg and its
     /// base plate) merge as long as the result stays a leg- or beam-like part,
     /// so the space between legs and under the top grid stays empty.
+    /// Covers (canopies, see `ProductModelFactory.coverName`) are left out.
     /// Thresholds are in model units, so they grow with `scale`.
     static func partBounds(of model: Entity, in container: Entity, scale: Float = 1) -> [BoundingBox] {
         var parts: [BoundingBox] = []
-        for child in model.children {
+        for child in model.children where child.name != ProductModelFactory.coverName {
             var current = child.visualBounds(relativeTo: container)
             guard !current.isEmpty else { continue }
             var i = 0
