@@ -217,17 +217,23 @@ struct StageOverviewView: View {
         (element.product?.weight ?? 0) * Float(element.quantity)
     }
 
-    /// Flown load: active elements hung above `StageEntityBuilder.hangHeight`.
+    /// Whether the element hangs, by the same rule as the 3D view: its
+    /// Montage setting, or for Auto its height and shape.
+    private func isHung(_ element: StageElement) -> Bool {
+        StageEntityBuilder.spec(for: element).elevated
+    }
+
+    /// Flown load: active elements that hang (see `isHung`).
     var flownWeight: Float {
         activeElements
-            .filter { $0.position.y > StageEntityBuilder.hangHeight }
+            .filter { isHung($0) }
             .reduce(0) { $0 + weight(of: $1) }
     }
 
-    /// Ground load: active elements at or below `StageEntityBuilder.hangHeight`.
+    /// Ground load: active elements that stand on the floor, a deck or a riser.
     var groundWeight: Float {
         activeElements
-            .filter { $0.position.y <= StageEntityBuilder.hangHeight }
+            .filter { !isHung($0) }
             .reduce(0) { $0 + weight(of: $1) }
     }
 
@@ -293,7 +299,7 @@ struct StageOverviewView: View {
                         .foregroundStyle(.orange)
                     }
 
-                    Text("Totaux approximatifs, éléments actifs uniquement. Accroché = au-dessus de \(String(format: "%.1f", StageEntityBuilder.hangHeight)) m. Vérifiez toujours la fiche technique du fabricant avant toute charge ou accroche.")
+                    Text("Totaux approximatifs, éléments actifs uniquement. Accroché = réglé sur « Suspendu », ou en Auto placé au-dessus de \(String(format: "%.1f", StageEntityBuilder.hangHeight)) m (même règle que la vue 3D). Vérifiez toujours la fiche technique du fabricant avant toute charge ou accroche.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

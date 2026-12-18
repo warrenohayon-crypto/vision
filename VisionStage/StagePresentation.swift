@@ -94,6 +94,67 @@ enum StagePresentation {
     /// the user's eyes: more on the table, where it sits low.
     static let tableControlTilt: Float = 0.6
     static let walkControlTilt: Float = 0.3
+    /// Table modes: the control's centre stays at least this far (real
+    /// metres, horizontal) outside the model's footprint, so the tilted
+    /// panel (about 12 cm deep seen from above) doesn't reach under it...
+    static let controlClearance: Float = 0.15
+    /// ...but never closer to the user than this. When the model is
+    /// closer than that, the control slides sideways out of it instead, by
+    /// at most `maxControlSideShift`.
+    static let minControlDistance: Float = 0.2
+    static let maxControlSideShift: Float = 0.8
+    /// Sideways offset of the control when it goes beside the user.
+    static let besideControlShift: Float = 0.35
+
+    /// The rig's footprint on the floor: X/Z bounds in root (model) metres.
+    struct Footprint: Equatable {
+        var min: SIMD2<Float>
+        var max: SIMD2<Float>
+
+        /// The smallest footprint holding all `points` (X/Z), or nil if none.
+        init?(points: [SIMD2<Float>]) {
+            guard let first = points.first else { return nil }
+            var lo = first, hi = first
+            for p in points.dropFirst() {
+                lo = simd_min(lo, p)
+                hi = simd_max(hi, p)
+            }
+            self.min = lo
+            self.max = hi
+        }
+
+        func contains(_ p: SIMD2<Float>) -> Bool {
+            all(min .<= p) && all(p .<= max)
+        }
+
+        /// Distance along the ray `origin + t * direction` (t ≥ 0) to where it
+        /// enters the footprint; 0 if `origin` is inside, nil if it misses.
+        func entry(from origin: SIMD2<Float>, direction: SIMD2<Float>) -> Float? {
+            span(from: origin, direction: direction)?.enter
+        }
+
+        /// Distance along the ray to where it leaves the footprint, nil if it misses.
+        func exit(from origin: SIMD2<Float>, direction: SIMD2<Float>) -> Float? {
+            span(from: origin, direction: direction)?.exit
+        }
+
+        private func span(from origin: SIMD2<Float>, direction: SIMD2<Float>) -> (enter: Float, exit: Float)? {
+            var t0: Float = 0, t1 = Float.infinity
+            for i in 0..<2 {
+                if abs(direction[i]) < 1e-9 {
+                    if origin[i] < min[i] || origin[i] > max[i] { return nil }
+                    continue
+                }
+                var a = (min[i] - origin[i]) / direction[i]
+                var b = (max[i] - origin[i]) / direction[i]
+                if a > b { swap(&a, &b) }
+                t0 = Swift.max(t0, a)
+                t1 = Swift.min(t1, b)
+                if t0 > t1 { return nil }
+            }
+            return (t0, t1)
+        }
+    }
 
     static func rotation(yaw: Float) -> simd_quatf {
         simd_quatf(angle: yaw, axis: [0, 1, 0])
@@ -130,8 +191,54 @@ enum StagePresentation {
         return [mid.x, 0, mid.z]
     }
 
-    static func controlPosition(for mode: DisplayScale, pose: Pose) -> SIMD3<Float> {
-        pose.position + rotation(yaw: pose.yaw).act(mode.isOnTable ? tableControlOffset : walkControlOffset)
+    /// The control `offset` ahead of `pose`. In table modes, when `rig`
+    /// (the model's placement) and its `footprint` are given, the control is
+    /// pulled back toward the user so its centre stays `controlClearance`
+    /// outside the model, and at least `minControlDistance` from the user
+    /// (if the model is closer, it slides sideways out of it, or else goes
+    /// beside the user, short of the model's edge).
+    /// If the user stands inside the footprint, it keeps the default offset.
+    static func controlPosition(for mode: DisplayScale, pose: Pose,
+                                rig: Placement? = nil, footprint: Footprint? = nil) -> SIMD3<Float> {
+        var offset = mode.isOnTable ? tableControlOffset : walkControlOffset
+        if mode.isOnTable, let rig, let footprint, rig.scale > 0 {
+            // Work in root space: the user's floor point and facing there.
+            let turn = rotation(yaw: rig.yaw).inverse
+            let user = turn.act(pose.position - rig.position) / rig.scale - rig.rootOffset
+            let ahead = turn.act(rotation(yaw: pose.yaw).act([0, 0, -1]))
+            let origin = SIMD2(user.x, user.z), direction = simd_normalize(SIMD2(ahead.x, ahead.z))
+            let pad = SIMD2<Float>(repeating: controlClearance / rig.scale)
+            var grown = footprint
+            grown.min -= pad
+            grown.max += pad
+            // Only when the user faces the model: otherwise the default spot is clear.
+            if !footprint.contains(origin), footprint.entry(from: origin, direction: direction) != nil,
+               let t = grown.entry(from: origin, direction: direction) {
+                let room = t * rig.scale   // real metres before the padded edge
+                if room >= minControlDistance {
+                    offset.z = -Swift.min(-offset.z, room)
+                } else {
+                    // Too close to the model to fit in front. Slide sideways out
+                    // of the padded footprint if that is short; otherwise put the
+                    // control beside the user, short of the model's edge.
+                    let spot = origin + direction * (minControlDistance / rig.scale)
+                    let right = SIMD2(-direction.y, direction.x)   // the user's right (+X), in root space
+                    let shifts = [Float(1), -1].compactMap { side -> (side: Float, shift: Float)? in
+                        guard grown.contains(spot), let t = grown.exit(from: spot, direction: right * side) else { return nil }
+                        return (side, t * rig.scale)
+                    }
+                    let best = shifts.min { $0.shift < $1.shift }
+                    if let best, best.shift <= maxControlSideShift {
+                        offset.z = -minControlDistance
+                        offset.x = best.side * best.shift
+                    } else {
+                        offset.z = -Swift.max(0, room)
+                        offset.x = (best?.side ?? 1) * besideControlShift
+                    }
+                }
+            }
+        }
+        return pose.position + rotation(yaw: pose.yaw).act(offset)
     }
 
     /// The panel's front (+Z) faces back toward the pose, tilted upward.
@@ -143,19 +250,23 @@ enum StagePresentation {
     /// Table modes: the pivot lands `tableDistance` in front of the pose, at
     /// `tableHeight`, scaled. Walk mode: life size, with the rig's own origin
     /// on the pose (at the space origin, that is the placement before P0-12).
-    static func placement(for mode: DisplayScale, pose: Pose, pivot: SIMD3<Float>) -> Placement {
-        let control = controlPosition(for: mode, pose: pose)
+    /// `footprint` (root space) keeps the control out of the table model.
+    static func placement(for mode: DisplayScale, pose: Pose, pivot: SIMD3<Float>,
+                          footprint: Footprint? = nil) -> Placement {
         let controlTurn = controlOrientation(for: mode, pose: pose)
         guard mode.isOnTable else {
             return Placement(position: [pose.position.x, 0, pose.position.z], yaw: pose.yaw,
                              scale: 1, rootOffset: .zero,
-                             controlPosition: control, controlOrientation: controlTurn)
+                             controlPosition: controlPosition(for: mode, pose: pose),
+                             controlOrientation: controlTurn)
         }
         var target = pose.position + rotation(yaw: pose.yaw).act([0, 0, -tableDistance])
         target.y = tableHeight
-        return Placement(position: target, yaw: pose.yaw, scale: mode.factor,
-                         rootOffset: [-pivot.x, 0, -pivot.z],
-                         controlPosition: control, controlOrientation: controlTurn)
+        var placement = Placement(position: target, yaw: pose.yaw, scale: mode.factor,
+                                  rootOffset: [-pivot.x, 0, -pivot.z],
+                                  controlPosition: .zero, controlOrientation: controlTurn)
+        placement.controlPosition = controlPosition(for: mode, pose: pose, rig: placement, footprint: footprint)
+        return placement
     }
 
     /// Where a point given in root (model) space ends up in the space.

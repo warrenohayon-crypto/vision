@@ -43,14 +43,18 @@ final class SceneCache {
         var entity: Entity
         /// Box the selection highlight goes around, in the entity's space.
         var selectionBounds: BoundingBox
-        /// Hit boxes before padding, and the builder's minimum side at 1:1,
-        /// so the collision can be regrown when the display scale changes.
-        var hitBoxes: [BoundingBox]
-        var minHitSize: Float
+        /// The builder's hit boxes, so the collision can be regrown when
+        /// the display scale changes.
+        var hit: StageEntityBuilder.HitShape
+        /// The element's position in the model at the last sync, where a
+        /// cancelled drag puts the entity back.
+        var modelPosition: SIMD3<Float>
     }
 
     /// Real-world metres per model metre (the presentation's scale).
     private(set) var displayScale: Float = 1
+    /// The last placement given to `place`.
+    private(set) var placement: StagePresentation.Placement?
 
     // Selection: one label and one highlight, moved onto the selected
     // element's container so they follow it (drags included).
@@ -124,10 +128,11 @@ final class SceneCache {
                 let bounds = StageEntityBuilder.selectionBounds(for: element, container: entity)
                 root.addChild(entity)
                 let entry = Entry(signature: sig, entity: entity, selectionBounds: bounds,
-                                  hitBoxes: built.hitBoxes, minHitSize: built.minHitSize)
+                                  hit: built.hit, modelPosition: element.position)
                 entries[element.id] = entry
                 if displayScale != 1 { applyHitSize(entry) }
             }
+            entries[element.id]?.modelPosition = element.position
             // The dragged entity is moved directly; don't snap it back to the
             // model's (stale) position if something else changes mid-drag.
             if let drag, drag.id == element.id {
@@ -147,6 +152,7 @@ final class SceneCache {
     /// under the user's fingers just moved.
     func place(_ placement: StagePresentation.Placement) {
         cancelDrag()
+        self.placement = placement
         presentation.position = placement.position
         presentation.orientation = StagePresentation.rotation(yaw: placement.yaw)
         presentation.scale = SIMD3(repeating: placement.scale)
@@ -154,6 +160,23 @@ final class SceneCache {
         controlAnchor.position = placement.controlPosition
         controlAnchor.orientation = placement.controlOrientation
         setDisplayScale(placement.scale)
+    }
+
+    /// The rig's footprint in root space: the X/Z extent of every element's
+    /// selection box (the physical objects, without beams), as placed now.
+    /// Nil when there are no elements.
+    func rigFootprint() -> StagePresentation.Footprint? {
+        var corners: [SIMD2<Float>] = []
+        for entry in entries.values {
+            let b = entry.selectionBounds
+            for x in [b.min.x, b.max.x] {
+                for z in [b.min.z, b.max.z] {
+                    let p = entry.entity.convert(position: [x, 0, z], to: root)
+                    corners.append([p.x, p.z])
+                }
+            }
+        }
+        return StagePresentation.Footprint(points: corners)
     }
 
     /// Keeps hit targets, the selection outline and the label at their
@@ -174,11 +197,10 @@ final class SceneCache {
         }
     }
 
-    /// Regrows the entry's collision so no hit box side is under
-    /// `StagePresentation.minRealHitSize` in the real world.
+    /// Regrows the entry's collision for the display scale (see
+    /// `StageEntityBuilder.HitShape.minSize(at:)`).
     private func applyHitSize(_ entry: Entry) {
-        let minSize = StagePresentation.minHitSize(builderMinimum: entry.minHitSize, scale: displayScale)
-        entry.entity.components.set(StageEntityBuilder.collision(entry.hitBoxes, minSize: minSize))
+        entry.entity.components.set(entry.hit.collision(at: displayScale))
     }
 
     // MARK: Selection
@@ -283,18 +305,21 @@ final class SceneCache {
     }
 
     /// Starts a drag of `id` from `startPinch`, discarding any earlier drag
-    /// (SwiftUI doesn't call `onEnded` when a gesture is cancelled).
+    /// (a safety net: the view also cancels when the gesture resets).
     func beginDrag(_ id: UUID, from position: SIMD3<Float>, startPinch: SIMD3<Float>) {
         cancelDrag()
         guard entries[id] != nil else { return }
         drag = Drag(id: id, startPosition: position, startPinch: startPinch, position: position)
     }
 
-    /// Drops the current drag and puts its entity back where it started.
+    /// Drops the current drag and puts its entity back at the element's
+    /// current model position (which may have changed since the drag began).
     func cancelDrag() {
         guard let d = drag else { return }
         drag = nil
-        moveEntity(d.id, to: d.startPosition)
+        if let position = entries[d.id]?.modelPosition {
+            moveEntity(d.id, to: position)
+        }
     }
 
     /// Moves the dragged entity to follow the pinch, without touching the model.
