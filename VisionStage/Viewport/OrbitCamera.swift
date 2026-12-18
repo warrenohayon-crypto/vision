@@ -88,15 +88,29 @@ nonisolated struct OrbitCamera: Equatable {
     // MARK: Framing and picking
 
     /// A camera that shows the whole box `min`…`max` (stage space) in a view of `aspect`
-    /// (width / height), from `yaw` and `pitch`.
+    /// (width / height), from `yaw` and `pitch`, as close as the box's corners allow (with a
+    /// small margin).
     static func framing(min lo: SIMD3<Float>, max hi: SIMD3<Float>, aspect: Float,
                         yaw: Float = 0, pitch: Float = 0.45) -> OrbitCamera {
-        let radius = Swift.max(simd_length(hi - lo) / 2, 1)
-        let halfV = fieldOfView * .pi / 360
-        let halfH = atan(tan(halfV) * Swift.max(aspect, 0.1))
-        let distance = radius / sin(Swift.min(halfV, halfH)) * 1.05
-        return OrbitCamera(target: (lo + hi) / 2, yaw: yaw, pitch: pitch, distance: distance)
+        var camera = OrbitCamera(target: (lo + hi) / 2, yaw: yaw, pitch: pitch)
+        let tanV = tan(fieldOfView * .pi / 360) / margin
+        let tanH = tanV * Swift.max(aspect, 0.1)
+        // A corner c (from the target) is at depth d + c·forward; it fits when its offsets along
+        // right and up are within the half-angles at that depth.
+        var distance: Float = 1
+        for x in [lo.x, hi.x] { for y in [lo.y, hi.y] { for z in [lo.z, hi.z] {
+            let c = SIMD3(x, y, z) - camera.target
+            let depth = simd_dot(c, camera.forward)
+            distance = Swift.max(distance,
+                                 abs(simd_dot(c, camera.right)) / tanH - depth,
+                                 abs(simd_dot(c, camera.up)) / tanV - depth)
+        } } }
+        camera.distance = distance.clamped(to: distanceRange)
+        return camera
     }
+
+    /// How much of the view framing leaves around the box (1.1 = 10 %).
+    private static let margin: Float = 1.1
 
     /// The ray (stage space) through `point` of a view of `size` points, origin top-left.
     func ray(through point: CGPoint, viewSize: CGSize) -> (origin: SIMD3<Float>, direction: SIMD3<Float>)? {
