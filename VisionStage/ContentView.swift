@@ -38,6 +38,7 @@ struct ContentView: View {
                 // The toolbar must live on a column: attached to the split
                 // view itself, visionOS doesn't show it at all.
                 .toolbar { toolbarContent }
+                .importExport(editor: editor)
         }
         .sheet(isPresented: $showAddSheet) {
             LibraryBrowserView(editor: editor)

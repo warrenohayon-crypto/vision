@@ -20,6 +20,7 @@ struct VisionStageApp: App {
                 .environment(stageModel)
         }
         .defaultSize(width: 900, height: 600)
+        .commands { ImportExportCommands() }
 
         // The document browser's launch screen: a blank document or the demo rig.
         DocumentGroupLaunchScene("Stage Vision") {
