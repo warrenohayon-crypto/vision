@@ -10,12 +10,35 @@
 import Foundation
 
 enum ProductLibrary {
+    // IMPORTANT: product IDs are persisted keys.
+    // Each `LibraryProduct.id` (a slug of "brand model", e.g. "robe-megapointe")
+    // is stored in `StageElement.productID`. Once project saving ships (F-03),
+    // an ID must never change: renaming a brand or model, fixing a typo, or
+    // changing the slug rules would orphan every saved element that uses it.
+    // To rename a product, keep its old ID (or add an explicit alias) rather
+    // than letting the slug change. IDs must also be unique; run `validate()`.
     static let all: [LibraryProduct] = buildCatalog()
 
+    /// First product wins on a duplicate ID; `validate()` reports duplicates.
     private static let byID: [String: LibraryProduct] =
         Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
     static func product(id: String) -> LibraryProduct? { byID[id] }
+
+    /// Checks catalog integrity. Returns one human-readable line per problem
+    /// (currently: duplicate product IDs); an empty array means the catalog is OK.
+    static func validate() -> [String] {
+        var seen: [String: LibraryProduct] = [:]
+        var problems: [String] = []
+        for p in all {
+            if let first = seen[p.id] {
+                problems.append("Duplicate product id \"\(p.id)\": \"\(first.brand) \(first.model)\" and \"\(p.brand) \(p.model)\" (second is unreachable)")
+            } else {
+                seen[p.id] = p
+            }
+        }
+        return problems
+    }
 
     static func brands(in category: LibraryCategory?) -> [String] {
         let items = category.map { c in all.filter { $0.category == c } } ?? all
