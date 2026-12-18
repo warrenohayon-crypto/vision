@@ -513,6 +513,3 @@ extension Data {
     }
 }
 
-extension SIMD4 where Scalar == Double {
-    fileprivate var xyz: SIMD3<Double> { SIMD3(x, y, z) }
-}
