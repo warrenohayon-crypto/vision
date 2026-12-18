@@ -14,6 +14,16 @@ Each loader turns a file, or bytes in memory, into an `ImportedScene`. That scen
 - `MeshSceneImporter` wraps a loader as an `Importer`.
 - `MeshLoaderSet` gives the MVR importer the embedded GLB and 3DS files as data.
 
+## Export (I-07)
+
+The package also registers the generic 3D exporters, because they need the renderer's procedural product models (`VisionStageRender`) and this is the one package that already sees both the interchange package and the app:
+
+- `MeshImportLoaders.register(in:)` also calls `MeshExporters.register(in:)`: GLB, glTF, USDZ, OBJ and STL.
+- `RenderedProductGeometry` adapts `ProductGeometry` (in `VisionStageRender`) to the interchange `ProceduralGeometrySource`. It builds the same truss, decks, roofs and fixtures as the 3D view, without beams or effects, as plain arrays. RealityKit is linked through the renderer but no RealityKit object is created, so exports run off the main actor.
+- The writers themselves are pure Swift in `VisionStageInterchange/Mesh/Export` (see that README).
+- Tests: `MeshExportTests` round-trips an off-centre, asymmetric probe through the Model I/O loaders (OBJ, STL, USDZ), the interchange glTF reader (GLB) and RealityKit (`Entity(contentsOf:)` for USDZ, an independent check of `metersPerUnit` and `upAxis`), and checks signed volume, so mirroring or inside-out faces fail.
+- `scripts/validate-exports.sh` runs the Khronos glTF validator and `usdchecker --arkit --strict` on exports of the demo documents.
+
 ## Setup
 
 The two binaries are **not committed**. They go into the git-ignored `Vendor/` folder:

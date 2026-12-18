@@ -18,6 +18,7 @@ cd Packages/VisionStageInterchange && swift build && swift test
 | `Shared/XML/` | I-02 | Tiny DOM on `XMLParser` (external entities off) |
 | `MVR/`, `GDTF/` | I-02 | `MVRImporter`, `GDTFImporter`, `GDTFReader` (shared by both), `FixtureCatalogMatcher` |
 | `Mesh/` | I-06 | `ImportedScene` (the loaders' format-neutral output), `MeshSceneLoader` + `MeshLoaderSet` (bytes in, scene out), `MeshSceneBuilder` (scene → fragment), `MeshSceneImporter`, USD/FBX unit metadata (`USDLayerMetadata`, including binary crate) |
+| `Mesh/Export/` | I-07 | Generic 3D export: `ExportScene` + `ExportSceneBuilder`, writers for glTF/GLB, USDA/USDZ, OBJ+MTL, STL, `MeshExporter`, `ProceduralGeometrySource` |
 | `MVR/`, `DXF/` … | I-02 … I-07 | One folder per format, owned by its card |
 
 The Model I/O, GLTFKit2 and Assimp loaders live in the sibling package `Packages/VisionStageMeshImport` (see its README), so this package stays free of binary dependencies.
@@ -117,6 +118,26 @@ The Model I/O, GLTFKit2 and Assimp loaders live in the sibling package `Packages
   - unit-length normals are not renormalised
   - glTF `emissiveFactor` is read
   - a `SceneObject` holding only an exporter-generated `Symbol` imports as a symbol instance. The `Symbol` must sit at the origin, and its `uuid` must be the generated one or missing. A third-party file with such an object therefore also imports it as an instance. A free-geometry node holding only one bare symbol item comes back as an instance too.
+
+## Generic 3D export (I-07)
+
+- **Register:** the app calls `MeshImportLoaders.register(in: &registry)` (package `VisionStageMeshImport`), which also registers `MeshExporters.exporter()`: GLB, glTF, USDZ, OBJ and STL appear in `registry.exportableFormats`. That exporter uses the renderer's product models (`RenderedProductGeometry`). A bare `MeshExporter()` from this package writes catalog products as boxes of their size, reported as approximated.
+- **Pipeline:** `ExportSceneBuilder` (document or selection → `ExportScene` in model space) → `ExportScene.converted(to:)` (file space) → a writer. Writers are pure Swift and deterministic.
+- **Selection:** `ExportScope.nodes(ids)` exports those nodes with their descendants; a node whose parent is not exported keeps its world placement (layer elevation included).
+- **Options** (for the export UI):
+  - `ExportOptions.targetSpace`: unit and up-axis. `MeshExporter.defaultSpace(for:)` gives the default (glTF/GLB/USDZ/OBJ metres Y up, STL millimetres Z up, matching what the I-06 importers assume), and `MeshExporter.acceptsTargetSpace(_:)` says whether to offer the choice (not for glTF, which the spec fixes to metres Y up).
+  - `formatSettings[MeshExportSettings.includeCatalogProducts] = "false"` leaves catalog products and parametric objects without their own mesh out.
+  - `formatSettings[MeshExportSettings.objWriteMaterials] = "false"` writes the OBJ without a `.mtl`.
+  - `includeHidden` as for MVR.
+- **Companion files:** OBJ writes `<name>.mtl` next to the `.obj`. `exportFiles(...)` returns every file (main file first); the share sheet must offer all of them. `.gltf` embeds its buffer as a data URI, so it is one file.
+- **What each format holds:**
+  - glTF/GLB: node hierarchy (TRS; sheared matrices are baked into the meshes below), shared meshes, PBR base colour, metallic, roughness, emissive, `BLEND` + double-sided for translucent materials. No extensions, no textures.
+  - USDZ: one USDA root layer (`metersPerUnit`, `upAxis`, `defaultPrim` always authored), `Xform` per node with `xformOp:transform`, a `Mesh` per material part bound to a `UsdPreviewSurface`. Sheared matrices are baked as for glTF (RealityKit misplaces a sheared `xformOp:transform`; the edge-case test caught it). Stored, 64-byte aligned (`ZipWriter(alignment:)`). Meshes are written once per placement (no USD instancing yet).
+  - OBJ: one object per placement with world positions, `usemtl` per part; MTL with `Kd`, `d`, `Ke`, `Pr`, `Pm` (linear values).
+  - STL (binary): all triangles in world space; no materials or hierarchy.
+- **Not exported, and reported:** light beams and effects, helper glyphs (focus points without geometry, lights, cameras), annotations, 2D curves, textures.
+- **Validation:** `Packages/VisionStageMeshImport/scripts/validate-exports.sh` writes every format for the festival demo, the demo rig, a probe and an edge-case document, then runs the Khronos glTF validator (npm `gltf-validator`, pinned) and `usdchecker --arkit --strict`. It exits non-zero on any error.
+- **Shared file touched:** `Shared/Zip/ZipWriter.swift` gained an opt-in `alignment` parameter; without it the output is byte for byte what it was.
 
 ## Notes for the next cards
 

@@ -1,0 +1,91 @@
+import Foundation
+import simd
+import VisionStageCore
+
+/// Geometry for objects the document stores as parameters, not meshes: catalog products,
+/// parametric decks, truss, roofs, and fixtures without their own geometry.
+///
+/// The renderer's procedural models live in `VisionStageRender` (RealityKit), which this package
+/// must not depend on, so the exporters take them through this protocol.
+/// `VisionStageMeshImport` provides the renderer-backed source (`RenderedProductGeometry`), which
+/// gives exports the same truss, decks and fixtures as the 3D view. Without it,
+/// ``BoxProductGeometry`` writes a box of each object's size.
+public protocol ProceduralGeometrySource: Sendable {
+    /// A key equal for every node whose geometry is identical (same product, size and colour),
+    /// so the exporters build it once and share the mesh. Nil = the node has no procedural geometry.
+    func geometryKey(for node: StageNode, in document: StageDocument) -> String?
+
+    /// The node's geometry in its own frame (model space: metres, Z up). Called once per key.
+    func geometry(for node: StageNode, in document: StageDocument) -> ProceduralGeometry?
+}
+
+/// One procedural model: parts in the node's frame, one material each.
+public struct ProceduralGeometry: Sendable {
+    public struct Part: Sendable {
+        public var material: ExportScene.Material
+        public var positions: [SIMD3<Float>]
+        /// Empty, or one per position.
+        public var normals: [SIMD3<Float>]
+        public var indices: [UInt32]
+
+        public init(material: ExportScene.Material, positions: [SIMD3<Float>], normals: [SIMD3<Float>], indices: [UInt32]) {
+            self.material = material; self.positions = positions; self.normals = normals; self.indices = indices
+        }
+    }
+
+    public var name: String
+    public var parts: [Part]
+    /// True when this is a stand-in (a box of the object's size), reported as approximated.
+    public var isApproximation: Bool
+
+    public init(name: String, parts: [Part], isApproximation: Bool = false) {
+        self.name = name; self.parts = parts; self.isApproximation = isApproximation
+    }
+}
+
+/// The fallback ``ProceduralGeometrySource``: a grey box of the object's size, sized as the MVR
+/// exporter sizes it (parameters, then the catalog product, then the type's default), base on the
+/// node's origin. Used when the renderer-backed source is not available.
+public struct BoxProductGeometry: ProceduralGeometrySource {
+    public var catalog: ProductCatalog
+
+    public init(catalog: ProductCatalog = .bundled) { self.catalog = catalog }
+
+    /// X width, Y depth, Z height in metres, or nil.
+    func size(for node: StageNode) -> SIMD3<Double>? {
+        switch node.kind {
+        case .parametric(let p) where p.importedGeometry.isEmpty:
+            var size: SIMD3<Double>? = MVRSceneWriter.defaultSize(p.typeID)
+            if let product = p.catalogProductID.flatMap({ catalog.product(id: $0) }) { size = product.size }
+            func length(_ key: String) -> Double? { p.parameters[key]?.doubleValue.flatMap { $0 > 0 && $0.isFinite ? $0 : nil } }
+            guard var s = size ?? (length("width") != nil ? SIMD3(1, 1, 1) : nil) else { return nil }
+            if let w = length("width") { s.x = w }
+            if let d = length("depth") { s.y = d }
+            if let h = length("height") { s.z = h }
+            if let c = length("clearance") { s.z = c }
+            if p.typeID == .truss {
+                if let l = length("length") { s.x = l }
+                if let profile = p.parameters["profile"]?.stringValue, let t = MVRSceneWriter.trussProfileSize(profile) { s.y = t; s.z = t }
+                if let t = length("size") { s.y = t; s.z = t }
+            }
+            return s
+        case .fixture(let f) where f.geometry.isEmpty:
+            return f.catalogProductID.flatMap { catalog.product(id: $0) }?.size ?? SIMD3(0.4, 0.25, 0.6)
+        default:
+            return nil
+        }
+    }
+
+    public func geometryKey(for node: StageNode, in document: StageDocument) -> String? {
+        size(for: node).map { "box \($0.x) \($0.y) \($0.z)" }
+    }
+
+    public func geometry(for node: StageNode, in document: StageDocument) -> ProceduralGeometry? {
+        guard let size = size(for: node) else { return nil }
+        let box = SampleDocuments.boxMesh(name: "Box", size: SIMD3<Float>(size))
+        let material = ExportScene.Material(name: "Product", baseColor: StageColor(red: 0.35, green: 0.35, blue: 0.35), roughness: 0.6)
+        return ProceduralGeometry(name: "\(node.name) box", parts: [
+            .init(material: material, positions: box.positions, normals: box.normals, indices: box.parts.flatMap(\.indices)),
+        ], isApproximation: true)
+    }
+}
