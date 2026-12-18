@@ -46,15 +46,45 @@ final class StageEditor {
     @ObservationIgnored private var openInteraction: (key: AnyHashable, actionName: String)?
     @ObservationIgnored private var observer: DocumentStore.ObserverToken?
 
-    init(store: DocumentStore) {
+    /// The original `.gdtf` files the document's fixture types came from, by
+    /// ``GDTFFixtureType/fileName`` (card I-08b): those of the opened package, then every file an
+    /// import brought in. Additive and outside the undo history: what is saved and exported is
+    /// chosen by ``gdtfFiles(for:)``, so undoing an import drops its files from the next save
+    /// without forgetting them for redo.
+    @ObservationIgnored private(set) var gdtfLibrary: [String: Data]
+    /// The files of the opened package, written back whether or not a fixture type names them.
+    @ObservationIgnored private let openedGDTFNames: Set<String>
+
+    init(store: DocumentStore, gdtfFiles: [String: Data] = [:]) {
         self.store = store
+        gdtfLibrary = gdtfFiles
+        openedGDTFNames = Set(gdtfFiles.keys)
         document = store.document
         observer = store.addChangeObserver { [weak self] _ in self?.storeChanged() }
         refresh()
     }
 
-    convenience init(document: StageDocument) {
-        self.init(store: DocumentStore(document: document))
+    convenience init(document: StageDocument, gdtfFiles: [String: Data] = [:]) {
+        self.init(store: DocumentStore(document: document), gdtfFiles: gdtfFiles)
+    }
+
+    // MARK: GDTF files
+
+    /// Keeps the original bytes of imported GDTF files. A file with the same name as one already
+    /// held replaces it: the newest import wins (its fixture types were upserted with it).
+    func addGDTFFiles(_ files: [String: Data]) {
+        gdtfLibrary.merge(files) { _, new in new }
+    }
+
+    /// The GDTF files that belong in `document`'s package or MVR export: every file of the opened
+    /// package, plus each held file a fixture type of `document` names. A file only an undone
+    /// import referenced is left out, so nothing dangling is saved.
+    func gdtfFiles(for document: StageDocument) -> [String: Data] {
+        var names = openedGDTFNames
+        for type in document.fixtureTypes.values where !type.fileName.isEmpty { names.insert(type.fileName) }
+        var files: [String: Data] = [:]
+        for name in names { if let data = gdtfLibrary[name] { files[name] = data } }
+        return files
     }
 
     // MARK: Commands

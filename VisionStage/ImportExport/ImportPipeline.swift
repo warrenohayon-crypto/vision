@@ -50,6 +50,7 @@ nonisolated struct ImportRequest: Sendable, Equatable {
 nonisolated struct PreparedImport: Sendable {
     var request: ImportRequest
     var settings: ImportSettings
+    /// What the importer returned, unchanged (re-planning with other skipped kinds starts from it).
     var result: ImportResult
     /// The merge, with its new layer's ID fixed, so redo recreates the same layer.
     var command: ImportMergeCommand
@@ -57,6 +58,17 @@ nonisolated struct PreparedImport: Sendable {
     var summary: MergeSummary
     /// Re-importing an unchanged file: nothing to apply.
     var isNoOp: Bool
+    /// What the import would lose by replacing existing nodes (a re-import of an exported MVR),
+    /// before any kind is skipped.
+    var impact: ReimportImpact
+    /// The kinds of ``impact`` whose existing nodes keep what they are.
+    var skipped: Set<ReimportImpact.Kind>
+    /// The original GDTF files to keep with the document: the import's, less those of fixture
+    /// types dropped by ``skipped``.
+    var gdtfFiles: [String: Data]
+    /// The centring offset this import uses, and whether it came from a previous import.
+    var originOffset: SIMD3<Double>?
+    var reusedStoredOrigin: Bool
 
     var report: ImportReport { result.report }
 }
@@ -102,21 +114,69 @@ nonisolated enum ImportPipeline {
     static func run(_ request: ImportRequest, settings: ImportSettings, document: StageDocument,
                     registry: FormatRegistry, progress: ProgressReporter = .none) async throws -> PreparedImport {
         let settings = settings.validated(against: document)
-        let options = settings.importOptions()
-        let result = try await registry.importFile(at: request.url, format: request.format, options: options, progress: progress)
+        let result = try await registry.importFile(at: request.url, format: request.format, options: settings.importOptions(),
+                                                   progress: progress)
         try Task.checkCancellation()
-        var command = ImportMergeCommand(result, options: options, sourceName: request.fileName)
-        command.actionName = "Importer \(request.fileName)"
+        return try prepare(request, settings: settings, result: result, document: document)
+    }
+
+    /// Plans the merge of an import's result into `document`:
+    /// - with a centring option, the offset is the one stored by the previous import of the same
+    ///   file (if ``ImportSettings/reuseStoredOrigin``), else computed from the import's bounds,
+    ///   and it is stored in the document by the merge;
+    /// - the existing nodes of the `skipping` kinds keep what they are (``ReimportImpact``).
+    static func prepare(_ request: ImportRequest, settings: ImportSettings, result: ImportResult, document: StageDocument,
+                        skipping: Set<ReimportImpact.Kind> = []) throws -> PreparedImport {
+        var options = settings.importOptions()
+        var fragment = result.fragment
+        var gdtfFiles = result.gdtfFiles
+
+        var originOffset: SIMD3<Double>?
+        var reused = false
+        if settings.origin != .keep {
+            let key = ImportOriginMemory.key(origin: settings.origin, formatID: request.format.id, fileName: request.fileName)
+            let offset: SIMD3<Double>
+            if settings.reuseStoredOrigin, let stored = ImportOriginMemory.decode(document.foreignData[key]) {
+                offset = stored
+                reused = true
+            } else {
+                offset = ImportOriginMemory.centringOffset(of: fragment, onFloor: settings.origin == .centreOnFloor)
+            }
+            options.originAlignment = .translate(offset)
+            fragment.foreignData[key] = ImportOriginMemory.encode(offset)
+            originOffset = offset
+        }
+
+        let impact = ReimportImpact(document: document, fragment: fragment)
+        let skipping = skipping.intersection(impact.kinds)
+        try impact.keepExisting(skipping, in: &fragment, gdtfFiles: &gdtfFiles, document: document)
+
+        let command = ImportMergeCommand(fragment: fragment, options: options, sourceName: request.fileName,
+                                         actionName: "Importer \(request.fileName)")
         let plan = try command.plan(for: document)
         return PreparedImport(request: request, settings: settings, result: result, command: command,
-                              summary: plan.summary, isNoOp: plan.isNoOp)
+                              summary: plan.summary, isNoOp: plan.isNoOp, impact: impact, skipped: skipping,
+                              gdtfFiles: gdtfFiles, originOffset: originOffset, reusedStoredOrigin: reused)
+    }
+
+    /// The same import, planned again against `document` with other kinds skipped.
+    static func replan(_ prepared: PreparedImport, skipping: Set<ReimportImpact.Kind>, document: StageDocument) throws -> PreparedImport {
+        try prepare(prepared.request, settings: prepared.settings, result: prepared.result, document: document, skipping: skipping)
     }
 
     /// Merges the import into the editor's document as one undo step (registered on the window's
-    /// undo manager). Returns false, with the editor's error message set, if the merge failed.
+    /// undo manager), and keeps its original GDTF files with the document. Returns false, with
+    /// the editor's error message set, if the merge failed.
+    ///
+    /// A no-op import changes nothing but still hands over its GDTF files: a document imported
+    /// before the files were kept gets them this way, and saves them with its next change.
     @MainActor
     static func apply(_ prepared: PreparedImport, to editor: StageEditor) -> Bool {
-        editor.perform(prepared.command)
+        if !prepared.isNoOp {
+            guard editor.perform(prepared.command) else { return false }
+        }
+        editor.addGDTFFiles(prepared.gdtfFiles)
+        return true
     }
 
     /// A French message for a failed import or export.

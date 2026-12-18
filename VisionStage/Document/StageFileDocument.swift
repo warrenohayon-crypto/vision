@@ -48,7 +48,7 @@ nonisolated final class StageFileDocument: ReferenceFileDocument, @unchecked Sen
     /// The document's editor (store, selection, undo bridge). Created on first use.
     @MainActor var editor: StageEditor {
         if let editorStorage { return editorStorage }
-        let editor = StageEditor(document: opened.document)
+        let editor = StageEditor(document: opened.document, gdtfFiles: opened.gdtfFiles)
         editorStorage = editor
         return editor
     }
@@ -74,20 +74,24 @@ nonisolated final class StageFileDocument: ReferenceFileDocument, @unchecked Sen
     // MARK: Reading
 
     init(configuration: ReadConfiguration) throws {
+        let result = try Self.read(configuration.file)
+        opened = result.package
+        readProblems = result.problems
+    }
+
+    /// Reads a `.vstage` package from its directory wrapper.
+    static func read(_ wrapper: FileWrapper) throws -> VStageReadResult {
         let contents: VStageFileContents
         do {
-            contents = try VStageFileWrapper.contents(of: configuration.file)
+            contents = try VStageFileWrapper.contents(of: wrapper)
         } catch {
             throw CocoaError(.fileReadCorruptFile)
         }
-        let result: VStageReadResult
         do {
-            result = try VStageReader().read(contents)
+            return try VStageReader().read(contents)
         } catch {
             throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedFailureReasonErrorKey: "\(error)"])
         }
-        opened = result.package
-        readProblems = result.problems
     }
 
     // MARK: Writing
@@ -99,17 +103,24 @@ nonisolated final class StageFileDocument: ReferenceFileDocument, @unchecked Sen
         return DispatchQueue.main.sync { MainActor.assumeIsolated { makeSnapshot() } }
     }
 
-    @MainActor private func makeSnapshot() -> Snapshot {
+    /// The package to save: the editor's document, the opened textures, and the GDTF files the
+    /// document needs (those of the opened package and of its imports, I-08b).
+    @MainActor func makeSnapshot() -> Snapshot {
         var doc = editor.store.document
         // The writer never stamps times (F-03): the save time is the app's job.
         doc.info.modifiedAt = Date()
-        return Snapshot(package: VStagePackage(document: doc, textures: opened.textures, gdtfFiles: opened.gdtfFiles),
+        return Snapshot(package: VStagePackage(document: doc, textures: opened.textures, gdtfFiles: editor.gdtfFiles(for: doc)),
                         savePoint: editor.store.savePoint)
     }
 
+    /// The package's directory wrapper.
+    static func wrapper(for package: VStagePackage) throws -> FileWrapper {
+        let contents = try VStageWriter(appVersion: appVersion).fileContents(of: package)
+        return VStageFileWrapper.wrapper(for: contents)
+    }
+
     func fileWrapper(snapshot: Snapshot, configuration: WriteConfiguration) throws -> FileWrapper {
-        let contents = try VStageWriter(appVersion: Self.appVersion).fileContents(of: snapshot.package)
-        let wrapper = VStageFileWrapper.wrapper(for: contents)
+        let wrapper = try Self.wrapper(for: snapshot.package)
         let savePoint = snapshot.savePoint
         Task { @MainActor in self.editor.markSaved(at: savePoint) }
         return wrapper

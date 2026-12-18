@@ -111,7 +111,7 @@ private struct ImportSheet: View {
                     controller.cancelImport()
                 }
             case let .review(prepared, summary):
-                ImportReportView(summary: summary)
+                ImportReportView(summary: summary) { kind, skip in controller.setSkipped(kind, skip) }
                     .navigationTitle("Rapport d’import")
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
@@ -190,6 +190,14 @@ private struct ImportOptionsView: View {
                 if settings.layer == .newLayer {
                     TextField("Nom du nouveau calque", text: $settings.newLayerName)
                 }
+                if settings.origin != .keep,
+                   let stored = ImportOriginMemory.stored(in: controller.editor.document, origin: settings.origin,
+                                                          formatID: request.format.id, fileName: request.fileName) {
+                    Toggle(isOn: $settings.reuseStoredOrigin) {
+                        Text("Même décalage que l’import précédent")
+                        Text("\(ImportReportSummary.metres(stored.x)), \(ImportReportSummary.metres(stored.y)), \(ImportReportSummary.metres(stored.z)) m : le fichier retombe au même endroit même s’il a changé.")
+                    }
+                }
             }
         }
         .formStyle(.grouped)
@@ -209,6 +217,9 @@ private struct ImportOptionsView: View {
 struct ImportReportView: View {
     let summary: ImportReportSummary
     var isApplied = false
+    /// Keeps (true) or replaces (false) the existing objects of a re-import loss kind. Without
+    /// it the losses are listed without options.
+    var setSkipped: ((ReimportImpact.Kind, Bool) -> Void)?
 
     var body: some View {
         List {
@@ -223,6 +234,28 @@ struct ImportReportView: View {
                     Label("Ajouté au document. « Annuler » le retire en une fois.", systemImage: "arrow.uturn.backward")
                 } else if summary.isNoOp {
                     Label("Rien à changer : ce fichier est déjà dans le document tel quel.", systemImage: "equal.circle")
+                }
+            }
+            if let intro = summary.reimportIntro {
+                Section {
+                    Text(intro)
+                    ForEach(summary.reimport) { line in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label(line.text, systemImage: line.isSkipped ? "checkmark.shield" : "exclamationmark.triangle.fill")
+                                .foregroundStyle(line.isSkipped ? Color.secondary : Color.orange)
+                            if let setSkipped, !isApplied {
+                                Toggle(line.skipLabel, isOn: Binding(get: { line.isSkipped }, set: { setSkipped(line.kind, $0) }))
+                            } else if line.isSkipped {
+                                Text("Conservés tels quels.").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                } header: {
+                    Text(isApplied ? "Objets remplacés" : "Ce qui sera perdu")
+                } footer: {
+                    if setSkipped != nil, !isApplied {
+                        Text("Une option cochée garde ces objets tels qu’ils sont ; leur nom, leur position et leur calque suivent quand même le fichier.")
+                    }
                 }
             }
             if !summary.placement.isEmpty {

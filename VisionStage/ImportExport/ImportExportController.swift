@@ -102,7 +102,9 @@ final class ImportExportController {
         let registry = registry
         task = Task {
             let feed = ProgressFeed()
-            let watcher = Task { for await update in feed.updates { self.progress = update.fractionCompleted } }
+            // `where isBusy`: a finished stream still delivers its buffered value, which must not
+            // overwrite the final 1.
+            let watcher = Task { for await update in feed.updates where self.isBusy { self.progress = update.fractionCompleted } }
             defer { feed.finish(); watcher.cancel() }
             do {
                 let prepared = try await ImportPipeline.run(request, settings: settings, document: document,
@@ -124,6 +126,7 @@ final class ImportExportController {
     func applyImport() -> Bool {
         guard case .review(let prepared, let summary) = importStage else { return false }
         if prepared.isNoOp {
+            _ = ImportPipeline.apply(prepared, to: editor)  // keeps its GDTF files; changes nothing else
             importStage = .idle
             return true
         }
@@ -134,6 +137,21 @@ final class ImportExportController {
         }
         importStage = .done(summary)
         return true
+    }
+
+    /// Keeps (or stops keeping) the existing objects of one re-import loss kind as they are, and
+    /// shows the import planned again.
+    func setSkipped(_ kind: ReimportImpact.Kind, _ skip: Bool) {
+        guard case .review(let prepared, _) = importStage else { return }
+        var skipped = prepared.skipped
+        if skip { skipped.insert(kind) } else { skipped.remove(kind) }
+        guard skipped != prepared.skipped else { return }
+        do {
+            let again = try ImportPipeline.replan(prepared, skipping: skipped, document: editor.document)
+            importStage = .review(again, ImportReportSummary(again))
+        } catch {
+            importStage = .failed(ImportPipeline.message(for: error))
+        }
     }
 
     /// Cancels a running import, or closes the sheet at any other stage without changing the document.
@@ -177,13 +195,17 @@ final class ImportExportController {
         progress = 0
         let document = editor.document
         let registry = registry
+        // The original GDTF files, embedded byte for byte by the MVR exporter (I-08b).
+        let options = ExportOptions(gdtfFiles: editor.gdtfFiles(for: document))
         task = Task {
             let feed = ProgressFeed()
-            let watcher = Task { for await update in feed.updates { self.progress = update.fractionCompleted } }
+            // `where isBusy`: a finished stream still delivers its buffered value, which must not
+            // overwrite the final 1.
+            let watcher = Task { for await update in feed.updates where self.isBusy { self.progress = update.fractionCompleted } }
             defer { feed.finish(); watcher.cancel() }
             do {
                 let file = try await ExportPipeline.run(document, scope: scope, format: format, registry: registry,
-                                                        progress: feed.reporter)
+                                                        options: options, progress: feed.reporter)
                 let summary = ImportReportSummary(report: file.report, fileName: file.fileName, formatName: format.name,
                                                   summary: nil, isNoOp: false)
                 progress = 1

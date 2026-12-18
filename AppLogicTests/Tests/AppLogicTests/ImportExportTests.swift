@@ -237,6 +237,9 @@ struct ImportFlowTests {
         #expect(after.sceneNodeIDs().filter { after.node($0)?.kind.fixture != nil }.count == 4)
         #expect(after.fixtureTypes.count == 1)
         #expect(after.validate().isEmpty)
+        // I-08b: the GDTF file is kept with the document, byte for byte.
+        #expect(!prepared.result.gdtfFiles.isEmpty)
+        #expect(editor.gdtfFiles(for: after) == prepared.result.gdtfFiles)
         editor.undo()
         #expect(editor.store.document == before)
         editor.redo()
