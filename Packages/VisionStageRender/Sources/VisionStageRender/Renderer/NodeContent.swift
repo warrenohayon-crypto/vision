@@ -28,9 +28,11 @@ struct BuiltContent {
     /// The box the selection outline goes around, in the node's frame.
     var selectionBounds: BoundingBox
     var beams: [BeamHint]
-    /// Meshes whose triangles become the collision (``HitShape/Kind/staticMesh``), with their
-    /// transforms in the node's frame.
-    var staticMeshSources: [(MeshResource, simd_float4x4)] = []
+    /// Mesh entities whose triangles become their collision (``HitShape/Kind/staticMesh``). The
+    /// collision goes on each mesh entity, so its item transform (scale included) applies.
+    var staticMeshSources: [(entity: Entity, mesh: MeshResource)] = []
+    /// Product specs whose cached meshes this content uses (so unused ones can be dropped).
+    var specs: Set<ModelSpec> = []
 }
 
 /// A built symbol definition, cloned (sharing meshes) for every instance.
@@ -40,6 +42,7 @@ struct SymbolTemplate {
     var bounds: BoundingBox
     /// Bounds of each top-level content node, for large instances.
     var partBounds: [BoundingBox]
+    var specs: Set<ModelSpec>
 }
 
 extension DocumentRenderer {
@@ -128,15 +131,16 @@ extension DocumentRenderer {
         if let mesh = cached.mesh {
             entity.components.set(ModelComponent(mesh: mesh, materials: cached.materials.map(resources.material)))
         }
-        return BuiltContent(entity: entity, hit: cached.hit, selectionBounds: cached.selectionBounds, beams: cached.beams)
+        return BuiltContent(entity: entity, hit: cached.hit, selectionBounds: cached.selectionBounds, beams: cached.beams,
+                            specs: [spec])
     }
 
     /// Document meshes, inline symbols and 2D curves.
     private func itemsContent(_ items: [GeometryItem], curves: CurveSet?, node: StageNode, look: ClassLook,
                               doc: StageDocument, symbolStack: Set<SymbolID>) -> BuiltContent {
         let entity = Entity()
-        var staticSources: [(MeshResource, simd_float4x4)] = []
-        var canUseStaticMesh = true
+        var staticSources: [(entity: Entity, mesh: MeshResource)] = []
+        var specs: Set<ModelSpec> = []
         for item in items {
             let m = simd_float4x4(item.transform)
             switch item.source {
@@ -155,15 +159,13 @@ extension DocumentRenderer {
                 let child = ModelEntity(mesh: resource, materials: materials)
                 child.transform = Transform(matrix: m)
                 entity.addChild(child)
-                staticSources.append((resource, m))
-                let s = item.transform.scale
-                if abs(s.x - 1) > 1e-4 || abs(s.y - 1) > 1e-4 || abs(s.z - 1) > 1e-4 { canUseStaticMesh = false }
+                staticSources.append((child, resource))
             case .symbol(let id):
                 guard !symbolStack.contains(id), let template = symbolTemplate(id, doc: doc, symbolStack: symbolStack) else { continue }
                 let clone = template.entity.clone(recursive: true)
                 clone.transform = Transform(matrix: m)
                 entity.addChild(clone)
-                canUseStaticMesh = false
+                specs.formUnion(template.specs)
             }
         }
         if let curves, !curves.curves.isEmpty,
@@ -176,19 +178,19 @@ extension DocumentRenderer {
             return BuiltContent(entity: nil, hit: nil, selectionBounds: BoundingBox(), beams: [])
         }
         let bounds = entity.visualBounds(relativeTo: entity)
-        if HitRules.isLarge(bounds.extents) && canUseStaticMesh && !staticSources.isEmpty {
+        if HitRules.isLarge(bounds.extents) && !staticSources.isEmpty {
             // A venue shell or other big imported mesh: any box would enclose the stage, so hit the
             // triangles themselves (built asynchronously, see `generateStaticCollision`).
             return BuiltContent(entity: entity, hit: HitShape(kind: .staticMesh, boxes: [], minSize: 0, keepsRealMinimum: false),
-                                selectionBounds: bounds, beams: [], staticMeshSources: staticSources)
+                                selectionBounds: bounds, beams: [], staticMeshSources: staticSources, specs: specs)
         }
         if HitRules.isLarge(bounds.extents) {
             let parts = entity.children.map { $0.visualBounds(relativeTo: entity) }.filter { !$0.isEmpty && !HitRules.isLarge($0.extents) }
             return BuiltContent(entity: entity, hit: HitShape(boxes: parts, minSize: HitRules.minPartThickness, keepsRealMinimum: false),
-                                selectionBounds: bounds, beams: [])
+                                selectionBounds: bounds, beams: [], specs: specs)
         }
         return BuiltContent(entity: entity, hit: HitShape(boxes: [bounds], minSize: HitRules.minHitSize, keepsRealMinimum: true),
-                            selectionBounds: bounds, beams: [])
+                            selectionBounds: bounds, beams: [], specs: specs)
     }
 
     private func instanceContent(_ symbolID: SymbolID, doc: StageDocument, symbolStack: Set<SymbolID>) -> BuiltContent {
@@ -201,7 +203,7 @@ extension DocumentRenderer {
         let hit = HitRules.isLarge(template.bounds.extents)
             ? HitShape(boxes: template.partBounds, minSize: HitRules.minPartThickness, keepsRealMinimum: false)
             : HitShape(boxes: [template.bounds], minSize: HitRules.minHitSize, keepsRealMinimum: true)
-        return BuiltContent(entity: entity, hit: hit, selectionBounds: template.bounds, beams: [])
+        return BuiltContent(entity: entity, hit: hit, selectionBounds: template.bounds, beams: [], specs: template.specs)
     }
 
     enum HelperKind { case focusPoint, lightSource, camera }
@@ -266,29 +268,34 @@ extension DocumentRenderer {
         let root = Entity()
         root.name = "symbol_\(id.uuidString)"
         var visited = Set<NodeID>()
+        var specs = Set<ModelSpec>()
         for rootID in definition.rootNodeIDs {
-            if let e = makeSymbolContentEntity(rootID, doc: doc, stack: stack, visited: &visited) { root.addChild(e) }
+            if let e = makeSymbolContentEntity(rootID, doc: doc, stack: stack, visited: &visited, specs: &specs) { root.addChild(e) }
         }
         let parts = root.children.filter(\.isEnabled).map { $0.visualBounds(relativeTo: root) }.filter { !$0.isEmpty }
-        let t = SymbolTemplate(version: version, entity: root, bounds: root.visualBounds(relativeTo: root), partBounds: parts)
+        let t = SymbolTemplate(version: version, entity: root, bounds: root.visualBounds(relativeTo: root), partBounds: parts,
+                               specs: specs)
         templates[id] = t
         return t
     }
 
     /// Symbol content: transforms, class and own visibility, geometry; no collision or node component
     /// (taps on an instance select the instance).
-    private func makeSymbolContentEntity(_ id: NodeID, doc: StageDocument, stack: Set<SymbolID>, visited: inout Set<NodeID>) -> Entity? {
+    private func makeSymbolContentEntity(_ id: NodeID, doc: StageDocument, stack: Set<SymbolID>, visited: inout Set<NodeID>,
+                                         specs: inout Set<ModelSpec>) -> Entity? {
         guard visited.insert(id).inserted, let node = doc.node(id) else { return nil }
         let e = Entity()
         e.name = RenderEntityName.node(id)
         e.transform = Transform(matrix: simd_float4x4(node.transform))
         e.isEnabled = node.isVisible && (doc.classes[node.classID]?.isVisible ?? true)
-        if let content = makeContent(for: node, in: doc, symbolStack: stack).entity {
+        let built = makeContent(for: node, in: doc, symbolStack: stack)
+        specs.formUnion(built.specs)
+        if let content = built.entity {
             content.name = RenderEntityName.content
             e.addChild(content)
         }
         for child in node.childIDs {
-            if let c = makeSymbolContentEntity(child, doc: doc, stack: stack, visited: &visited) { e.addChild(c) }
+            if let c = makeSymbolContentEntity(child, doc: doc, stack: stack, visited: &visited, specs: &specs) { e.addChild(c) }
         }
         return e
     }

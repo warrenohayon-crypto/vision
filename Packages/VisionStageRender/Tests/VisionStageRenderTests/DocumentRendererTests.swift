@@ -198,7 +198,10 @@ struct DocumentRendererTests {
         let hit = try #require(renderer.hitShape(for: hall))
         #expect(hit.kind == .staticMesh)
         await renderer.waitForPendingWork()
-        #expect(renderer.contentEntity(for: hall)?.components[CollisionComponent.self] != nil)
+        // The triangle collision sits on the mesh entity (so its item transform applies), not on a box.
+        let mesh = try #require(renderer.contentEntity(for: hall)?.children.first)
+        #expect(mesh.components[CollisionComponent.self]?.shapes.count == 1)
+        #expect(renderer.contentEntity(for: hall)?.components[CollisionComponent.self] == nil)
     }
 
     @Test func entitiesMapBackToNodes() throws {

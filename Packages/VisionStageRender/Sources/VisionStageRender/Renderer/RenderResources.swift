@@ -87,6 +87,12 @@ final class RenderResources {
         return cached
     }
 
+    func keepProducts(_ specs: Set<ModelSpec>) {
+        if products.count > specs.count { products = products.filter { specs.contains($0.key) } }
+    }
+
+    var cachedProductCount: Int { products.count }
+
     // MARK: Document meshes
 
     /// One `MeshResource` per document mesh and version; nil for empty or invalid mesh data.

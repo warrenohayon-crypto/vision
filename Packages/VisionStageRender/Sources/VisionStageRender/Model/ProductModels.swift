@@ -13,7 +13,7 @@ public struct ModelSpec: Sendable, Hashable {
     public var depth: Float
     public var accent: RenderColor
     public var quantity: Int
-    /// Flown or hung. Light fixtures always are: their geometry follows GDTF (see ``ProductModels``).
+    /// Flown or hung. Hanging light fixtures always are: their geometry follows GDTF (see ``ProductModels``).
     public var elevated: Bool
 
     public init(shape: CatalogShape?, width: Float, height: Float, depth: Float, accent: RenderColor,
@@ -51,11 +51,19 @@ struct ProceduralModel {
 
 /// Builds product models and resolves document nodes to ``ModelSpec``s.
 ///
-/// **Fixture convention (decided here, F-07):** a fixture node's origin is its mounting point and its
-/// body hangs below it with the beam along local −Z, as in GDTF. The demo rig hangs its fixtures this
-/// way at identity rotation just under the truss. A fixture standing on the floor needs a 180° rotation
-/// (about X) in its transform; the renderer does not guess from height as the Phase 0 app did.
+/// **Fixture convention (decided here, F-07):** a light fixture that hangs (moving heads, pars, battens,
+/// strobes, blinders, profiles, fresnels, lasers, tubes, panels: the app's `hangableShapes`) has its origin
+/// at the mounting point, with the body below it and the beam along local −Z, as in GDTF. The demo rig
+/// hangs its fixtures this way at identity rotation just under the truss. Such a fixture standing on the
+/// floor needs a 180° rotation (about X) in its transform; the renderer does not guess from height as
+/// the Phase 0 app did. Floor equipment (followspots, hazers, SFX units) stands on its origin.
 enum ProductModels {
+    /// Light fixtures that are rigged hanging (the app's `StageEntityBuilder.hangableShapes`).
+    static let hangableShapes: Set<CatalogShape> = [
+        .movingHead, .movingHeadWash, .movingBar, .parCan, .ledPar, .ledBatten,
+        .strobe, .blinder, .profileSpot, .fresnel, .laser, .tube, .panel,
+    ]
+
     static func make(_ spec: ModelSpec) -> ProceduralModel {
         let flip = spec.isFlipped ? simd_float4x4(simd_quatf(angle: .pi, axis: [1, 0, 0])) : matrix_identity_float4x4
         let b = ModelBuilder(base: flip)
@@ -154,7 +162,7 @@ enum ProductModels {
     static func spec(for f: FixtureData, type: GDTFFixtureType?, accent: RenderColor, catalog: ProductCatalog) -> ModelSpec {
         if let product = f.catalogProductID.flatMap({ catalog.product(id: $0) }) {
             return ModelSpec(shape: product.shape, width: Float(product.width), height: Float(product.height),
-                             depth: Float(product.depth), accent: accent, elevated: true)
+                             depth: Float(product.depth), accent: accent, elevated: hangableShapes.contains(product.shape))
         }
         let name = [type?.name, type?.manufacturer, f.function].compactMap { $0 }.joined(separator: " ").lowercased()
         let (shape, size): (CatalogShape, SIMD3<Float>) =
@@ -165,6 +173,7 @@ enum ProductModels {
             else if name.contains("profile") || name.contains("ellipsoidal") { (.profileSpot, [0.3, 0.6, 0.7]) }
             else if name.contains("fresnel") { (.fresnel, [0.35, 0.4, 0.3]) }
             else { (.movingHead, [0.4, 0.65, 0.25]) }
-        return ModelSpec(shape: shape, width: size.x, height: size.y, depth: size.z, accent: accent, elevated: true)
+        return ModelSpec(shape: shape, width: size.x, height: size.y, depth: size.z, accent: accent,
+                         elevated: hangableShapes.contains(shape))
     }
 }

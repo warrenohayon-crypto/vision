@@ -43,6 +43,7 @@ public final class DocumentRenderer {
         var hit: HitShape?
         var selectionBounds: BoundingBox
         var beams: [BeamHint]
+        var specs: Set<ModelSpec> = []
         init(entity: Entity, node: StageNode, key: GeometryKey) {
             self.entity = entity; self.node = node; self.key = key
             self.selectionBounds = BoundingBox(); self.beams = []
@@ -75,6 +76,7 @@ public final class DocumentRenderer {
         beamLayer = BeamLayer()
         root.addChild(beamLayer.entity)
         StageNodeComponent.registerComponent()
+        HighlightComponent.registerComponent()
     }
 
     // MARK: - Full build
@@ -100,6 +102,7 @@ public final class DocumentRenderer {
         self.document = document
         statistics.fullBuilds += 1
         statistics.nodeEntities = records.count
+        sweepProductCache()
         rebuildBeams()
         refreshSelection()
     }
@@ -163,6 +166,7 @@ public final class DocumentRenderer {
         self.document = new
         statistics.nodeEntities = records.count
         statistics.lastUpdateContentBuilds = statistics.contentBuilds - contentBuildsBefore
+        if statistics.lastUpdateContentBuilds > 0 || !change.removed.isEmpty { sweepProductCache() }
         rebuildBeams()
         refreshSelection()
     }
@@ -326,6 +330,7 @@ public final class DocumentRenderer {
         r.hit = built.hit
         r.selectionBounds = built.selectionBounds
         r.beams = built.beams
+        r.specs = built.specs
         if let content = built.entity {
             content.name = RenderEntityName.content
             if built.hit != nil {
@@ -344,19 +349,26 @@ public final class DocumentRenderer {
         if let c = hit.collision(minSize: minSize) { content.components.set(c) } else { content.components.remove(CollisionComponent.self) }
     }
 
-    private func generateStaticCollision(_ r: NodeRecord, sources: [(MeshResource, simd_float4x4)]) {
+    private func generateStaticCollision(_ r: NodeRecord, sources: [(entity: Entity, mesh: MeshResource)]) {
         let id = r.node.id
-        weak let content = r.content
+        let targets = sources.map { (entity: WeakEntity($0.entity), mesh: $0.mesh) }
         pendingCollision[id] = Task { @MainActor in
-            var shapes: [ShapeResource] = []
-            for (mesh, m) in sources {
+            for (target, mesh) in targets {
                 guard let shape = try? await ShapeResource.generateStaticMesh(from: mesh) else { continue }
-                let t = Transform(matrix: m)
-                shapes.append(shape.offsetBy(rotation: t.rotation, translation: t.translation))
+                guard !Task.isCancelled else { return }
+                target.entity?.components.set(CollisionComponent(shapes: [shape], isStatic: true))
+                target.entity?.components.set(InputTargetComponent())
             }
-            guard !Task.isCancelled, let content, !shapes.isEmpty else { return }
-            content.components.set(CollisionComponent(shapes: shapes, isStatic: true))
         }
+    }
+
+    /// Drops cached product meshes no node or symbol template uses any more (a width drag would
+    /// otherwise keep one mesh per intermediate size).
+    private func sweepProductCache() {
+        var used = Set<ModelSpec>()
+        for r in records.values { used.formUnion(r.specs) }
+        for t in templates.values { used.formUnion(t.specs) }
+        resources.keepProducts(used)
     }
 
     // MARK: - Internals: versions
@@ -454,4 +466,10 @@ public final class DocumentRenderer {
     public var beamBucketCount: Int { beamLayer.bucketCount }
     /// Number of beams drawn.
     public var beamCount: Int { beamLayer.beamCount }
+}
+
+/// A weak reference to an entity, for work that finishes after the entity may have been replaced.
+private struct WeakEntity {
+    weak var entity: Entity?
+    init(_ entity: Entity) { self.entity = entity }
 }

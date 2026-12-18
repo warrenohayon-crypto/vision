@@ -72,11 +72,13 @@ Without a store, call `renderer.load(document)` once, then
 - **Structural parts** are never grown to the real-world minimum hit size.
 - **Fixtures** get a box of the product's own size, below the mounting point, without the beam.
 - **Ordinary objects** get one box around their solid geometry, which `setDisplayScale` grows so it stays tappable.
-- **Large imported meshes** (a venue shell) use their triangles (`generateStaticMesh`, async), because any box would enclose the stage.
+- **Large imported meshes** (a venue shell) use their triangles (`generateStaticMesh`, async), because any box would enclose the stage. The collision sits on each mesh entity, so the item's transform, scale included, applies.
 
 ## Fixture convention
 
-A fixture's origin is its mounting point. The body hangs below it, with the beam along local −Z, as in GDTF. A fixture standing on the floor needs a 180° rotation about X in its transform. The renderer does not guess from height, as the Phase 0 app did.
+- **Hanging light fixtures** (the app's `hangableShapes`: moving heads, pars, battens, strobes, blinders, profiles, fresnels, lasers, tubes and panels): the origin is the mounting point. The body hangs below it, with the beam along local −Z, as in GDTF.
+- **Hanging fixtures on the floor** need a 180° rotation about X in their transform. The renderer does not guess from height, as the Phase 0 app did.
+- **Floor equipment** (followspots, hazers, SFX units) stands on its origin.
 
 ## Beams (`RenderOptions.beams`, default `.simple`)
 
@@ -90,6 +92,8 @@ This is the first version from R-06:
 Dimmer, pan/tilt, zoom, gobos, falloff and haze are Phase 4. Use `.off` to hide beams.
 
 ## Incremental updates
+
+Product meshes that no node or symbol template uses any more are dropped after each update, so a width drag doesn't keep one mesh per intermediate size.
 
 - **Rebuild decisions.** Each node keeps the last rendered `StageNode` and a geometry key: kind, class look, referenced materials, mesh and symbol versions, and GDTF type. After a change:
   - A transform change writes the transform only. Descendants follow through the hierarchy.
@@ -107,7 +111,7 @@ Dimmer, pan/tilt, zoom, gobos, falloff and haze are Phase 4. Use `.off` to hide 
 ## Tests
 
 ```sh
-swift test                                          # 30 tests
+swift test                                          # 35 tests
 VISIONSTAGE_RENDER_OUT=/some/folder swift test      # also writes demo-rig.png there
 ```
 
