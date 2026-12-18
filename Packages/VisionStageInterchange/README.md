@@ -132,7 +132,7 @@ The Model I/O, GLTFKit2 and Assimp loaders live in the sibling package `Packages
 - **Companion files:** OBJ writes `<name>.mtl` next to the `.obj`. `exportFiles(...)` returns every file (main file first); the share sheet must offer all of them. `.gltf` embeds its buffer as a data URI, so it is one file.
 - **What each format holds:**
   - glTF/GLB: node hierarchy (TRS; sheared matrices are baked into the meshes below), shared meshes, PBR base colour, metallic, roughness, emissive, `BLEND` + double-sided for translucent materials. No extensions, no textures.
-  - USDZ: one USDA root layer (`metersPerUnit`, `upAxis`, `defaultPrim` always authored), `Xform` per node with `xformOp:transform`, a `Mesh` per material part bound to a `UsdPreviewSurface`. Stored, 64-byte aligned (`ZipWriter(alignment:)`). Meshes are written once per placement (no USD instancing yet).
+  - USDZ: one USDA root layer (`metersPerUnit`, `upAxis`, `defaultPrim` always authored), `Xform` per node with `xformOp:transform`, a `Mesh` per material part bound to a `UsdPreviewSurface`. Sheared matrices are baked as for glTF (RealityKit misplaces a sheared `xformOp:transform`; the edge-case test caught it). Stored, 64-byte aligned (`ZipWriter(alignment:)`). Meshes are written once per placement (no USD instancing yet).
   - OBJ: one object per placement with world positions, `usemtl` per part; MTL with `Kd`, `d`, `Ke`, `Pr`, `Pm` (linear values).
   - STL (binary): all triangles in world space; no materials or hierarchy.
 - **Not exported, and reported:** light beams and effects, helper glyphs (focus points without geometry, lights, cameras), annotations, 2D curves, textures.

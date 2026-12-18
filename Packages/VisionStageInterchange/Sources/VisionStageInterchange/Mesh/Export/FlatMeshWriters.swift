@@ -14,7 +14,8 @@ public enum OBJWriter {
         if let mtlFileName { obj += "mtllib \(mtlFileName)\n" }
         let materialNames = uniqueNames(scene.materials.map(\.name), fallback: "Material")
         let paths = nodePaths(scene)
-        var vertexBase = 1
+        // `v` and `vn` are numbered separately (a mesh without normals writes no `vn`).
+        var vertexBase = 1, normalBase = 1
         var usedNames = Set<String>()
         scene.forEachPlacedMesh { node, m, world in
             let mesh = scene.meshes[m].transformed(by: world)
@@ -33,12 +34,19 @@ public enum OBJWriter {
                 if mtlFileName != nil { obj += "usemtl \(materialNames[part.material])\n" }
                 var i = 0
                 while i + 2 < part.indices.count {
-                    let a = Int(part.indices[i]) + vertexBase, b = Int(part.indices[i + 1]) + vertexBase, c = Int(part.indices[i + 2]) + vertexBase
-                    obj += hasNormals ? "f \(a)//\(a) \(b)//\(b) \(c)//\(c)\n" : "f \(a) \(b) \(c)\n"
+                    let (ia, ib, ic) = (Int(part.indices[i]), Int(part.indices[i + 1]), Int(part.indices[i + 2]))
+                    let (a, b, c) = (ia + vertexBase, ib + vertexBase, ic + vertexBase)
+                    if hasNormals {
+                        let (na, nb, nc) = (ia + normalBase, ib + normalBase, ic + normalBase)
+                        obj += "f \(a)//\(na) \(b)//\(nb) \(c)//\(nc)\n"
+                    } else {
+                        obj += "f \(a) \(b) \(c)\n"
+                    }
                     i += 3
                 }
             }
             vertexBase += mesh.positions.count
+            if hasNormals { normalBase += mesh.normals.count }
         }
         guard mtlFileName != nil else { return (Data(obj.utf8), nil) }
         var mtl = "# \(header)\n"

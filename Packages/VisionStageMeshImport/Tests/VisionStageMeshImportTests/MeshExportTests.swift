@@ -53,6 +53,40 @@ import VisionStageInterchange
         #expect(signedVolume(imported.fragment) > 5.99 && signedVolume(imported.fragment) < 6.01, "inside-out or mis-scaled")
     }
 
+    static let sampleNames = ["festival", "demo-rig", "probe", "edge-cases"]
+
+    static func sample(_ name: String) throws -> StageDocument {
+        switch name {
+        case "festival": try SampleDocuments.festivalDemo()
+        case "demo-rig": try SampleDocuments.demoRig()
+        case "edge-cases": try edgeCaseDocument()
+        default: try probeDocument().0
+        }
+    }
+
+    /// Every sample document, re-imported: the bounds match what the export reported.
+    @Test(arguments: sampleNames, [InterchangeFormat.obj, .stl, .usdz])
+    func sampleDocumentsRoundTrip(name: String, format: InterchangeFormat) async throws {
+        let (url, report) = try export(try Self.sample(name), format)
+        let expected = try #require(report.bounds)
+        let imported = try await Fixture.registry.importFile(at: url)
+        // Float32 files: allow 0.1 mm at festival scale.
+        expectBounds(imported.report.bounds, min: expected.min, max: expected.max, tolerance: 1e-4 * max(1, simd_length(expected.max - expected.min)))
+    }
+
+    /// RealityKit's own USD loader on the bigger samples (shear, mirror, symbols, products).
+    @MainActor @Test(arguments: ["festival", "edge-cases"])
+    func sampleUSDZLoadsInRealityKitWithTheReportedBounds(name: String) async throws {
+        let (url, report) = try export(try Self.sample(name), .usdz)
+        let expected = try #require(report.bounds)
+        let b = try await Entity(contentsOf: url).visualBounds(relativeTo: nil)
+        let min = SIMD3<Float>(Float(expected.min.x), Float(expected.min.z), Float(-expected.max.y))
+        let max = SIMD3<Float>(Float(expected.max.x), Float(expected.max.z), Float(-expected.min.y))
+        let tolerance = 1e-3 * Swift.max(1, simd_length(max - min))
+        #expect(simd_length(b.min - min) < tolerance, "min \(b.min) != \(min)")
+        #expect(simd_length(b.max - max) < tolerance, "max \(b.max) != \(max)")
+    }
+
     @Test func glbRoundTripThroughTheGLTFReader() throws {
         let (doc, expected) = try Self.probeDocument()
         let (url, _) = try export(doc, .glb)
@@ -214,7 +248,7 @@ import VisionStageInterchange
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let (probe, _) = try Self.probeDocument()
         let documents: [(String, StageDocument)] = [("festival", try SampleDocuments.festivalDemo()), ("demo-rig", try SampleDocuments.demoRig()),
-                                                    ("probe", probe), ("edge-cases", try Self.edgeCaseDocument())]
+                                                    ("probe", probe), ("edge-cases", try Self.edgeCaseDocument()), ("empty", StageDocument())]
         for (name, doc) in documents {
             for format in Self.formats {
                 let result = try MeshExporters.exporter().exportFiles(doc, fileName: "\(name).\(format.preferredExtension!)", format: format)

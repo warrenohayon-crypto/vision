@@ -38,7 +38,7 @@ public enum GLTFSceneWriter {
     // MARK: Building
 
     static func build(_ input: ExportScene, embedBuffer: Bool) -> (json: JSON, bin: Data) {
-        let scene = bakingNonTRS(input)
+        let scene = input.bakingNonTRS()
         var bin = Data()
         var views: [JSON] = []
         var accessors: [JSON] = []
@@ -105,7 +105,7 @@ public enum GLTFSceneWriter {
             var o: [String: JSON] = ["name": .string(node.name)]
             if let m = node.mesh, let gm = meshMap[m] { o["mesh"] = .int(gm) }
             if !node.children.isEmpty { o["children"] = .array(node.children.map(JSON.int)) }
-            if let trs = decompose(node.transform) {
+            if let trs = ExportScene.decompose(node.transform) {
                 if trs.translation != .zero { o["translation"] = .array([trs.translation.x, trs.translation.y, trs.translation.z].map(JSON.number)) }
                 let q = trs.rotation.vector
                 if !(q.x == 0 && q.y == 0 && q.z == 0) { o["rotation"] = .array([q.x, q.y, q.z, q.w].map(JSON.number)) }
@@ -117,8 +117,11 @@ public enum GLTFSceneWriter {
         var root: [String: JSON] = [
             "asset": .object(["generator": .string("VisionStage"), "version": .string("2.0")]),
             "scene": .int(0),
-            "scenes": .array([.object(["name": .string("Scene"), "nodes": .array(scene.roots.map(JSON.int))])]),
         ]
+        // An empty `nodes` array is invalid glTF (EMPTY_ENTITY); an empty scene omits it.
+        var sceneObject: [String: JSON] = ["name": .string("Scene")]
+        if !scene.roots.isEmpty { sceneObject["nodes"] = .array(scene.roots.map(JSON.int)) }
+        root["scenes"] = .array([.object(sceneObject)])
         if !nodes.isEmpty { root["nodes"] = .array(nodes) }
         if !meshes.isEmpty {
             root["meshes"] = .array(meshes)
@@ -158,52 +161,6 @@ public enum GLTFSceneWriter {
             guard l.isFinite, l > 1e-6 else { return nil }
             out.append(SIMD3<Float>(d / l))
         }
-        return out
-    }
-
-    // MARK: Transforms
-
-    struct TRS { var translation: SIMD3<Double>; var rotation: simd_quatd; var scale: SIMD3<Double> }
-
-    /// Splits a matrix into translation, rotation and scale; nil if it has shear, a projective row,
-    /// a zero scale or non-finite values.
-    static func decompose(_ m: simd_double4x4) -> TRS? {
-        let c0 = m.columns.0.xyz3, c1 = m.columns.1.xyz3, c2 = m.columns.2.xyz3
-        guard m.columns.0.w == 0, m.columns.1.w == 0, m.columns.2.w == 0, m.columns.3.w == 1,
-              [c0, c1, c2, m.columns.3.xyz3].allSatisfy({ $0.x.isFinite && $0.y.isFinite && $0.z.isFinite }) else { return nil }
-        var scale = SIMD3(simd_length(c0), simd_length(c1), simd_length(c2))
-        guard scale.min() > 1e-12 else { return nil }
-        let linear = simd_double3x3(c0, c1, c2)
-        if linear.determinant < 0 { scale.x = -scale.x }
-        let r = simd_double3x3(c0 / scale.x, c1 / scale.y, c2 / scale.z)
-        let rtr = r.transpose * r
-        let identity = matrix_identity_double3x3
-        for i in 0..<3 { for j in 0..<3 where abs(rtr[i][j] - identity[i][j]) > 1e-6 { return nil } }
-        return TRS(translation: m.columns.3.xyz3, rotation: simd_normalize(simd_quatd(r)), scale: scale)
-    }
-
-    /// The scene with every non-TRS node matrix pushed down: such a node gets the identity, its
-    /// meshes are baked with the matrix, and its children inherit it.
-    static func bakingNonTRS(_ scene: ExportScene) -> ExportScene {
-        guard scene.nodes.contains(where: { decompose($0.transform) == nil }) else { return scene }
-        var out = scene
-        func visit(_ i: Int, pending: simd_double4x4, depth: Int) {
-            guard depth < 1024 else { return }
-            let effective = pending * out.nodes[i].transform
-            var childPending = matrix_identity_double4x4
-            if decompose(effective) != nil {
-                out.nodes[i].transform = effective
-            } else {
-                out.nodes[i].transform = matrix_identity_double4x4
-                childPending = effective
-                if let m = out.nodes[i].mesh {
-                    out.meshes.append(scene.meshes[m].transformed(by: effective))
-                    out.nodes[i].mesh = out.meshes.count - 1
-                }
-            }
-            for c in out.nodes[i].children { visit(c, pending: childPending, depth: depth + 1) }
-        }
-        for r in out.roots { visit(r, pending: matrix_identity_double4x4, depth: 0) }
         return out
     }
 }

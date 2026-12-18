@@ -111,9 +111,9 @@ struct GenericMeshExportTests {
         let parent = try f.add("Sheared", at: StageTransform(shear))
         try f.add("Child", at: StageTransform(translation: SIMD3(0, 2, 0)), under: parent)
         let (scene, _) = try build(f.doc)
-        #expect(GLTFSceneWriter.decompose(shear) == nil)
-        let baked = GLTFSceneWriter.bakingNonTRS(scene)
-        #expect(baked.nodes.allSatisfy { GLTFSceneWriter.decompose($0.transform) != nil })
+        #expect(ExportScene.decompose(shear) == nil)
+        let baked = scene.bakingNonTRS()
+        #expect(baked.nodes.allSatisfy { ExportScene.decompose($0.transform) != nil })
         #expect(simd_length(baked.bounds!.min - scene.bounds!.min) < 1e-6 && simd_length(baked.bounds!.max - scene.bounds!.max) < 1e-6)
         // The writer output reads back with the same bounds.
         let asset = try MeshAsset(gltf: GLTFSceneWriter.glb(scene.converted(to: .gltf)))
@@ -130,8 +130,31 @@ struct GenericMeshExportTests {
         #expect(signedVolumeOfSTL(stl) > 0.999)
         #expect(!String(decoding: stl.prefix(5), as: UTF8.self).lowercased().hasPrefix("solid"))
         // glTF keeps the mirror as a negative scale.
-        let trs = try #require(GLTFSceneWriter.decompose(scene.nodes[scene.roots[0]].transform))
+        let trs = try #require(ExportScene.decompose(scene.nodes[scene.roots[0]].transform))
         #expect(trs.scale.x == -1)
+    }
+
+    @Test func objNumbersNormalsSeparatelyFromVertices() throws {
+        var f = Fixture()
+        var bare = f.cube
+        bare.id = MeshID(); bare.normals = []
+        _ = f.doc.meshes.upsert(bare)
+        try f.add("No normals", at: .identity, kind: .geometry(FreeGeometry(items: [.mesh(MeshReference(meshID: bare.id))])))
+        try f.add("With normals", at: StageTransform(translation: SIMD3(2, 0, 0)))
+        let (scene, _) = try build(f.doc)
+        let text = String(decoding: OBJWriter.write(scene, mtlFileName: nil, header: "t").obj, as: UTF8.self)
+        let lines = text.split(separator: "\n")
+        let vCount = lines.filter { $0.hasPrefix("v ") }.count, vnCount = lines.filter { $0.hasPrefix("vn ") }.count
+        var maxV = 0, maxVN = 0
+        for line in lines where line.hasPrefix("f ") {
+            for corner in line.dropFirst(2).split(separator: " ") {
+                let parts = corner.split(separator: "/", omittingEmptySubsequences: false)
+                maxV = max(maxV, Int(parts[0])!)
+                if parts.count == 3 { maxVN = max(maxVN, Int(parts[2])!) }
+            }
+        }
+        #expect(vCount == 48 && vnCount == 24)
+        #expect(maxV == vCount && maxVN == vnCount)
     }
 
     @Test func zipAlignmentIsOptIn() throws {
@@ -162,6 +185,9 @@ struct GenericMeshExportTests {
             #expect(result.report.notes.contains { $0.text.contains("Nothing to export") })
         }
         _ = try MeshAsset(gltf: MeshExporter().exportFiles(StageDocument(), fileName: "e.glb", format: .glb).files[0].data)
+        // glTF forbids an empty `nodes` array (validator EMPTY_ENTITY).
+        let gltf = String(decoding: try MeshExporter().exportFiles(StageDocument(), fileName: "e.gltf", format: .gltf).files[0].data, as: UTF8.self)
+        #expect(gltf.contains("\"scenes\":[{\"name\":\"Scene\"}]"))
     }
 
     @Test func glTFIgnoresATargetSpaceAndOBJUsesIt() throws {

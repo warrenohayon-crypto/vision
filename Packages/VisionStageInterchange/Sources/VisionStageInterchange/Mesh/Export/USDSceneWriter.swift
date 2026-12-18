@@ -16,8 +16,11 @@ import VisionStageCore
 ///   under their node, one per material part (each with only the vertices it uses), bound to a
 ///   `UsdPreviewSurface` material (`MaterialBindingAPI` applied).
 /// - Prim names are made valid identifiers and unique among siblings.
+/// - Sheared node matrices are baked into the meshes below them (``ExportScene/bakingNonTRS()``):
+///   RealityKit places a sheared `xformOp:transform` wrongly.
 public enum USDSceneWriter {
-    public static func usda(_ scene: ExportScene, rootName: String = "Root", comment: String? = nil) -> String {
+    public static func usda(_ input: ExportScene, rootName: String = "Root", comment: String? = nil) -> String {
+        let scene = input.bakingNonTRS()
         var out = "#usda 1.0\n(\n"
         if let comment { out += "    doc = \(quoted(comment))\n" }
         out += "    defaultPrim = \"\(identifier(rootName))\"\n"

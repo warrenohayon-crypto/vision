@@ -170,6 +170,56 @@ public struct ExportScene: Sendable {
     }
 }
 
+// MARK: - Transforms
+
+extension ExportScene {
+    struct TRS { var translation: SIMD3<Double>; var rotation: simd_quatd; var scale: SIMD3<Double> }
+
+    /// Splits a matrix into translation, rotation and scale; nil if it has shear, a projective row,
+    /// a zero scale or non-finite values.
+    static func decompose(_ m: simd_double4x4) -> TRS? {
+        let c0 = m.columns.0.xyz3, c1 = m.columns.1.xyz3, c2 = m.columns.2.xyz3
+        guard m.columns.0.w == 0, m.columns.1.w == 0, m.columns.2.w == 0, m.columns.3.w == 1,
+              [c0, c1, c2, m.columns.3.xyz3].allSatisfy({ $0.x.isFinite && $0.y.isFinite && $0.z.isFinite }) else { return nil }
+        var scale = SIMD3(simd_length(c0), simd_length(c1), simd_length(c2))
+        guard scale.min() > 1e-12 else { return nil }
+        let linear = simd_double3x3(c0, c1, c2)
+        if linear.determinant < 0 { scale.x = -scale.x }
+        let r = simd_double3x3(c0 / scale.x, c1 / scale.y, c2 / scale.z)
+        let rtr = r.transpose * r
+        let identity = matrix_identity_double3x3
+        for i in 0..<3 { for j in 0..<3 where abs(rtr[i][j] - identity[i][j]) > 1e-6 { return nil } }
+        return TRS(translation: m.columns.3.xyz3, rotation: simd_normalize(simd_quatd(r)), scale: scale)
+    }
+
+    /// The scene with every non-TRS node matrix pushed down: such a node gets the identity, its
+    /// meshes are baked with the matrix, and its children inherit it. glTF forbids such matrices,
+    /// and RealityKit mis-places a sheared USD `xformOp:transform`, so both writers call this.
+    public func bakingNonTRS() -> ExportScene {
+        let scene = self
+        guard scene.nodes.contains(where: { Self.decompose($0.transform) == nil }) else { return scene }
+        var out = scene
+        func visit(_ i: Int, pending: simd_double4x4, depth: Int) {
+            guard depth < 1024 else { return }
+            let effective = pending * out.nodes[i].transform
+            var childPending = matrix_identity_double4x4
+            if Self.decompose(effective) != nil {
+                out.nodes[i].transform = effective
+            } else {
+                out.nodes[i].transform = matrix_identity_double4x4
+                childPending = effective
+                if let m = out.nodes[i].mesh {
+                    out.meshes.append(scene.meshes[m].transformed(by: effective))
+                    out.nodes[i].mesh = out.meshes.count - 1
+                }
+            }
+            for c in out.nodes[i].children { visit(c, pending: childPending, depth: depth + 1) }
+        }
+        for r in out.roots { visit(r, pending: matrix_identity_double4x4, depth: 0) }
+        return out
+    }
+}
+
 extension SIMD4 where Scalar == Double {
     var xyz3: SIMD3<Double> { SIMD3(x, y, z) }
 }
