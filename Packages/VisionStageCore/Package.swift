@@ -19,6 +19,9 @@ let package = Package(
     targets: [
         .target(
             name: "VisionStageCore",
+            resources: [
+                .copy("Resources/ProductCatalog.json"),
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
             ]
