@@ -33,9 +33,14 @@ public struct ImportResult: Sendable {
     /// Its `info` and `units` are ignored by the merge.
     public var fragment: StageDocument
     public var report: ImportReport
+    /// The original bytes of the GDTF files the fragment's fixture types were read from, keyed by
+    /// ``GDTFFixtureType/fileName`` (the same key as `VStagePackage.gdtfFiles`). The merge does not
+    /// carry them: the app copies them into its package, so an MVR export can embed each unchanged
+    /// GDTF byte for byte (the MVR spec requires an unchanged GDTF to be kept as is).
+    public var gdtfFiles: [String: Data]
 
-    public init(fragment: StageDocument, report: ImportReport) {
-        self.fragment = fragment; self.report = report
+    public init(fragment: StageDocument, report: ImportReport, gdtfFiles: [String: Data] = [:]) {
+        self.fragment = fragment; self.report = report; self.gdtfFiles = gdtfFiles
     }
 }
 
@@ -82,9 +87,14 @@ public struct ExportOptions: Sendable, Hashable {
     public var includeHidden: Bool
     /// Format-specific settings, keyed `<format id>.<name>`.
     public var formatSettings: [String: String]
+    /// The document's GDTF files by ``GDTFFixtureType/fileName`` (the app passes
+    /// `VStagePackage.gdtfFiles`). The MVR exporter embeds them unchanged.
+    public var gdtfFiles: [String: Data]
 
-    public init(targetSpace: SourceSpace? = nil, includeHidden: Bool = false, formatSettings: [String: String] = [:]) {
+    public init(targetSpace: SourceSpace? = nil, includeHidden: Bool = false, formatSettings: [String: String] = [:],
+                gdtfFiles: [String: Data] = [:]) {
         self.targetSpace = targetSpace; self.includeHidden = includeHidden; self.formatSettings = formatSettings
+        self.gdtfFiles = gdtfFiles
     }
 }
 

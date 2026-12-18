@@ -36,8 +36,9 @@ public struct MeshAsset: Sendable {
     /// A primitive with its node's world transform baked in (file space).
     public struct Primitive: Sendable {
         public init(positions: [SIMD3<Double>], normals: [SIMD3<Double>] = [], uvs: [SIMD2<Float>] = [], indices: [UInt32],
-                    material: Int? = nil) {
+                    material: Int? = nil, vertexSharingKey: String? = nil) {
             self.positions = positions; self.normals = normals; self.uvs = uvs; self.indices = indices; self.material = material
+            self.vertexSharingKey = vertexSharingKey
         }
 
         public var positions: [SIMD3<Double>]
@@ -50,11 +51,18 @@ public struct MeshAsset: Sendable {
         public var indices: [UInt32]
         /// Index into ``MeshAsset/materials``, if any.
         public var material: Int?
+        /// Primitives with the same key share one vertex array (glTF primitives of one placed mesh
+        /// that use the same POSITION, NORMAL and TEXCOORD_0 accessors, as the VisionStage GLB
+        /// writer produces for a mesh with several material slots). ``bakedMesh(id:name:conversion:recentreThreshold:source:)``
+        /// stores those vertices once. Nil: never shared.
+        public var vertexSharingKey: String?
     }
 
     public struct Material: Sendable, Equatable {
-        public init(name: String, baseColor: StageColor = .gray, metallic: Double = 0, roughness: Double = 0.5, hasTextures: Bool = false) {
+        public init(name: String, baseColor: StageColor = .gray, metallic: Double = 0, roughness: Double = 0.5, hasTextures: Bool = false,
+                    emissive: StageColor? = nil) {
             self.name = name; self.baseColor = baseColor; self.metallic = metallic; self.roughness = roughness; self.hasTextures = hasTextures
+            self.emissive = emissive
         }
 
         public var name: String
@@ -62,12 +70,17 @@ public struct MeshAsset: Sendable {
         public var metallic: Double
         public var roughness: Double
         public var hasTextures: Bool
+        /// `emissiveFactor` when it is not black.
+        public var emissive: StageColor?
     }
 
     public private(set) var primitives: [Primitive] = []
     public private(set) var materials: [Material] = []
     /// Things that were dropped or approximated, for the import report.
     public private(set) var warnings: [String] = []
+    /// The document identity a VisionStage export stored in the file (`asset.extras.visionstage`),
+    /// so a re-import keeps the mesh and material IDs. Nil for files from other applications.
+    public private(set) var visionStage: GLBVisionStageInfo?
 
     public init(primitives: [Primitive], materials: [Material] = [], warnings: [String] = []) {
         self.primitives = primitives; self.materials = materials; self.warnings = warnings
@@ -100,13 +113,15 @@ public struct MeshAsset: Sendable {
         }
         primitives = loaded.primitives
         warnings = loaded.warnings
+        visionStage = doc.asset?.visionStage?.info
         materials = (doc.materials ?? []).enumerated().map { i, m in
             let f = m.pbrMetallicRoughness?.baseColorFactor ?? [1, 1, 1, 1]
             let c = f.count == 4 ? f : [1, 1, 1, 1]
             let textured = m.pbrMetallicRoughness?.baseColorTexture != nil || m.normalTexture != nil
+            let e = m.emissiveFactor.flatMap { $0.count == 3 && $0 != [0, 0, 0] ? StageColor(red: $0[0], green: $0[1], blue: $0[2]) : nil }
             return Material(name: m.name ?? "Material \(i)", baseColor: StageColor(red: c[0], green: c[1], blue: c[2], alpha: c[3]),
                             metallic: m.pbrMetallicRoughness?.metallicFactor ?? 1,
-                            roughness: m.pbrMetallicRoughness?.roughnessFactor ?? 1, hasTextures: textured)
+                            roughness: m.pbrMetallicRoughness?.roughnessFactor ?? 1, hasTextures: textured, emissive: e)
         }
         if materials.contains(where: \.hasTextures) { warnings.append("textures are not imported; base colours are kept") }
     }
@@ -127,11 +142,18 @@ public struct MeshAsset: Sendable {
         var slotMaterials: [Int?] = []
         let keepNormals = !primitives.isEmpty && primitives.allSatisfy { !$0.normals.isEmpty }
         let keepUVs = !primitives.isEmpty && primitives.allSatisfy { !$0.uvs.isEmpty }
+        var sharedBases: [String: (base: UInt32, count: Int)] = [:]
         for p in primitives {
-            let base = UInt32(positions.count)
-            positions += p.positions.map(conversion.point)
-            if keepNormals { normals += p.normals.map { SIMD3<Float>(conversion.direction($0)) } }
-            if keepUVs { uvs += p.uvs }
+            let base: UInt32
+            if let key = p.vertexSharingKey, let shared = sharedBases[key], shared.count == p.positions.count {
+                base = shared.base
+            } else {
+                base = UInt32(positions.count)
+                if let key = p.vertexSharingKey { sharedBases[key] = (base, p.positions.count) }
+                positions += p.positions.map(conversion.point)
+                if keepNormals { normals += p.normals.map { SIMD3<Float>(Self.unitLength(conversion.rotation * $0)) } }
+                if keepUVs { uvs += p.uvs }
+            }
             let slot: Int
             if let i = slotMaterials.firstIndex(where: { $0 == p.material }) { slot = i } else { slot = slotMaterials.count; slotMaterials.append(p.material) }
             let indices = p.indices.map { $0 + base }
@@ -142,6 +164,13 @@ public struct MeshAsset: Sendable {
         let packed = MeshRecentring.pack(positions, threshold: recentreThreshold ?? .infinity)
         let mesh = StageMesh(id: id, name: name, positions: packed.positions, normals: normals, uvs: uvs, parts: parts, source: source)
         return (mesh, packed.offset, slotMaterials)
+    }
+
+    /// `v` scaled to unit length, unless it already is within 1e-6 (or is zero): normals that are
+    /// already unit length are kept bit for bit, so a mesh written by VisionStage reads back equal.
+    static func unitLength(_ v: SIMD3<Double>) -> SIMD3<Double> {
+        let l = simd_length(v)
+        return l == 0 || abs(l - 1) <= 1e-6 ? v : v / l
     }
 
     // MARK: Container
@@ -179,7 +208,34 @@ public struct MeshAsset: Sendable {
     // MARK: JSON model (lenient: everything optional)
 
     struct JSONDocument: Decodable {
-        struct Asset: Decodable { var version: String? }
+        struct Asset: Decodable {
+            var version: String?
+            var visionStage: VisionStageExtras?
+
+            private enum CodingKeys: String, CodingKey { case version, extras }
+            private struct Extras: Decodable { var visionstage: VisionStageExtras? }
+
+            init(from decoder: any Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                version = try? c.decodeIfPresent(String.self, forKey: .version)
+                // Other applications' extras can be anything: never fail the file over them.
+                visionStage = (try? c.decodeIfPresent(Extras.self, forKey: .extras))??.visionstage
+            }
+        }
+        /// `asset.extras.visionstage`, written by ``GLBWriter``.
+        struct VisionStageExtras: Decodable {
+            struct Source: Decodable { var fileName: String; var contentHash: String? }
+            var mesh: String?
+            var name: String?
+            var source: Source?
+            var materials: [String?]?
+
+            var info: GLBVisionStageInfo {
+                GLBVisionStageInfo(meshID: mesh.flatMap(MeshID.init(uuidString:)), name: name,
+                                   source: source.map { StageMesh.Source(fileName: $0.fileName, contentHash: $0.contentHash) },
+                                   materials: (materials ?? []).map { $0.flatMap(MaterialID.init(uuidString:)) })
+            }
+        }
         struct Scene: Decodable { var nodes: [Int]? }
         struct Node: Decodable {
             var children: [Int]?
@@ -228,6 +284,7 @@ public struct MeshAsset: Sendable {
             var name: String?
             var pbrMetallicRoughness: PBR?
             var normalTexture: TextureRef?
+            var emissiveFactor: [Double]?
         }
 
         var asset: Asset?
@@ -259,6 +316,8 @@ public struct MeshAsset: Sendable {
         var warnings: [String] = []
         /// Mesh index → primitives in mesh space, so a mesh used by several nodes is decoded once.
         var meshCache: [Int: [Primitive]] = [:]
+        /// Counts placed meshes, so vertex sharing never spans two placements of one mesh.
+        var placements = 0
 
         init(doc: JSONDocument, bin: Data?, resolve: @escaping (String) throws -> Data) {
             self.doc = doc; self.bin = bin; self.resolve = resolve
@@ -317,9 +376,11 @@ public struct MeshAsset: Sendable {
             let linear = simd_double3x3(transform.columns.0.xyz, transform.columns.1.xyz, transform.columns.2.xyz)
             let normalMatrix = linear.determinant != 0 ? linear.inverse.transpose : linear
             let flip = linear.determinant < 0
+            placements += 1
             for var p in local {
                 p.positions = p.positions.map { (transform * SIMD4($0, 1)).xyz }
-                p.normals = p.normals.map { let n = normalMatrix * $0; let l = simd_length(n); return l > 0 ? n / l : n }
+                p.normals = p.normals.map { MeshAsset.unitLength(normalMatrix * $0) }
+                p.vertexSharingKey = p.vertexSharingKey.map { "\(placements):\($0)" }
                 if flip {
                     for t in stride(from: 0, to: p.indices.count - 2, by: 3) { p.indices.swapAt(t + 1, t + 2) }
                 }
@@ -365,7 +426,11 @@ public struct MeshAsset: Sendable {
                     indices = (0..<UInt32(positions.count)).map { $0 }
                 }
                 indices = Self.triangulate(indices, mode: mode)
-                out.append(Primitive(positions: positions, normals: normals, uvs: uvs, indices: indices, material: prim.material))
+                // Same accessors → same vertices (only when nothing was dropped above).
+                let sharable = (prim.attributes?["NORMAL"] == nil || !normals.isEmpty) && (prim.attributes?["TEXCOORD_0"] == nil || !uvs.isEmpty)
+                let key = sharable ? "\(index)/\(posAccessor)/\(prim.attributes?["NORMAL"] ?? -1)/\(prim.attributes?["TEXCOORD_0"] ?? -1)" : nil
+                out.append(Primitive(positions: positions, normals: normals, uvs: uvs, indices: indices, material: prim.material,
+                                     vertexSharingKey: key))
             }
             return out
         }

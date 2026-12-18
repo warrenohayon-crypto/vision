@@ -73,7 +73,7 @@ public struct MVRImporter: Importer {
         try progress.report(0.05, phase: "Reading scene")
         var builder = MVRFragmentBuilder(zip: zip, fileName: fileName, options: options, importer: self, progress: progress)
         try builder.build(root)
-        return ImportResult(fragment: builder.fragment, report: builder.report)
+        return ImportResult(fragment: builder.fragment, report: builder.report, gdtfFiles: builder.gdtfFiles)
     }
 }
 
@@ -104,12 +104,18 @@ struct MVRFragmentBuilder {
     var pendingMultipatch: [(node: NodeID, target: String)] = []
     var nodeCounter = 0
     var symdefXML: [SymbolID: XNode] = [:]
+    /// The bytes of every GDTF read without error, by `GDTFSpec` (= ``GDTFFixtureType/fileName``).
+    var gdtfFiles: [String: Data] = [:]
+    /// True for the plain mm, Z-up scene: matrices are then read straight into metres with an
+    /// exact decimal shift (``MVRNumber``) instead of being parsed in mm and scaled.
+    let exactMillimetres: Bool
 
     init(zip: ZipArchive, fileName: String, options: ImportOptions, importer: MVRImporter, progress: ProgressReporter) {
         self.zip = zip; self.fileName = fileName; self.options = options; self.importer = importer; self.progress = progress
         report = ImportReport(formatID: InterchangeFormat.mvr.id, sourceName: fileName)
         scene = options.resolveSourceSpace(fileUnit: .millimetre, fileUpAxis: .z, fallback: .mvrScene)
         conversion = scene.conversion
+        exactMillimetres = scene.conversion == CoordinateConversion(from: .mvrScene)
         var gltfSpace = SourceSpace.gltf
         if let u = options.formatSettings["mvr.gltfUnit"].flatMap(Self.unit(named:)) { gltfSpace.unit = u }
         if let a = options.formatSettings["mvr.gltfUpAxis"].flatMap({ UpAxis(rawValue: $0.lowercased()) }) { gltfSpace.upAxis = a }
@@ -120,6 +126,19 @@ struct MVRFragmentBuilder {
         if gltfSpace != .gltf {
             report.note("glTF meshes read as \(gltfSpace.unit.name), \(gltfSpace.upAxis.rawValue.uppercased()) up (format settings).")
         }
+    }
+
+    /// A scene matrix (node, geometry or layer) in model space, or nil if unreadable.
+    func sceneMatrix(_ text: String) -> StageTransform? {
+        if exactMillimetres { return MVRMatrix.parse(text, millimetresToMetres: true) }
+        return MVRMatrix.parse(text).map(conversion.transform)
+    }
+
+    /// A scene length (e.g. `ChainLength`) in metres.
+    func sceneLength(_ text: String?) -> Double? {
+        guard let text else { return nil }
+        if exactMillimetres { return MVRNumber.metres(fromMillimetres: text) }
+        return XMLNumber.double(text).map(conversion.length)
     }
 
     static func unit(named name: String) -> LinearUnit? {
@@ -207,12 +226,15 @@ struct MVRFragmentBuilder {
         let cyclic = Self.edgesClosingCycles(edges)
         for (id, e) in symdefs {
             var items: [GeometryItem] = []
+            var symbolIndex = 0
             for g in e.child("ChildList")?.children ?? [] {
                 if g.name == "Symbol", let target = g["symdef"].flatMap(SymbolID.init(uuidString:)), cyclic.contains(Edge(from: id, to: target)) {
                     report.lost("symbol", message: "Symdef “\(e["name"] ?? "")” contains itself through nested symbols; that reference was dropped.", source: id.uuidString)
                     continue
                 }
-                if let item = try geometryItem(g, owner: "Symdef “\(e["name"] ?? "")”") { items.append(item) }
+                if let item = try geometryItem(g, owner: "Symdef “\(e["name"] ?? "")”", ownerID: id.rawValue, symbolIndex: &symbolIndex) {
+                    items.append(item)
+                }
             }
             report.converted("symbol")
             guard !items.isEmpty else { continue }
@@ -251,17 +273,17 @@ struct MVRFragmentBuilder {
         var elevation = 0.0
         var fold = StageTransform.identity
         if let text = e.childText("Matrix") {
-            if let m = MVRMatrix.parse(text) {
+            if let m = sceneMatrix(text) {
                 if scene.space.upAxis == .z {
-                    elevation = conversion.length(m.translation.z)
+                    elevation = m.translation.z
                     var rest = m
                     rest.translation.z = 0
                     if !rest.isApproximatelyEqual(to: .identity, tolerance: 1e-9) {
-                        fold = conversion.transform(rest)
+                        fold = rest
                         report.approximated("layer", message: "Layer “\(name)” has a matrix with more than an elevation; the rest was moved onto its objects.", source: id.uuidString)
                     }
                 } else {
-                    fold = conversion.transform(m)
+                    fold = m
                 }
             } else {
                 report.approximated("layer", message: "Layer “\(name)” has an unreadable matrix; it was ignored.", source: id.uuidString)
@@ -312,15 +334,16 @@ struct MVRFragmentBuilder {
 
         var transform = StageTransform.identity
         if let text = e.childText("Matrix") {
-            if let m = MVRMatrix.parse(text) { transform = conversion.transform(m) } else {
+            if let m = sceneMatrix(text) { transform = m } else {
                 report.approximated("matrix", message: "\(label) has an unreadable matrix; placed at its parent's origin.", source: id.uuidString)
             }
         }
         transform = rootTransform * transform
 
         var items: [GeometryItem] = []
+        var symbolIndex = 0
         for g in e.child("Geometries")?.children ?? [] {
-            if let item = try geometryItem(g, owner: label) { items.append(item) }
+            if let item = try geometryItem(g, owner: label, ownerID: id.rawValue, symbolIndex: &symbolIndex) { items.append(item) }
         }
 
         let spec = e.childText("GDTFSpec")
@@ -338,6 +361,12 @@ struct MVRFragmentBuilder {
             kind = .fixture(try fixtureData(e, id: id, label: label, spec: spec, mode: mode, position: position, function: function, items: items))
         case "SceneObject" where spec != nil:
             kind = .fixture(try fixtureData(e, id: id, label: label, spec: spec, mode: mode, position: position, function: function, items: items))
+        case "SceneObject" where items.count == 1 && items[0].sourceID == nil && items[0].transform == .identity:
+            // VisionStage's own symbol instance: one Symbol at the origin whose uuid the exporter
+            // derived from the node (``MVRIDs/generatedSymbolUUID(owner:index:)``).
+            if case .symbol(let symbolID) = items[0].source { kind = .symbolInstance(SymbolInstance(symbolID: symbolID)) } else {
+                kind = .geometry(FreeGeometry(items: items))
+            }
         case "SceneObject":
             kind = .geometry(FreeGeometry(items: items))
         default:
@@ -349,8 +378,8 @@ struct MVRFragmentBuilder {
             }
             var p = ParametricObject(typeID: typeID, hangingPositionID: position, function: function, modeName: mode, importedGeometry: items)
             if let spec { p.gdtf = GDTFReference(fixtureTypeID: try fixtureType(for: spec, label: label)) }
-            if e.name == "Support", let chain = XMLNumber.double(e.childText("ChainLength")) {
-                p[parameter: "chainLength"] = .length(conversion.length(chain))
+            if e.name == "Support", let chain = sceneLength(e.childText("ChainLength")) {
+                p[parameter: "chainLength"] = .length(chain)
             }
             kind = .parametric(p)
         }
@@ -418,7 +447,8 @@ struct MVRFragmentBuilder {
         }
         f.fixtureID = e.childText("FixtureID")
         f.fixtureIDNumeric = XMLNumber.int(e.childText("FixtureIDNumeric"))
-        f.unitNumber = XMLNumber.int(e.childText("UnitNumber"))
+        // 0 is the XSD's required placeholder (real files write it for "no unit number").
+        f.unitNumber = XMLNumber.int(e.childText("UnitNumber")).flatMap { $0 == 0 ? nil : $0 }
         f.customID = XMLNumber.int(e.childText("CustomId"))
         f.customIDType = XMLNumber.int(e.childText("CustomIdType"))
         if let c = e.childText("Color") {
@@ -480,6 +510,7 @@ struct MVRFragmentBuilder {
                 for m in result.meshes { fragment.meshes.upsert(m) }
                 for m in result.materials { fragment.materials.upsert(m) }
                 type = result.fixtureType
+                gdtfFiles[spec] = data
             } catch {
                 report.lost("gdtf", message: "\(spec) could not be read (\(error)); its fixtures keep a placeholder type.", source: spec)
             }
@@ -519,10 +550,12 @@ struct MVRFragmentBuilder {
     // MARK: Geometry
 
     /// A `Geometry3D` or `Symbol` element as a geometry item, or nil (reported) if it cannot be used.
-    mutating func geometryItem(_ g: XNode, owner: String) throws -> GeometryItem? {
+    /// `ownerID` and `symbolIndex` (counted across the owner's `Symbol` elements) recognise the
+    /// `uuid` a VisionStage export made up for an item without one (``MVRIDs``).
+    mutating func geometryItem(_ g: XNode, owner: String, ownerID: UUID, symbolIndex: inout Int) throws -> GeometryItem? {
         var transform = StageTransform.identity
         if let text = g.childText("Matrix") {
-            if let m = MVRMatrix.parse(text) { transform = conversion.transform(m) } else {
+            if let m = sceneMatrix(text) { transform = m } else {
                 report.approximated("matrix", message: "\(owner): a geometry has an unreadable matrix; identity used.")
             }
         }
@@ -539,12 +572,16 @@ struct MVRFragmentBuilder {
             report.converted("geometryItem")
             return .mesh(built.reference, transform: transform * StageTransform(translation: built.offset))
         case "Symbol":
+            let index = symbolIndex
+            symbolIndex += 1
             guard let target = g["symdef"].flatMap(SymbolID.init(uuidString:)), fragment.symbol(target) != nil else {
                 report.lost("geometryItem", message: "\(owner): Symbol refers to an unknown symdef \(g["symdef"] ?? "(none)").")
                 return nil
             }
             report.converted("geometryItem")
-            return .symbol(target, transform: transform, sourceID: g["uuid"].flatMap(UUID.init(uuidString:)))
+            var sourceID = g["uuid"].flatMap { UUID(uuidString: $0.trimmingCharacters(in: .whitespaces)) }
+            if sourceID == MVRIDs.generatedSymbolUUID(owner: ownerID, index: index) { sourceID = nil }
+            return .symbol(target, transform: transform, sourceID: sourceID)
         default:
             report.lost("element.\(g.name)", message: "\(owner): <\(g.name)> is not a geometry type and was skipped.")
             return nil
@@ -596,7 +633,7 @@ struct MVRFragmentBuilder {
             for w in asset.warnings { report.approximated("mesh", message: "“\(entry.name)”: \(w).", source: entry.name) }
             let b = EmbeddedMeshBuilder.build(asset, key: ["mvr", "file", entry.name, EmbeddedMeshBuilder.contentHash(entry)], name: entry.name,
                                               fileName: entry.name, contentHash: EmbeddedMeshBuilder.contentHash(entry), conversion: meshConversion,
-                                              recentreThreshold: options.meshRecentringThreshold)
+                                              recentreThreshold: options.meshRecentringThreshold, identity: asset.visionStage)
             fragment.meshes.upsert(b.mesh)
             for m in b.materials { fragment.materials.upsert(m) }
             report.converted("mesh", message: "“\(entry.name)”: \(asset.triangleCount) triangles.", source: entry.name)

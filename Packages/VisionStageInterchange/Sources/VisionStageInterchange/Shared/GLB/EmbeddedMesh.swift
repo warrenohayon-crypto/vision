@@ -20,18 +20,29 @@ struct EmbeddedMeshBuilder {
 
     /// - Parameters:
     ///   - key: ID components identifying the mesh (format, file name, content hash …).
+    ///   - identity: the IDs a VisionStage export stored in the file (``MeshAsset/visionStage``):
+    ///     the mesh keeps its document ID, name and source, and each glTF material its document
+    ///     material ID (or no material), so re-importing an exported file changes nothing.
     static func build(_ asset: MeshAsset, key: [String], name: String, fileName: String, contentHash: String?,
-                      conversion: CoordinateConversion, recentreThreshold: Double?) -> Built {
-        let meshID = DeterministicID.make(MeshID.self, parts: key + ["mesh"])
-        let baked = asset.bakedMesh(id: meshID, name: name, conversion: conversion, recentreThreshold: recentreThreshold,
-                                    source: StageMesh.Source(fileName: fileName, contentHash: contentHash))
+                      conversion: CoordinateConversion, recentreThreshold: Double?, identity: GLBVisionStageInfo? = nil) -> Built {
+        let meshID = identity?.meshID ?? DeterministicID.make(MeshID.self, parts: key + ["mesh"])
+        let source = identity.map { $0.source } ?? StageMesh.Source(fileName: fileName, contentHash: contentHash)
+        let baked = asset.bakedMesh(id: meshID, name: identity?.name ?? name, conversion: conversion, recentreThreshold: recentreThreshold,
+                                    source: source)
         var materials: [StageMaterial] = []
         var slots: [MaterialID?] = []
         for gltfIndex in baked.slotMaterials {
             guard let gltfIndex, asset.materials.indices.contains(gltfIndex) else { slots.append(nil); continue }
             let m = asset.materials[gltfIndex]
-            let id = DeterministicID.make(MaterialID.self, parts: key + ["material", String(gltfIndex)])
-            materials.append(StageMaterial(id: id, name: m.name, baseColor: m.baseColor, metallic: m.metallic, roughness: m.roughness))
+            let id: MaterialID
+            if let identity {
+                guard identity.materials.indices.contains(gltfIndex), let kept = identity.materials[gltfIndex] else { slots.append(nil); continue }
+                id = kept
+            } else {
+                id = DeterministicID.make(MaterialID.self, parts: key + ["material", String(gltfIndex)])
+            }
+            materials.append(StageMaterial(id: id, name: m.name, baseColor: m.baseColor, metallic: m.metallic, roughness: m.roughness,
+                                           emissiveColor: m.emissive))
             slots.append(id)
         }
         let reference = MeshReference(meshID: meshID, materials: slots.contains { $0 != nil } ? slots : [])
