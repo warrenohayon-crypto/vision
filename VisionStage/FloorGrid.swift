@@ -7,6 +7,11 @@ import CoreGraphics
 import Foundation
 import Metal
 import RealityKit
+#if canImport(UIKit)
+import UIKit
+#else
+import AppKit
+#endif
 
 // MARK: - Floor grid
 

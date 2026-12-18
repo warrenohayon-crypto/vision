@@ -1,0 +1,161 @@
+//
+//  ViewportObjects.swift
+//  VisionStage
+//
+//  The document window's 3D scene on Mac and iPad (card F-09): the `SpaceRig` (the document
+//  renderer, selection outline and label, as in the visionOS space) plus a camera and a light,
+//  and what the plan view needs from the renderer (node footprints).
+//
+
+#if !os(visionOS)
+import Combine
+import Foundation
+import RealityKit
+import VisionStageCore
+import VisionStageRender
+
+@MainActor
+final class ViewportObjects: ObservableObject {
+    let rig = SpaceRig()
+    /// What the RealityView shows: the rig, the camera and the light. Stage space is this
+    /// entity's space (the rig is not scaled or moved here, unlike in the immersive space).
+    let scene = Entity()
+    private let cameraEntity = PerspectiveCamera()
+
+    /// The 3D view's camera. Kept while the window switches between 3D and plan.
+    var camera = OrbitCamera() {
+        didSet { applyCamera() }
+    }
+    /// False until the camera has been framed on the document once.
+    var hasFramedCamera = false
+    /// The plan view's zoom and position; nil until the plan view first fits the document.
+    var plan: PlanViewTransform?
+
+    private weak var editor: StageEditor?
+    private var footprintCache: (revision: Int, footprints: [PlanFootprint])?
+
+    init() {
+        scene.name = "viewport"
+        scene.addChild(rig.presentation)
+        rig.stageRoot.addChild(FloorGrid.make())
+
+        cameraEntity.name = "camera"
+        cameraEntity.camera.fieldOfViewInDegrees = OrbitCamera.fieldOfView
+        cameraEntity.camera.near = 0.05
+        cameraEntity.camera.far = 2000
+        scene.addChild(cameraEntity)
+
+        // A windowed RealityView has no real-world lighting: a key light from the front, above.
+        let key = DirectionalLight()
+        key.name = "key light"
+        key.light.intensity = 4000
+        key.look(at: .zero, from: [6, 14, 10], relativeTo: nil)
+        scene.addChild(key)
+        let fill = DirectionalLight()
+        fill.name = "fill light"
+        fill.light.intensity = 1200
+        fill.look(at: .zero, from: [-8, 6, -6], relativeTo: nil)
+        scene.addChild(fill)
+
+        applyCamera()
+    }
+
+    // MARK: Document
+
+    /// Builds `editor`'s document and follows it (once per editor).
+    func attach(_ editor: StageEditor) {
+        guard self.editor !== editor else { return }
+        self.editor = editor
+        footprintCache = nil
+        rig.attach(editor)
+    }
+
+    func detach() {
+        rig.detach()
+        editor = nil
+        footprintCache = nil
+    }
+
+    // MARK: Camera
+
+    private func applyCamera() {
+        cameraEntity.position = camera.position
+        cameraEntity.orientation = camera.orientation
+    }
+
+    /// Frames the whole document in a view of `aspect` (width / height), keeping the direction
+    /// the camera looks from. Without content, frames the floor around the origin.
+    func frameAll(aspect: Float) {
+        let box = stageBounds() ?? (min: [-5, 0, -11], max: [5, 3, -1])
+        let keepYaw = hasFramedCamera ? camera.yaw : 0
+        let keepPitch = hasFramedCamera ? camera.pitch : 0.45
+        camera = OrbitCamera.framing(min: box.min, max: box.max, aspect: aspect, yaw: keepYaw, pitch: keepPitch)
+        hasFramedCamera = true
+    }
+
+    /// The scene node under `point` of a 3D view of `size` points, if any.
+    func nodeID(at point: CGPoint, viewSize: CGSize) -> NodeID? {
+        hit(at: point, viewSize: viewSize)?.id
+    }
+
+    /// The nearest scene node under `point` of a 3D view of `size` points, and its distance from
+    /// the camera in metres.
+    func hit(at point: CGPoint, viewSize: CGSize) -> (id: NodeID, distance: Float)? {
+        guard let ray = camera.ray(through: point, viewSize: viewSize), let realityScene = scene.scene else { return nil }
+        let hits = realityScene.raycast(origin: ray.origin, direction: ray.direction, length: 2000, query: .all)
+        for hit in hits.sorted(by: { $0.distance < $1.distance }) {
+            if let id = rig.nodeID(for: hit.entity) { return (id, hit.distance) }
+        }
+        return nil
+    }
+
+    // MARK: Geometry from the renderer
+
+    /// The selection boxes of every visible node (the physical objects, without beams), in stage
+    /// space. Nil when nothing is visible.
+    func stageBounds() -> (min: SIMD3<Float>, max: SIMD3<Float>)? {
+        guard let doc = rig.renderer.document else { return nil }
+        var lo = SIMD3<Float>(repeating: .infinity), hi = SIMD3<Float>(repeating: -.infinity)
+        for id in doc.visibleSceneNodeIDs() {
+            guard let entity = rig.renderer.entity(for: id), let b = rig.renderer.selectionBounds(for: id), !b.isEmpty else { continue }
+            for c in Self.corners(of: b) {
+                let p = entity.convert(position: c, to: rig.stageRoot)
+                lo = simd_min(lo, p)
+                hi = simd_max(hi, p)
+            }
+        }
+        return lo.x.isFinite ? (lo, hi) : nil
+    }
+
+    /// Each visible node seen from above (model space). Nodes with a box give its outline; nodes
+    /// without one (focus points, lights, empty groups) give a point, unless they have children,
+    /// which are drawn themselves. Cached per document revision.
+    func planFootprints() -> [PlanFootprint] {
+        guard let editor, let doc = rig.renderer.document else { return [] }
+        let revision = editor.store.revision
+        if let cache = footprintCache, cache.revision == revision { return cache.footprints }
+        let world = doc.worldTransforms()
+        var result: [PlanFootprint] = []
+        for id in doc.visibleSceneNodeIDs() {
+            guard let node = doc.node(id) else { continue }
+            if let entity = rig.renderer.entity(for: id), let b = rig.renderer.selectionBounds(for: id), !b.isEmpty {
+                let corners = Self.corners(of: b).map { SIMD3<Double>(entity.convert(position: $0, to: rig.renderer.root)) }
+                if let f = PlanGeometry.footprint(id: id, corners: corners) { result.append(f) }
+            } else if node.childIDs.isEmpty, let p = world[id]?.translation {
+                result.append(PlanFootprint(id: id, outline: [SIMD2(p.x, p.y)], bottom: p.z, top: p.z))
+            }
+        }
+        footprintCache = (revision, result)
+        return result
+    }
+
+    /// Forgets the cached footprints (after the renderer finished pending work).
+    func invalidateFootprints() { footprintCache = nil }
+
+    private static func corners(of b: BoundingBox) -> [SIMD3<Float>] {
+        var result: [SIMD3<Float>] = []
+        for x in [b.min.x, b.max.x] { for y in [b.min.y, b.max.y] { for z in [b.min.z, b.max.z] { result.append([x, y, z]) } } }
+        return result
+    }
+}
+#endif

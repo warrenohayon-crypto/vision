@@ -72,10 +72,10 @@ struct LibraryBrowserView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Fermer") { dismiss() }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .stageTrailing) {
                     brandMenu
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .stageTrailing) {
                     Button {
                         showCustom = true
                     } label: {
@@ -87,7 +87,7 @@ struct LibraryBrowserView: View {
                 if let lastAdded {
                     Label("\(lastAdded) ajouté à la scène", systemImage: "checkmark.circle.fill")
                         .padding(.horizontal, 20).padding(.vertical, 12)
-                        .glassBackgroundEffect()
+                        .stageGlassBackground()
                         .padding(.bottom, 20)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }

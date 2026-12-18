@@ -7,6 +7,7 @@
 //
 
 import SwiftUI
+import Combine
 import UniformTypeIdentifiers
 import VisionStageCore
 
@@ -79,7 +80,7 @@ nonisolated final class StageFileDocument: ReferenceFileDocument, @unchecked Sen
         readProblems = result.problems
     }
 
-    /// Reads a `.vstage` package from its directory wrapper.
+    /// Reads a `.vstage` package from its folder wrapper (the same path on every platform).
     static func read(_ wrapper: FileWrapper) throws -> VStageReadResult {
         let contents: VStageFileContents
         do {
@@ -113,7 +114,7 @@ nonisolated final class StageFileDocument: ReferenceFileDocument, @unchecked Sen
                         savePoint: editor.store.savePoint)
     }
 
-    /// The package's directory wrapper.
+    /// The folder wrapper of `package` as a `.vstage` (the same path on every platform).
     static func wrapper(for package: VStagePackage) throws -> FileWrapper {
         let contents = try VStageWriter(appVersion: appVersion).fileContents(of: package)
         return VStageFileWrapper.wrapper(for: contents)

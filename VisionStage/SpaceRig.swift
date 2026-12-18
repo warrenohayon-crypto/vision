@@ -7,10 +7,17 @@
 //  label (P0-10) and the drag state (P0-09). The document itself is drawn by VisionStageRender's
 //  `DocumentRenderer`, which follows the active document's `DocumentStore`.
 //
+//  F-09: also used by the Mac and iPad window (`ViewportObjects`), unscaled and unplaced.
+//
 
+import CoreText
 import Foundation
 import RealityKit
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 import os
 import VisionStageCore
 import VisionStageRender
@@ -222,7 +229,7 @@ final class SpaceRig {
         let backing = ModelEntity(
             mesh: .generatePlane(width: b.extents.x + 2 * pad, height: b.extents.y + 2 * pad,
                                  cornerRadius: (b.extents.y + 2 * pad) / 2),
-            materials: [UnlitMaterial(color: UIColor(white: 0, alpha: 0.6))]
+            materials: [UnlitMaterial(color: Material.Color(white: 0, alpha: 0.6))]  // UIColor or NSColor
         )
         labelPivot.addChild(backing)
         labelPivot.addChild(label)

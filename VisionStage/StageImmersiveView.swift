@@ -2,10 +2,16 @@
 //  StageImmersiveView.swift
 //  VisionStage
 //
+//  visionOS only: the immersive space, its gestures and ARKit head tracking. On Mac and iPad the
+//  document window shows `StageWorkspaceView` instead (card F-09).
+//
 
+#if os(visionOS)
 import SwiftUI
 import RealityKit
 import ARKit
+import Combine
+import os
 import QuartzCore
 import UIKit
 import VisionStageCore
@@ -248,3 +254,5 @@ final class HeadTracker {
         return nil
     }
 }
+
+#endif // os(visionOS)

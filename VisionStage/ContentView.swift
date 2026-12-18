@@ -18,27 +18,38 @@ struct ContentView: View {
     let document: StageFileDocument
     @Environment(StageViewModel.self) private var model
     @Environment(\.undoManager) private var undoManager
+    #if os(visionOS)
     @Environment(\.openImmersiveSpace) var openImmersiveSpace
     @Environment(\.dismissImmersiveSpace) var dismissImmersiveSpace
     @State private var isTogglingImmersive = false
     @State private var immersiveErrorMessage: String?
+    #endif
     @State private var showAddSheet = false
     @State private var showEventSheet = false
     @State private var showReadProblems = false
 
     private var editor: StageEditor { document.editor }
+    #if os(visionOS)
     /// True when the 3D space is open on this document.
     private var showsThisDocument: Bool { model.isImmersiveSpaceOpen && model.activeEditor === editor }
+    #endif
 
     var body: some View {
         NavigationSplitView {
             SidebarView(editor: editor)
         } detail: {
+            #if os(visionOS)
             DetailView(editor: editor)
                 // The toolbar must live on a column: attached to the split
                 // view itself, visionOS doesn't show it at all.
                 .toolbar { toolbarContent }
                 .importExport(editor: editor)
+            #else
+            // Mac and iPad: the 3D and plan views, with the inspector beside them (F-09).
+            StageWorkspaceView(editor: editor)
+                .toolbar { toolbarContent }
+                .importExport(editor: editor)
+            #endif
         }
         .sheet(isPresented: $showAddSheet) {
             LibraryBrowserView(editor: editor)
@@ -70,10 +81,13 @@ struct ContentView: View {
             // space can't keep showing (and editing) it.
             guard model.activeEditor === editor else { return }
             model.activeEditor = nil
+            #if os(visionOS)
             if model.isImmersiveSpaceOpen {
                 Task { await dismissImmersiveSpace() }
             }
+            #endif
         }
+        #if os(visionOS)
         // Debug/demo: launch with `-autoImmersive` to open the 3D view at start.
         .task {
             if ProcessInfo.processInfo.arguments.contains("-autoImmersive"), !model.isImmersiveSpaceOpen {
@@ -82,6 +96,7 @@ struct ContentView: View {
                 model.isImmersiveSpaceOpen = (result == .opened)
             }
         }
+        #endif
     }
 
     private var readProblemsText: String {
@@ -93,7 +108,7 @@ struct ContentView: View {
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarLeading) {
+        ToolbarItemGroup(placement: .stageLeading) {
             Button {
                 showEventSheet = true
             } label: {
@@ -112,7 +127,7 @@ struct ContentView: View {
             }
             .disabled(!editor.canRedo)
         }
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItem(placement: .stageTrailing) {
             Button {
                 showAddSheet = true
             } label: {
@@ -120,6 +135,7 @@ struct ContentView: View {
             }
             .buttonStyle(.borderedProminent)
         }
+        #if os(visionOS)
         ToolbarItem(placement: .topBarTrailing) {
             Button {
                 toggleImmersiveSpace()
@@ -144,8 +160,10 @@ struct ContentView: View {
             }
             .tint(showsThisDocument ? .red : .green)
         }
+        #endif
     }
 
+    #if os(visionOS)
     /// Opens the space on this document, closes it if it shows this document, or switches it to
     /// this document if it shows another one.
     private func toggleImmersiveSpace() {
@@ -176,6 +194,7 @@ struct ContentView: View {
             }
         }
     }
+    #endif
 }
 
 // MARK: - Sidebar
@@ -328,7 +347,7 @@ struct NodeRow: View {
 
 extension Color {
     /// A document colour (linear light).
-    init(linear c: StageColor) {
+    nonisolated init(linear c: StageColor) {
         self.init(.sRGBLinear, red: c.red, green: c.green, blue: c.blue, opacity: c.alpha)
     }
 }
@@ -825,7 +844,14 @@ struct EventInfoSheet: View {
     }
 }
 
+#if os(visionOS)
 #Preview(windowStyle: .automatic) {
     ContentView(document: StageFileDocument.empty())
         .environment(StageViewModel())
 }
+#else
+#Preview {
+    ContentView(document: StageFileDocument.empty())
+        .environment(StageViewModel())
+}
+#endif
