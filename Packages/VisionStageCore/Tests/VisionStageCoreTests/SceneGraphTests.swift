@@ -155,7 +155,21 @@ struct SceneGraphTests {
         #expect(doc.node(a)?.layerID == other.id)
         #expect(doc.node(a1)?.layerID == other.id)
         try doc.setLayer(layer, of: a, includingDescendants: false)
-        #expect(doc.validate() == [.layerDiffersFromParent(a1)])
+        #expect(doc.node(a1)?.layerID == other.id)
+        // Mixed layers are valid; the child is shown only if both layers are visible.
+        #expect(doc.validate().isEmpty)
+        doc.layers[0].isVisible = false // A's layer
+        #expect(!doc.isEffectivelyVisible(a1))
+        doc.layers[0].isVisible = true
+        doc.layers[1].isVisible = false // A1's own layer
+        #expect(!doc.isEffectivelyVisible(a1))
+        #expect(doc.isEffectivelyVisible(a))
+        // Moves never touch layers, so moving back restores the exact previous document.
+        let before = doc
+        let old = try doc.moveNode(a1, to: .scene)
+        #expect(doc.node(a1)?.layerID == other.id)
+        try doc.moveNode(a1, to: old.parent, at: old.index)
+        #expect(doc == before)
     }
 
     @Test func treeQueries() throws {

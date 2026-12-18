@@ -12,7 +12,6 @@ public enum ValidationIssue: Sendable, Equatable, Hashable {
     // References
     case missingLayer(NodeID)
     case unknownLayer(NodeID, LayerID)
-    case layerDiffersFromParent(NodeID)
     case unknownClass(NodeID, ClassID)
     case unknownSymbol(NodeID, SymbolID)
     case unknownMesh(NodeID, MeshID)
@@ -77,9 +76,6 @@ extension StageDocument {
             } else if inScene {
                 issues.append(.missingLayer(id))
             }
-            if inScene, case .node(let pid) = node.parent, let p = nodes[pid], p.layerID != node.layerID {
-                issues.append(.layerDiffersFromParent(id))
-            }
             if classes[node.classID] == nil { issues.append(.unknownClass(id, node.classID)) }
             for record in node.records where recordFormats[record.formatID] == nil {
                 issues.append(.unknownRecordFormat(id, record.formatID))
@@ -100,6 +96,7 @@ extension StageDocument {
                 for address in f.patch?.addresses ?? [] where !address.isValid { issues.append(.invalidDMXAddress(id, address)) }
             case .parametric(let p):
                 if let pos = p.hangingPositionID, hangingPositions[pos] == nil { issues.append(.unknownHangingPosition(id, pos)) }
+                if let t = p.gdtf?.fixtureTypeID, fixtureTypes[t] == nil { issues.append(.unknownFixtureType(id, t)) }
             default:
                 break
             }

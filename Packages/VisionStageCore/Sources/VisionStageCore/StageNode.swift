@@ -43,6 +43,10 @@ public struct StageNode: Identifiable, Sendable, Equatable, Codable {
     /// Local transform relative to the parent (or to the layer / symbol origin for roots).
     public var transform: StageTransform
     /// Design layer. Required for scene nodes; nil inside symbol definitions (the instance's layer applies).
+    /// A child may be on a different layer from its parent (the structural methods never change layers,
+    /// so moves stay exactly invertible). It is shown only when its own and all ancestors' layers are
+    /// visible; layer elevation comes from the scene root's layer. MVR export writes children in their
+    /// root's layer.
     public var layerID: LayerID?
     public var classID: ClassID
     public var isVisible: Bool

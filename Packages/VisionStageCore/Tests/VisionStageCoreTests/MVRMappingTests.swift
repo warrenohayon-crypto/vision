@@ -41,12 +41,15 @@ struct MVRMappingTests {
         try doc.addSymbol(symdef)
         let obj = StageNode(id: NodeID(Self.uuid(5)), name: "Set piece", kind: .geometry(FreeGeometry(items: [
             .mesh(MeshReference(meshID: mesh.id), transform: StageTransform(translation: SIMD3(0.5, 0, 0))),
-            .symbol(symdef.id, transform: StageTransform(translation: SIMD3(-0.5, 0, 0), rotation: .init(ix: 0, iy: 0, iz: 0, r: 1), scale: SIMD3(2, 2, 2))),
+            .symbol(symdef.id, transform: StageTransform(translation: SIMD3(-0.5, 0, 0), rotation: .init(ix: 0, iy: 0, iz: 0, r: 1), scale: SIMD3(2, 2, 2)),
+                    sourceID: Self.uuid(21)), // MVR <Symbol uuid> is kept for export
         ])), layerID: layer)
         try doc.insert(obj)
         #expect(doc.nodeCount == 1)
         #expect(doc.node(obj.id)?.kind.geometryItems.count == 2)
         #expect(doc.instanceIDs(of: symdef.id) == [obj.id])
+        #expect(doc.node(obj.id)?.kind.geometryItems.last?.sourceID == Self.uuid(21))
+        #expect(try jsonRoundTrip(doc) == doc)
         #expect(doc.validate().isEmpty)
     }
 
@@ -104,9 +107,14 @@ struct MVRMappingTests {
         doc.meshes.upsert(mesh)
         let position = HangingPosition(name: "Mid truss")
         doc.hangingPositions.upsert(position)
+        // MVR Truss may carry a GDTFSpec/GDTFMode (truss described by GDTF `Structure` geometry).
+        let trussType = GDTFFixtureType(name: "F34 3m", manufacturer: "Truss Co", fileName: "TrussCo@F34_3m@1.gdtf", modes: [.init(name: "Default")])
+        doc.fixtureTypes.upsert(trussType)
         let truss = try doc.add(StageNode(id: NodeID(Self.uuid(13)), name: "Truss 3m", kind: .parametric(ParametricObject(
             typeID: .truss, parameters: ["length": .length(3)], hangingPositionID: position.id, function: "Lighting",
+            gdtf: GDTFReference(fixtureTypeID: trussType.id), modeName: "Default",
             importedGeometry: [.mesh(MeshReference(meshID: mesh.id))])), transform: StageTransform(translation: SIMD3(0, 0, 6)), layerID: layer))
+        #expect(doc.node(truss)?.kind.parametric?.gdtf?.fixtureTypeID == trussType.id)
         // A fixture in the truss's ChildList, and an accessory attached to a GDTF geometry of that fixture.
         let fixture = try doc.add(StageNode(id: NodeID(Self.uuid(14)), name: "Spot", kind: .fixture(FixtureData(hangingPositionID: position.id)),
                                             transform: StageTransform(translation: SIMD3(1, 0, -0.3)), layerID: layer), under: truss)
@@ -116,6 +124,8 @@ struct MVRMappingTests {
         #expect(approx(doc.worldTransform(of: fixture)!.translation, SIMD3(1, 0, 5.7)))
         #expect(doc.node(truss)?.kind.geometryItems.count == 1)
         #expect(doc.validate().isEmpty)
+        doc.fixtureTypes.remove(trussType.id)
+        #expect(doc.validate() == [.unknownFixtureType(truss, trussType.id)])
     }
 
     @Test func supportVideoScreenAndProjectorAsParametric() throws {
@@ -170,5 +180,58 @@ struct MVRMappingTests {
         try importFixture(address: 101, into: &doc)
         #expect(doc.nodeCount == 1)
         #expect(doc.node(NodeID(mvrUUID))?.kind.fixture?.patch?.address == 101)
+    }
+
+    /// Rule for Symdef content: a Symdef's `Geometry3D`/`Symbol` children become ONE free-geometry
+    /// content node whose NodeID reuses the Symdef UUID (NodeID and SymbolID are different types),
+    /// so importing the same Symdef again updates that node instead of adding another.
+    @Test func reimportingASymdefUpdatesItsContentNode() throws {
+        var doc = StageDocument()
+        let symdefUUID = Self.uuid(30)
+        let mesh = SampleDocuments.boxMesh(name: "geo", size: SIMD3(1, 1, 1))
+        doc.meshes.upsert(mesh)
+        func importSymdef(name: String, offset: Double, into doc: inout StageDocument) throws {
+            let symbolID = SymbolID(symdefUUID), contentID = NodeID(symdefUUID)
+            let kind = NodeKind.geometry(FreeGeometry(items: [.mesh(MeshReference(meshID: mesh.id), transform: StageTransform(translation: SIMD3(offset, 0, 0)))]))
+            if doc.symbol(symbolID) == nil {
+                try doc.addSymbol(SymbolDefinition(id: symbolID, name: name))
+            } else {
+                try doc.updateSymbol(symbolID) { $0.name = name }
+            }
+            if doc.contains(contentID) {
+                try doc.updateNode(contentID) { $0.kind = kind }
+            } else {
+                try doc.insert(StageNode(id: contentID, name: name, kind: kind), into: .symbol(symbolID))
+            }
+        }
+        try importSymdef(name: "Hoist", offset: 0, into: &doc)
+        try importSymdef(name: "Hoist v2", offset: 0.5, into: &doc)
+        #expect(doc.symbols.count == 1)
+        #expect(doc.nodeCount == 1)
+        #expect(doc.symbol(SymbolID(symdefUUID))?.name == "Hoist v2")
+        #expect(doc.symbol(SymbolID(symdefUUID))?.rootNodeIDs == [NodeID(symdefUUID)])
+        #expect(doc.node(NodeID(symdefUUID))?.kind.geometryItems.first?.transform.translation.x == 0.5)
+        #expect(doc.validate().isEmpty)
+    }
+
+    /// Re-import where an object moved to another group in the source file: update and move, never duplicate.
+    @Test func reimportWithChangedParent() throws {
+        var (doc, layer) = makeEmptyDoc()
+        let groupA = NodeID(Self.uuid(31)), groupB = NodeID(Self.uuid(32)), obj = NodeID(Self.uuid(33))
+        try doc.insert(group("A", layer: layer, id: groupA))
+        try doc.insert(group("B", layer: layer, id: groupB))
+        try doc.insert(StageNode(id: obj, name: "Obj", kind: .group, layerID: layer), into: .node(groupA))
+
+        // Second import: same UUID, now under B, renamed.
+        let newParent = NodeParent.node(groupB)
+        if doc.contains(obj) {
+            try doc.updateNode(obj) { $0.name = "Obj (moved)" }
+            if doc.node(obj)?.parent != newParent { try doc.moveNode(obj, to: newParent) }
+        }
+        #expect(doc.nodeCount == 3)
+        #expect(doc.node(groupA)?.childIDs == [])
+        #expect(doc.node(groupB)?.childIDs == [obj])
+        #expect(doc.node(obj)?.name == "Obj (moved)")
+        #expect(doc.validate().isEmpty)
     }
 }

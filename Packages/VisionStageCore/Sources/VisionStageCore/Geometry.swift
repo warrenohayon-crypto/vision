@@ -109,16 +109,19 @@ public struct GeometryItem: Sendable, Equatable, Codable {
 
     public var source: Source
     public var transform: StageTransform
+    /// The item's own UUID in the source file, if it had one (MVR `<Symbol uuid>`; `Geometry3D` has none).
+    /// Written back on export so the round trip keeps identities.
+    public var sourceID: UUID?
 
-    public init(_ source: Source, transform: StageTransform = .identity) {
-        self.source = source; self.transform = transform
+    public init(_ source: Source, transform: StageTransform = .identity, sourceID: UUID? = nil) {
+        self.source = source; self.transform = transform; self.sourceID = sourceID
     }
 
-    public static func mesh(_ ref: MeshReference, transform: StageTransform = .identity) -> GeometryItem {
-        GeometryItem(.mesh(ref), transform: transform)
+    public static func mesh(_ ref: MeshReference, transform: StageTransform = .identity, sourceID: UUID? = nil) -> GeometryItem {
+        GeometryItem(.mesh(ref), transform: transform, sourceID: sourceID)
     }
-    public static func symbol(_ id: SymbolID, transform: StageTransform = .identity) -> GeometryItem {
-        GeometryItem(.symbol(id), transform: transform)
+    public static func symbol(_ id: SymbolID, transform: StageTransform = .identity, sourceID: UUID? = nil) -> GeometryItem {
+        GeometryItem(.symbol(id), transform: transform, sourceID: sourceID)
     }
 }
 

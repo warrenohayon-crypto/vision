@@ -135,12 +135,18 @@ public struct ParametricObject: Sendable, Equatable, Codable {
     public var hangingPositionID: HangingPositionID?
     /// Free-text purpose (MVR `Function`).
     public var function: String?
+    /// Optional GDTF type and mode: MVR `Truss`, `Support`, `VideoScreen` and `Projector` may carry a
+    /// `GDTFSpec`/`GDTFMode` (truss `Structure` geometry, support capacities, display geometry).
+    public var gdtf: GDTFReference?
+    public var modeName: String?
     public var importedGeometry: [GeometryItem]
 
     public init(typeID: ParametricTypeID, parameters: [String: PropertyValue] = [:], catalogProductID: String? = nil,
-                hangingPositionID: HangingPositionID? = nil, function: String? = nil, importedGeometry: [GeometryItem] = []) {
+                hangingPositionID: HangingPositionID? = nil, function: String? = nil, gdtf: GDTFReference? = nil,
+                modeName: String? = nil, importedGeometry: [GeometryItem] = []) {
         self.typeID = typeID; self.parameters = parameters; self.catalogProductID = catalogProductID
-        self.hangingPositionID = hangingPositionID; self.function = function; self.importedGeometry = importedGeometry
+        self.hangingPositionID = hangingPositionID; self.function = function; self.gdtf = gdtf; self.modeName = modeName
+        self.importedGeometry = importedGeometry
     }
 
     public subscript(parameter name: String) -> PropertyValue? {
