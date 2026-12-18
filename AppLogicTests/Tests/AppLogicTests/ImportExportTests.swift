@@ -373,4 +373,18 @@ struct MeshBakingTests {
         #expect(asset.materials.map(\.name) == ["red"])
         #expect(asset.materials[0].baseColor == StageColor(red: 1, green: 0, blue: 0))
     }
+
+    @Test func multiPartMeshesKeepOnlyTheVerticesEachPartUses() {
+        // A quad split into two triangles with different materials: 4 vertices, 3 per part.
+        let mesh = ImportedScene.Mesh(name: "quad", positions: [SIMD3(0, 0, 0), SIMD3(1, 0, 0), SIMD3(1, 1, 0), SIMD3(0, 1, 0)],
+                                      parts: [.init(material: 0, indices: [0, 1, 2]), .init(material: 1, indices: [0, 2, 3])])
+        let scene = ImportedScene(roots: [.init(name: "n", meshes: [0])], meshes: [mesh],
+                                  materials: [.init(name: "a"), .init(name: "b")],
+                                  report: ImportReport(formatID: "3ds", sourceName: "q.3ds"))
+        let asset = MeshAsset(bakingScene: scene)
+        #expect(asset.primitives.map(\.positions.count) == [3, 3])
+        #expect(asset.primitives[1].positions == [SIMD3(0, 0, 0), SIMD3(1, 1, 0), SIMD3(0, 1, 0)])
+        #expect(asset.primitives[1].indices == [0, 1, 2])
+        #expect(asset.primitives.map(\.material) == [0, 1])
+    }
 }

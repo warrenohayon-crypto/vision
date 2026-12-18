@@ -107,6 +107,7 @@ final class ImportExportController {
             do {
                 let prepared = try await ImportPipeline.run(request, settings: settings, document: document,
                                                             registry: registry, progress: feed.reporter)
+                progress = 1
                 importStage = .review(prepared, ImportReportSummary(prepared))
             } catch is CancellationError {
                 importStage = .idle
@@ -185,6 +186,7 @@ final class ImportExportController {
                                                         progress: feed.reporter)
                 let summary = ImportReportSummary(report: file.report, fileName: file.fileName, formatName: format.name,
                                                   summary: nil, isNoOp: false)
+                progress = 1
                 exportStage = .done(file, summary)
             } catch is CancellationError {
                 exportStage = .choosing

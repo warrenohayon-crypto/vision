@@ -70,9 +70,31 @@ extension MeshAsset {
                     }
                     : []
                 let uvs = mesh.uvs.count == mesh.positions.count ? mesh.uvs : []
-                for part in mesh.parts where !part.indices.isEmpty {
+                let material: (Int?) -> Int? = { $0.flatMap { scene.materials.indices.contains($0) ? $0 : nil } }
+                if mesh.parts.count == 1, let part = mesh.parts.first, !part.indices.isEmpty {
                     primitives.append(Primitive(positions: positions, normals: normals, uvs: uvs, indices: part.indices,
-                                                material: part.material.flatMap { scene.materials.indices.contains($0) ? $0 : nil }))
+                                                material: material(part.material)))
+                    continue
+                }
+                // Several parts: each primitive keeps only the vertices its triangles use, so a
+                // many-material model is not stored once per material.
+                for part in mesh.parts where !part.indices.isEmpty {
+                    var remap: [UInt32: UInt32] = [:]
+                    var used: [Int] = []
+                    var indices: [UInt32] = []
+                    indices.reserveCapacity(part.indices.count)
+                    for i in part.indices where Int(i) < positions.count {
+                        if let j = remap[i] { indices.append(j); continue }
+                        let j = UInt32(used.count)
+                        remap[i] = j
+                        used.append(Int(i))
+                        indices.append(j)
+                    }
+                    guard !indices.isEmpty else { continue }
+                    primitives.append(Primitive(positions: used.map { positions[$0] },
+                                                normals: normals.isEmpty ? [] : used.map { normals[$0] },
+                                                uvs: uvs.isEmpty ? [] : used.map { uvs[$0] },
+                                                indices: indices, material: material(part.material)))
                 }
             }
             for child in node.children { visit(child, world) }

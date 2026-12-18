@@ -73,11 +73,13 @@ private struct ImportExportModifier: ViewModifier {
                                         set: { if !$0 { controller.cancelImport() } })) {
                 ImportSheet(controller: controller)
                     .sheetFrame()
+                    .interactiveDismissDisabled(controller.isBusy)
             }
             .sheet(isPresented: Binding(get: { controller.isExportSheetPresented },
                                         set: { if !$0 { controller.cancelExport() } })) {
                 ExportSheet(controller: controller)
                     .sheetFrame()
+                    .interactiveDismissDisabled(controller.isBusy)
             }
     }
 }
