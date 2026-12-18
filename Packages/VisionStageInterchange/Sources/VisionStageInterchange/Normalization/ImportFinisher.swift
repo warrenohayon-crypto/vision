@@ -23,7 +23,10 @@ public enum ImportFinisher {
         let bounds = DocumentBounds.sceneBounds(of: result.fragment)
         result.report.bounds = bounds
         if let warning = scaleWarning(for: bounds) { result.report.note(warning, severity: .warning) }
+        // A scene node without a layer is fine in a fragment: the merge puts it on a layer
+        // named after the file (or the chosen target layer).
         for issue in result.fragment.validate() {
+            if case .missingLayer = issue { continue }
             result.report.note("Import produced an inconsistent document: \(issue)", severity: .warning)
         }
     }

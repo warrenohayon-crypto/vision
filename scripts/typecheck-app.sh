@@ -11,8 +11,9 @@ OUT="${TMPDIR:-/tmp}/visionstage-typecheck-$$"
 mkdir -p "$OUT"
 trap 'rm -rf "$OUT"' EXIT
 
-emit() {  # emit <ModuleName> <SourcesDir>
+emit() {  # emit <ModuleName> <SourcesDir> [extra swiftc flags]
   local name="$1" dir="$2" extra=()
+  shift 2
   # SwiftPM generates Bundle.module for packages with resources; stub it here.
   if grep -rq "Bundle.module" "$dir"; then
     printf 'import Foundation\nextension Foundation.Bundle { static var module: Bundle { Bundle.main } }\n' > "$OUT/${name}_BundleStub.swift"
@@ -21,7 +22,7 @@ emit() {  # emit <ModuleName> <SourcesDir>
   xcrun -sdk xrsimulator swiftc -emit-module -module-name "$name" -swift-version 6 \
     -target "$TARGET" -sdk "$SDK" -I "$OUT" \
     -emit-module-path "$OUT/$name.swiftmodule" \
-    $(find "$dir" -name '*.swift') "${extra[@]+"${extra[@]}"}"
+    $(find "$dir" -name '*.swift') "${extra[@]+"${extra[@]}"}" "$@"
 }
 
 emit VisionStageCore "$ROOT/Packages/VisionStageCore/Sources/VisionStageCore"
@@ -29,6 +30,20 @@ emit VisionStageCore "$ROOT/Packages/VisionStageCore/Sources/VisionStageCore"
   emit VisionStageInterchange "$ROOT/Packages/VisionStageInterchange/Sources/VisionStageInterchange"
 [ -d "$ROOT/Packages/VisionStageRender/Sources/VisionStageRender" ] && \
   emit VisionStageRender "$ROOT/Packages/VisionStageRender/Sources/VisionStageRender"
+# VisionStageMeshImport links GLTFKit2 and Assimp from its git-ignored Vendor/ when they were
+# fetched (Packages/VisionStageMeshImport/scripts/); without them it type-checks Model I/O only.
+MESH="$ROOT/Packages/VisionStageMeshImport"
+if [ -d "$MESH/Sources/VisionStageMeshImport" ]; then
+  mesh_flags=()
+  if [ -d "$MESH/Vendor/GLTFKit2.xcframework/xros-arm64_x86_64-simulator" ]; then
+    mesh_flags+=(-D VS_HAS_GLTFKIT2 -F "$MESH/Vendor/GLTFKit2.xcframework/xros-arm64_x86_64-simulator")
+  fi
+  if [ -d "$MESH/Vendor/Assimp.xcframework/xros-arm64-simulator/Headers" ]; then
+    hdr="$MESH/Vendor/Assimp.xcframework/xros-arm64-simulator/Headers"
+    mesh_flags+=(-D VS_HAS_ASSIMP -I "$hdr" -Xcc "-fmodule-map-file=$hdr/module.modulemap")
+  fi
+  emit VisionStageMeshImport "$MESH/Sources/VisionStageMeshImport" "${mesh_flags[@]+"${mesh_flags[@]}"}"
+fi
 
 xcrun -sdk xrsimulator swiftc -typecheck -target "$TARGET" -sdk "$SDK" \
   -default-isolation MainActor -I "$OUT" $(find "$ROOT/VisionStage" -name "*.swift")

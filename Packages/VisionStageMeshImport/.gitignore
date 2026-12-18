@@ -1,0 +1,4 @@
+.build/
+.swiftpm/
+Vendor/
+Package.resolved
