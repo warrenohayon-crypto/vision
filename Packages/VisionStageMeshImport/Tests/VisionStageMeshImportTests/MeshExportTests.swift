@@ -174,6 +174,38 @@ import VisionStageInterchange
 
     // MARK: Samples for the validators
 
+    /// Things the validators should see: a sheared node (baked for glTF), a mirrored one, a symbol
+    /// placed twice, a translucent material, an emissive one and a mesh without normals.
+    static func edgeCaseDocument() throws -> StageDocument {
+        var (doc, _) = try probeDocument()
+        let cube = SampleDocuments.boxMesh(name: "Cube", size: SIMD3(1, 1, 1))
+        var bare = cube
+        bare.id = MeshID(); bare.name = "No normals"; bare.normals = []
+        _ = doc.meshes.upsert(cube); _ = doc.meshes.upsert(bare)
+        let glass = StageMaterial(name: "Glass", baseColor: StageColor(red: 0.6, green: 0.8, blue: 1, alpha: 0.3), roughness: 0.1)
+        let led = StageMaterial(name: "LED", baseColor: .white, emissiveColor: StageColor(red: 0, green: 1, blue: 0.2))
+        _ = doc.materials.upsert(glass); _ = doc.materials.upsert(led)
+        func geometry(_ mesh: StageMesh, _ material: StageMaterial?) -> NodeKind {
+            .geometry(FreeGeometry(items: [.mesh(MeshReference(meshID: mesh.id, materials: [material?.id]))]))
+        }
+        var shear = matrix_identity_double4x4
+        shear.columns.1 = SIMD4(0.5, 1, 0, 0)
+        shear.columns.3 = SIMD4(-3, 0, 0, 1)
+        let sheared = StageNode(name: "Sheared glass", kind: geometry(cube, glass), transform: StageTransform(shear))
+        try doc.insert(sheared)
+        try doc.insert(StageNode(name: "Child of sheared", kind: geometry(cube, led), transform: StageTransform(translation: SIMD3(0, 0, 2))),
+                       into: .node(sheared.id))
+        try doc.insert(StageNode(name: "Mirrored", kind: geometry(bare, nil), transform: StageTransform(simd_double4x4(diagonal: SIMD4(-1, 1, 1, 1)))))
+        let symbol = SymbolDefinition(name: "Two cubes")
+        try doc.addSymbol(symbol)
+        try doc.insert(StageNode(name: "In symbol", kind: geometry(cube, led)), into: .symbol(symbol.id))
+        for x in [6.0, 8.0] {
+            try doc.insert(StageNode(name: "Instance \(x)", kind: .symbolInstance(SymbolInstance(symbolID: symbol.id)),
+                                     transform: StageTransform(translation: SIMD3(x, 0, 0))))
+        }
+        return doc
+    }
+
     /// `VISIONSTAGE_EXPORT_SAMPLES=<dir> swift test --filter writeValidatorSamples` writes every
     /// format for the demo documents; `scripts/validate-exports.sh` runs the validators on them.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["VISIONSTAGE_EXPORT_SAMPLES"] != nil))
@@ -182,7 +214,7 @@ import VisionStageInterchange
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let (probe, _) = try Self.probeDocument()
         let documents: [(String, StageDocument)] = [("festival", try SampleDocuments.festivalDemo()), ("demo-rig", try SampleDocuments.demoRig()),
-                                                    ("probe", probe)]
+                                                    ("probe", probe), ("edge-cases", try Self.edgeCaseDocument())]
         for (name, doc) in documents {
             for format in Self.formats {
                 let result = try MeshExporters.exporter().exportFiles(doc, fileName: "\(name).\(format.preferredExtension!)", format: format)

@@ -55,10 +55,14 @@ public enum GLTFSceneWriter {
             return accessors.count - 1
         }
 
-        // Meshes (skipping empty ones; `meshMap` maps scene mesh → glTF mesh).
+        // Meshes placed by a node (skipping empty ones; `meshMap` maps scene mesh → glTF mesh), and
+        // the materials they use (`materialMap`), so nothing is written unreferenced.
+        let placed = Set(scene.nodes.compactMap(\.mesh))
         var meshes: [JSON] = []
         var meshMap: [Int: Int] = [:]
-        for (index, mesh) in scene.meshes.enumerated() {
+        var materialMap: [Int: Int] = [:]
+        var materials: [JSON] = []
+        for (index, mesh) in scene.meshes.enumerated() where placed.contains(index) {
             let vertexCount = mesh.positions.count
             let parts = mesh.parts.compactMap { part -> ExportScene.Mesh.Part? in
                 let usable = part.indices.count - part.indices.count % 3
@@ -83,8 +87,12 @@ public enum GLTFSceneWriter {
                 var bytes = Data(capacity: part.indices.count * 4)
                 for i in part.indices { bytes.appendLE(i) }
                 let accessor = addAccessor(addView(bytes, target: 34963), count: part.indices.count, type: "SCALAR", componentType: 5125)
+                if materialMap[part.material] == nil {
+                    materials.append(material(scene.materials[part.material]))
+                    materialMap[part.material] = materials.count - 1
+                }
                 primitives.append(.object(["attributes": .object(attributes), "indices": .int(accessor),
-                                           "material": .int(part.material), "mode": .int(4)]))
+                                           "material": .int(materialMap[part.material]!), "mode": .int(4)]))
             }
             meshes.append(.object(["name": .string(mesh.name), "primitives": .array(primitives)]))
             meshMap[index] = meshes.count - 1
@@ -114,7 +122,7 @@ public enum GLTFSceneWriter {
         if !nodes.isEmpty { root["nodes"] = .array(nodes) }
         if !meshes.isEmpty {
             root["meshes"] = .array(meshes)
-            root["materials"] = .array(scene.materials.map(material))
+            root["materials"] = .array(materials)
             root["accessors"] = .array(accessors)
             root["bufferViews"] = .array(views)
             var buffer: [String: JSON] = ["byteLength": .int(bin.count)]
