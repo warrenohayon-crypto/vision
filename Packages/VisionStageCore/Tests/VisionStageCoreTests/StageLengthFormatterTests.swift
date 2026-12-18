@@ -9,7 +9,7 @@ private func fmt(_ metres: Double, _ options: StageLengthFormatter.Options) -> S
 private let inch = 0.0254
 
 /// Deterministic generator (SplitMix64) so round-trip tests are reproducible.
-private struct SeededGenerator: RandomNumberGenerator {
+private struct FormatterSeededGenerator: RandomNumberGenerator {
     var state: UInt64
     mutating func next() -> UInt64 {
         state &+= 0x9E37_79B9_7F4A_7C15
@@ -98,7 +98,7 @@ struct LengthFormatterTests {
     /// format → parse returns the value within half the display step, for every unit, precision,
     /// style and decimal mark, on random lengths from -100 m to 100 m.
     @Test func formatThenParseRoundTrips() throws {
-        var rng = SeededGenerator(state: 0x5EED)
+        var rng = FormatterSeededGenerator(state: 0x5EED)
         var optionSets: [(StageLengthFormatter.Options, StageLengthParser.DecimalMark)] = []
         for unit in [LengthUnit.millimeter, .centimeter, .meter] {
             for decimals in 0...4 {
