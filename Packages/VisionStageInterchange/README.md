@@ -14,7 +14,10 @@ cd Packages/VisionStageInterchange && swift build && swift test
 | `Normalization/` | I-01 | `CoordinateConversion` (units + up-axis), `MeshRecentring`, `FragmentNormalizer`, `DocumentBounds`, `DeterministicID`, `ImportFinisher` |
 | `Merge/` | I-01 | `ImportMergeCommand`: puts a fragment into a document as one undo step; re-import updates in place |
 | `Shared/Zip/` | I-01 | `ZipArchive` (read, STORE + DEFLATE, CRC-checked) and `ZipWriter`, lifted from the R-01 spike |
-| `MVR/`, `DXF/`, `Mesh/` … | I-02 … I-07 | One folder per format, owned by its card |
+| `Mesh/` | I-06 | `ImportedScene` (the loaders' format-neutral output), `MeshSceneLoader` + `MeshLoaderSet` (bytes in, scene out), `MeshSceneBuilder` (scene → fragment), `MeshSceneImporter`, USD/FBX unit metadata (`USDLayerMetadata`, including binary crate) |
+| `MVR/`, `DXF/` … | I-02 … I-07 | One folder per format, owned by its card |
+
+The Model I/O, GLTFKit2 and Assimp loaders live in the sibling package `Packages/VisionStageMeshImport` (see its README), so this package stays free of binary dependencies.
 
 ## Flow
 
@@ -64,17 +67,19 @@ cd Packages/VisionStageInterchange && swift build && swift test
 
 - **I-02 (MVR/GDTF):**
   - Use `ZipArchive` for the MVR and the nested GDTFs.
-  - MVR meshes are bytes inside the archive, but `Importer` takes a URL. I-06 should expose a data-based mesh loader (GLB, 3DS) that I-02 calls directly.
+  - MVR meshes are bytes inside the archive, but `Importer` takes a URL. I-06 added the data-based path: take a `MeshLoaderSet` (the app passes `MeshImportLoaders.loaderSet`), call `loadScene(data:fileName:)`, then `MeshSceneBuilder.geometryItems(of:into:conversion:idKey:)` to get the `Geometry3D` items with meshes and materials added to the fragment.
   - Use `SourceSpace.mvrScene` for the scene, `.gltf` for GLB and `.threeDSInMVR` for 3DS (R-01 §4.4). Add a report note when the bounds suggest a 1000× unit error.
   - If GDTF fixture types gain mesh references, extend `MeshRecentring` and `FragmentNormalizer` to cover them (today they only walk node geometry items).
 - **I-04 (DXF):**
   - Map `$INSUNITS` to a `LinearUnit`. With no `$INSUNITS` (R12), pass `fileUnit: nil` so the unit is "assumed" and the dialog asks.
   - Derive IDs from handles with `DeterministicID`.
   - The file name as the ID key collides for two different files with the same name and changes on rename. Consider a key the user can confirm on re-import.
-- **I-06 (generic 3D):**
-  - Build in source space, then call `FragmentNormalizer.convert`.
-  - FBX `UnitScaleFactor` and USD `metersPerUnit` must be read by hand (R-03 §4).
-  - The ID-key caveat from I-04 applies here too.
+- **I-06 (generic 3D), done:**
+  - Whole-file imports go through `MeshSceneImporter` → `MeshSceneBuilder`: one root group named after the file, then groups and geometry nodes, built in source space and converted once.
+  - IDs are keyed by `["mesh3d", fileName]` plus each node's name path. The ID-key caveat from I-04 applies: renaming the file creates new nodes.
+  - A node that both draws meshes and has children gets an extra `<name> geometry` child.
+  - `ImportFinisher` now ignores `missingLayer` issues (layerless nodes are normal in a fragment; the merge assigns the layer). This was a one-line change to a shared file.
+  - **I-07:** when exporting USD, author `metersPerUnit = 1` (R-03 §3.2); readers treat an unauthored value as centimetres.
 - **I-08 (UI):**
   - Show `report`, `report.bounds` and the `plan(for:).summary` before applying.
   - `centreOnOrigin` and `centreOnFloor` recompute from the bounds, so a changed file shifts every root on re-import. Store `summary.originOffset` and pass `.translate(offset)` next time.
