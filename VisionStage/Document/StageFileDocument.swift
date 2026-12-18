@@ -75,20 +75,24 @@ nonisolated final class StageFileDocument: ReferenceFileDocument, @unchecked Sen
     // MARK: Reading
 
     init(configuration: ReadConfiguration) throws {
+        let result = try Self.read(configuration.file)
+        opened = result.package
+        readProblems = result.problems
+    }
+
+    /// Reads a `.vstage` package from its folder wrapper (the same path on every platform).
+    static func read(_ wrapper: FileWrapper) throws -> VStageReadResult {
         let contents: VStageFileContents
         do {
-            contents = try VStageFileWrapper.contents(of: configuration.file)
+            contents = try VStageFileWrapper.contents(of: wrapper)
         } catch {
             throw CocoaError(.fileReadCorruptFile)
         }
-        let result: VStageReadResult
         do {
-            result = try VStageReader().read(contents)
+            return try VStageReader().read(contents)
         } catch {
             throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedFailureReasonErrorKey: "\(error)"])
         }
-        opened = result.package
-        readProblems = result.problems
     }
 
     // MARK: Writing
@@ -109,11 +113,16 @@ nonisolated final class StageFileDocument: ReferenceFileDocument, @unchecked Sen
     }
 
     func fileWrapper(snapshot: Snapshot, configuration: WriteConfiguration) throws -> FileWrapper {
-        let contents = try VStageWriter(appVersion: Self.appVersion).fileContents(of: snapshot.package)
-        let wrapper = VStageFileWrapper.wrapper(for: contents)
+        let wrapper = try Self.wrapper(for: snapshot.package)
         let savePoint = snapshot.savePoint
         Task { @MainActor in self.editor.markSaved(at: savePoint) }
         return wrapper
+    }
+
+    /// The folder wrapper of `package` as a `.vstage` (the same path on every platform).
+    static func wrapper(for package: VStagePackage) throws -> FileWrapper {
+        let contents = try VStageWriter(appVersion: appVersion).fileContents(of: package)
+        return VStageFileWrapper.wrapper(for: contents)
     }
 
     static let appVersion: String = {
