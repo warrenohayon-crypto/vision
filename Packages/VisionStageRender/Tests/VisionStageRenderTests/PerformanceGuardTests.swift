@@ -12,9 +12,9 @@ import VisionStageCore
 @MainActor
 @Suite("Document renderer: performance guards (F-10)")
 struct PerformanceGuardTests {
-    func attached(_ profile: StressDocuments.Profile, objects: Int = 500) throws -> (DocumentStore, DocumentRenderer) {
+    func attached(_ profile: StressDocuments.Profile, objects: Int = 500, options: RenderOptions = RenderOptions()) throws -> (DocumentStore, DocumentRenderer) {
         let store = DocumentStore(document: try StressDocuments.make(profile, objects: objects), undoLimit: 10_000)
-        let renderer = DocumentRenderer()
+        let renderer = DocumentRenderer(options: options)
         renderer.attach(to: store)
         return (store, renderer)
     }
@@ -88,7 +88,16 @@ struct PerformanceGuardTests {
 
     @Test(arguments: [StressDocuments.Profile.fixtureHeavy, .mixed, .meshHeavy], [11, 2026] as [UInt64])
     func randomEditsOnAStressDocumentMatchAFreshBuild(_ profile: StressDocuments.Profile, seed: UInt64) throws {
-        let (store, renderer) = try attached(profile, objects: 300)
+        try randomEdits(profile, seed: seed, options: RenderOptions())
+    }
+
+    @Test(arguments: [StressDocuments.Profile.fixtureHeavy, .mixed], [5, 77] as [UInt64])
+    func randomEditsWithInstancingMatchAFreshBuild(_ profile: StressDocuments.Profile, seed: UInt64) throws {
+        try randomEdits(profile, seed: seed, options: RenderOptions(instancing: true))
+    }
+
+    func randomEdits(_ profile: StressDocuments.Profile, seed: UInt64, options: RenderOptions) throws {
+        let (store, renderer) = try attached(profile, objects: 300, options: options)
         var rng = SeededGenerator(seed: seed)
         var applied = 0
         for step in 0..<40 {
@@ -170,6 +179,33 @@ struct PerformanceGuardTests {
         expectMatchesFreshBuild(other, edited, "stale prepared mesh")
     }
 
+    @Test func instancedProductsKeepPickingAndMoveWithTheirParents() throws {
+        let (store, renderer) = try attached(.fixtureHeavy, options: RenderOptions(instancing: true))
+        let doc = store.document
+        #expect(renderer.instancedNodeCount > 400)
+        let products = Set(renderer.records.compactMap { $0.value.instanceSpec })
+        #expect(renderer.instancer.bucketCount == products.count)
+        // Picking: the content entity still has collision and maps back to its node, but no model.
+        let fixture = doc.fixtures()[0].node.id
+        let content = try #require(renderer.contentEntity(for: fixture))
+        #expect(content.components[CollisionComponent.self] != nil)
+        #expect(content.components[ModelComponent.self] == nil)
+        #expect(renderer.nodeID(for: content) == fixture)
+        // A span drag rewrites only its own subtree's instances.
+        let span = busiestSpan(doc)
+        var t = doc.node(span)!.transform
+        t.translation += SIMD3(0.5, 0, 0)
+        try store.apply(SetTransformsCommand.setTransform(t, of: span))
+        #expect(renderer.instancer.lastCommitWrites <= store.document.subtreeIDs(of: span).count + 32)
+        expectMatchesFreshBuild(renderer, store.document, "instanced span move")
+        // Hiding a class takes its products out of the buffers.
+        let spots = store.document.stageClass(named: "Lighting-Spot")!.id
+        let before = renderer.instancedNodeCount
+        try store.apply(SetDocumentTablesCommand.editClass(spots, in: store.document) { $0.isVisible = false })
+        #expect(renderer.instancedNodeCount == before - store.document.nodeIDs(inClass: spots).count)
+        expectMatchesFreshBuild(renderer, store.document, "instanced class hidden")
+    }
+
     /// The instanced beams really draw, and partial instance-buffer updates (a move, a removal that
     /// shrinks a bucket) draw the same picture as a fresh build.
     @Test func instancedBeamsRenderAndPartialUpdatesMatchAFreshBuild() async throws {
@@ -234,5 +270,12 @@ struct PerformanceGuardTests {
         let incremental = try await render(renderer), expected = try await render(fresh())
         #expect(differing(incremental, expected) < 0.001, "incremental beams differ on \(differing(incremental, expected) * 100)% of the frame")
         #expect(differing(incremental, on) > 0.005, "the edits should have changed the picture")
+
+        // Product instancing draws the same picture as entities, also after the edits.
+        let instanced = DocumentRenderer(options: RenderOptions(instancing: true))
+        instanced.load(store.document)
+        #expect(instanced.instancedNodeCount > 20)
+        let picture = try await render(instanced)
+        #expect(differing(picture, expected) < 0.001, "instanced products differ on \(differing(picture, expected) * 100)% of the frame")
     }
 }

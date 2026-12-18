@@ -68,9 +68,9 @@ extension DocumentRenderer {
 
     /// Every beam instance transform read back from the instance buffers, sorted (bucket order and
     /// slot order are build-dependent).
-    func instanceTransforms() -> [simd_float4x4] {
+    func instanceTransforms(of layer: Entity? = nil) -> [simd_float4x4] {
         var out: [simd_float4x4] = []
-        for bucket in beamLayer.entity.children {
+        for bucket in (layer ?? beamLayer.entity).children {
             guard let part = bucket.components[MeshInstancesComponent.self]?[partIndex: 0] else { continue }
             part.data.withTransforms { out.append(contentsOf: $0.prefix(part.data.instanceCount)) }
         }
@@ -133,6 +133,19 @@ func expectMatchesFreshBuild(_ renderer: DocumentRenderer, _ doc: StageDocument,
     #expect(drawn.count == expected.count, "\(context): instance count", sourceLocation: sourceLocation)
     #expect(zip(drawn, expected).allSatisfy { RenderedNode.approx($0, $1, 1e-3) }, "\(context): instance transforms differ",
             sourceLocation: sourceLocation)
+    // Product instances (RenderOptions.instancing): same count, same transforms, one per visible product node.
+    #expect(renderer.instancedNodeCount == fresh.instancedNodeCount, "\(context): product instance count", sourceLocation: sourceLocation)
+    let products = renderer.instanceTransforms(of: renderer.instancer.entity), freshProducts = fresh.instanceTransforms(of: fresh.instancer.entity)
+    #expect(products.count == freshProducts.count && zip(products, freshProducts).allSatisfy { RenderedNode.approx($0, $1, 1e-3) },
+            "\(context): product instance transforms differ", sourceLocation: sourceLocation)
+    if renderer.options.instancing {
+        let visibleProducts = renderer.records.filter { $0.value.instanceSpec != nil && $0.value.entity.isEnabledInHierarchy }
+        #expect(renderer.instancedNodeCount == visibleProducts.count, "\(context): hidden products must leave the buffers",
+                sourceLocation: sourceLocation)
+        for (id, r) in visibleProducts.prefix(50) {
+            #expect(renderer.instancer.spec(of: id) == r.instanceSpec, sourceLocation: sourceLocation)
+        }
+    }
 }
 
 /// Model-space world transforms from the entity tree must equal the document's.

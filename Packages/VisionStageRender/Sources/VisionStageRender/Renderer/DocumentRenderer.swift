@@ -44,6 +44,7 @@ public final class DocumentRenderer {
         var selectionBounds: BoundingBox
         var beams: [BeamHint]
         var specs: Set<ModelSpec> = []
+        var instanceSpec: ModelSpec?
         init(entity: Entity, node: StageNode, key: GeometryKey) {
             self.entity = entity; self.node = node; self.key = key
             self.selectionBounds = BoundingBox(); self.beams = []
@@ -60,7 +61,8 @@ public final class DocumentRenderer {
     private var versionCounter = 0
     private var pendingCollision: [NodeID: Task<Void, Never>] = [:]
     let beamLayer: BeamLayer
-    /// Nodes whose beams are recomputed at the end of the current update (see ``flushBeams()``).
+    let instancer = ProductInstancer()
+    /// Nodes whose beams (and product instances) are recomputed at the end of the current update (see ``flushBeams()``).
     var beamDirty = Set<NodeID>()
     var beamsAllDirty = true
     /// Fixture → the focus point its beams aim at, and the reverse (a moved focus point re-aims them).
@@ -81,6 +83,7 @@ public final class DocumentRenderer {
         root.orientation = simd_quatf(angle: -.pi / 2, axis: [1, 0, 0])
         beamLayer = BeamLayer()
         root.addChild(beamLayer.entity)
+        root.addChild(instancer.entity)
         StageNodeComponent.registerComponent()
         HighlightComponent.registerComponent()
     }
@@ -111,6 +114,7 @@ public final class DocumentRenderer {
         sweepProductCache()
         resources.clearPreparedMeshes()
         beamLayer.clear()
+        instancer.clear()
         beamFocus.removeAll(); fixturesByFocus.removeAll()
         beamsAllDirty = true
         flushBeams()
@@ -389,6 +393,7 @@ public final class DocumentRenderer {
         r.selectionBounds = built.selectionBounds
         r.beams = built.beams
         r.specs = built.specs
+        r.instanceSpec = built.instanceSpec
         if let content = built.entity {
             content.name = RenderEntityName.content
             if built.hit != nil {
@@ -499,24 +504,43 @@ public final class DocumentRenderer {
     /// class-visibility change) and writes only their instance slots (F-10). F-07 recomputed every
     /// world transform and regenerated one merged mesh of all beams after every change.
     func flushBeams() {
-        guard options.beams == .simple, document != nil else {
-            beamLayer.clear(); beamDirty.removeAll(); beamsAllDirty = false
-            return
-        }
+        let beamsOn = options.beams == .simple && document != nil
         var ids = beamDirty
         if beamsAllDirty {
             ids.formUnion(beamLayer.nodesWithBeams)
-            for (id, r) in records where !r.beams.isEmpty { ids.insert(id) }
+            for (id, r) in records where !r.beams.isEmpty || r.instanceSpec != nil { ids.insert(id) }
         }
-        for id in Array(ids) { if let fixtures = fixturesByFocus[id] { ids.formUnion(fixtures) } }
+        if beamsOn {
+            for id in Array(ids) { if let fixtures = fixturesByFocus[id] { ids.formUnion(fixtures) } }
+        } else {
+            beamLayer.clear()
+        }
         beamDirty.removeAll(); beamsAllDirty = false
         statistics.lastUpdateBeamNodes = ids.count
         guard !ids.isEmpty else { return }
-        statistics.beamBuilds += 1
-        var focusPositions: [NodeID: SIMD3<Float>] = [:]
-        for id in ids { updateBeams(id, focusPositions: &focusPositions) }
-        beamLayer.commit()
+        if beamsOn {
+            statistics.beamBuilds += 1
+            var focusPositions: [NodeID: SIMD3<Float>] = [:]
+            for id in ids { updateBeams(id, focusPositions: &focusPositions) }
+            beamLayer.commit()
+        }
+        if options.instancing {
+            for id in ids { updateInstance(id) }
+            instancer.commit()
+        }
     }
+
+    /// Places (or removes) a node's product instance at its current model-space transform.
+    private func updateInstance(_ id: NodeID) {
+        guard let r = records[id], let spec = r.instanceSpec, let content = r.content, r.entity.isEnabledInHierarchy else {
+            instancer.remove(id)
+            return
+        }
+        instancer.set(id, spec: spec, matrix: content.transformMatrix(relativeTo: root)) { instanceModel(spec) }
+    }
+
+    /// Nodes drawn as product instances (``RenderOptions/instancing``).
+    public var instancedNodeCount: Int { instancer.instanceCount }
 
     private func updateBeams(_ id: NodeID, focusPositions: inout [NodeID: SIMD3<Float>]) {
         guard let r = records[id], !r.beams.isEmpty, r.entity.isEnabledInHierarchy else {

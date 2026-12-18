@@ -24,6 +24,8 @@ struct Options {
     var memory = true
     var json: String?
     var probe = false
+    /// Render with ``RenderOptions/instancing`` (F-10 option; the baseline had no such option).
+    var instancing = false
     var memoryChild: (StressDocuments.Profile, Int)?
 
     init(_ args: [String]) {
@@ -39,6 +41,7 @@ struct Options {
             case "--no-memory": memory = false
             case "--json": json = value()
             case "--probe": probe = true
+            case "--instancing": instancing = true
             case "--memory-child":
                 let p = StressDocuments.Profile(rawValue: value())!
                 memoryChild = (p, Int(value())!)
@@ -155,7 +158,7 @@ struct Scenarios {
     func build() -> (ms: Double, renderer: DocumentRenderer) {
         var last: DocumentRenderer?
         let t = measure(runs) {
-            let r = DocumentRenderer()
+            let r = DocumentRenderer(options: Bench.renderOptions)
             let a = now(); r.load(doc); let b = now()
             last = r
             return ms(a, b)
@@ -167,7 +170,7 @@ struct Scenarios {
     func preparedBuild() async -> (prepare: Double, load: Double) {
         var prepares: [Double] = [], loads: [Double] = []
         for run in 0...runs {
-            let r = DocumentRenderer()
+            let r = DocumentRenderer(options: Bench.renderOptions)
             let a = now(); await r.prepare(doc); let b = now()
             r.load(doc); let c = now()
             if run > 0 { prepares.append(ms(a, b)); loads.append(ms(b, c)) }
@@ -179,7 +182,7 @@ struct Scenarios {
     func move(_ id: NodeID?) throws -> Double? {
         guard let id else { return nil }
         let store = DocumentStore(document: doc)
-        let r = DocumentRenderer()
+        let r = DocumentRenderer(options: Bench.renderOptions)
         r.load(doc)
         let base = doc.node(id)!.transform
         var k = 0
@@ -215,7 +218,7 @@ struct Scenarios {
         var totals: [Double] = [], perSample: [Double] = [], maxes: [Double] = []
         for run in 0...max(1, runs / 2) {
             let store = DocumentStore(document: doc)
-            let r = DocumentRenderer()
+            let r = DocumentRenderer(options: Bench.renderOptions)
             if withRenderer { r.load(doc) }
             let base = doc.node(id)!.transform
             var xs: [Double] = []
@@ -239,7 +242,7 @@ struct Scenarios {
     /// A table change that touches few nodes: recolour the hoist class (or the first used class).
     func classEdit() throws -> Double {
         let store = DocumentStore(document: doc)
-        let r = DocumentRenderer()
+        let r = DocumentRenderer(options: Bench.renderOptions)
         r.load(doc)
         let cls = doc.stageClass(named: "Hoist") ?? doc.classes.first { $0.id != StageClass.noneID }!
         var k = 0
@@ -257,7 +260,7 @@ struct Scenarios {
     /// A table change that touches no node: add an unused material.
     func materialAdd() throws -> Double {
         let store = DocumentStore(document: doc)
-        let r = DocumentRenderer()
+        let r = DocumentRenderer(options: Bench.renderOptions)
         r.load(doc)
         var k = 0
         return try measure(runs) {
@@ -312,17 +315,19 @@ func frameTimes(_ root: Entity, frames: Int) async throws -> [Double]? {
 @main
 @MainActor
 enum Bench {
+    static var renderOptions = RenderOptions()
     static func main() async throws {
         let opts = Options(CommandLine.arguments)
+        renderOptions = RenderOptions(instancing: opts.instancing)
         if let (profile, size) = opts.memoryChild {
             // Child process: footprint after one build, relative to the document alone.
             let doc = try StressDocuments.make(profile, objects: size)
             // Load RealityKit and the renderer's code first, so the delta is this document's cost only.
-            let warm = DocumentRenderer()
+            let warm = DocumentRenderer(options: Bench.renderOptions)
             warm.load(try SampleDocuments.demoRig())
             withExtendedLifetime(warm) {}
             let before = footprintMB()
-            let r = DocumentRenderer()
+            let r = DocumentRenderer(options: Bench.renderOptions)
             r.load(doc)
             let after = footprintMB()
             print(String(format: "%.1f %.1f", after, after - before))
@@ -331,7 +336,7 @@ enum Bench {
         }
         if opts.probe { try await Probes.run(opts); return }
 
-        print("VisionStageBench — \(machine()), runs \(opts.runs), frames \(opts.frames)")
+        print("VisionStageBench — \(machine()), runs \(opts.runs), frames \(opts.frames)\(opts.instancing ? ", instancing on" : "")")
         var rows: [Row] = []
         for size in opts.sizes {
             for profile in opts.profiles {
@@ -376,7 +381,7 @@ enum Bench {
     static func memoryChild(_ profile: StressDocuments.Profile, _ size: Int) -> (Double, Double)? {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
-        p.arguments = ["--memory-child", profile.rawValue, String(size)]
+        p.arguments = ["--memory-child", profile.rawValue, String(size)] + (renderOptions.instancing ? ["--instancing"] : [])
         let pipe = Pipe()
         p.standardOutput = pipe
         do { try p.run() } catch { return nil }
@@ -413,29 +418,76 @@ enum Bench {
 enum Probes {
     @MainActor static func run(_ opts: Options) async throws {
         print("VisionStageBench probes — \(Bench.machine()), frames \(opts.frames)")
-        print("| profile | objects | variant | draw entities | triangles | frame ms (p90) |")
-        print("|---|---:|---|---:|---:|---:|")
+        print("| profile | objects | variant | draw entities | triangles | frame ms (p90) | pixels differing from current |")
+        print("|---|---:|---|---:|---:|---:|---:|")
         for size in opts.sizes {
             for profile in opts.profiles {
                 let doc = try StressDocuments.make(profile, objects: size)
-                let renderer = DocumentRenderer()
+                let renderer = DocumentRenderer(options: Bench.renderOptions)
                 renderer.load(doc)
                 await renderer.prepareBeamMaterials()
-                func report(_ name: String, _ root: Entity) async throws {
+                let reference = try await capture(renderer.root)
+                func report(_ name: String, _ root: Entity, compare: Bool = false) async throws {
                     let (entities, tris) = drawStats(root)
                     guard let xs = try await frameTimes(root, frames: opts.frames) else { return }
-                    print("| \(profile) | \(size) | \(name) | \(entities) | \(tris) | \(Bench.f(median(xs))) (\(Bench.f(percentile(xs, 0.9)))) |")
+                    var diff = "–"
+                    if compare, let a = reference, let b = try await capture(root) { diff = String(format: "%.3f %%", differing(a, b) * 100) }
+                    print("| \(profile) | \(size) | \(name) | \(entities) | \(tris) | \(Bench.f(median(xs))) (\(Bench.f(percentile(xs, 0.9)))) | \(diff) |")
                     fflush(stdout)
                 }
+                let distances = doc.fixtures().compactMap { renderer.modelTransform(of: $0.node.id) }
+                    .map { simd_distance($0.columns.3.xyz3, cameraModel) }.sorted()
+                let medianDistance = distances.isEmpty ? 0 : distances[distances.count / 2]
                 try await report("entities (current)", renderer.root)
-                try await report("entities, no collision/input/hover", stripped(renderer))
+                try await report("entities, no collision/input/hover", stripped(renderer.root))
                 try await report("flattened entities (no hierarchy)", flattened(renderer))
-                try await report("instanced by mesh", instanced(renderer))
+                try await report("instanced by mesh + materials", instanced(renderer.root, reference: renderer.root), compare: true)
                 try await report("fixtures as boxes (LOD bound)", lod(renderer, doc, distance: 0))
-                try await report("fixtures > 15 m as boxes", lod(renderer, doc, distance: 15))
+                try await report(String(format: "fixtures > %.0f m (median) as boxes", medianDistance), lod(renderer, doc, distance: medianDistance))
+                let boxes = lod(renderer, doc, distance: 0)
+                try await report("instanced + fixtures as boxes", instanced(boxes, reference: boxes))
                 try await report("empty scene", Entity())
             }
         }
+    }
+
+    static let cameraModel = SIMD3<Float>(6, -26, 6)   // the frame camera (6, 6, 26) in model space
+
+    static func differing(_ a: [UInt8], _ b: [UInt8]) -> Double {
+        var n = 0
+        for i in stride(from: 0, to: min(a.count, b.count), by: 4)
+        where abs(Int(a[i]) - Int(b[i])) + abs(Int(a[i + 1]) - Int(b[i + 1])) + abs(Int(a[i + 2]) - Int(b[i + 2])) > 24 { n += 1 }
+        return Double(n) / Double(a.count / 4)
+    }
+
+    /// One frame of `root` at the benchmark camera, as BGRA bytes.
+    @MainActor static func capture(_ root: Entity) async throws -> [UInt8]? {
+        guard let device = MTLCreateSystemDefaultDevice() else { return nil }
+        let (w, h) = (960, 540)
+        let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: false)
+        td.usage = [.renderTarget, .shaderRead]
+        td.storageMode = .shared
+        guard let texture = device.makeTexture(descriptor: td) else { return nil }
+        let rr = try RealityRenderer()
+        rr.cameraSettings.colorBackground = .color(CGColor(red: 0.04, green: 0.05, blue: 0.08, alpha: 1))
+        let camera = Entity()
+        camera.components.set(PerspectiveCameraComponent(near: 0.05, far: 300, fieldOfViewInDegrees: 60))
+        camera.look(at: [0, 5, -4], from: [6, 6, 26], relativeTo: nil)
+        let key = Entity()
+        key.components.set(DirectionalLightComponent(color: .white, intensity: 4000))
+        key.look(at: .zero, from: [6, 12, 10], relativeTo: nil)
+        rr.entities.append(contentsOf: [camera, key, root])
+        rr.activeCamera = camera
+        let output = try RealityRenderer.CameraOutput(.singleProjection(colorTexture: texture))
+        for _ in 0..<4 {
+            await withCheckedContinuation { (k: CheckedContinuation<Void, Never>) in
+                do { try rr.updateAndRender(deltaTime: 1 / 90, cameraOutput: output, onComplete: { _ in k.resume() }) } catch { k.resume() }
+            }
+        }
+        rr.entities.removeAll()
+        var bytes = [UInt8](repeating: 0, count: w * h * 4)
+        texture.getBytes(&bytes, bytesPerRow: w * 4, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
+        return bytes
     }
 
     /// Model entities and triangles under `root` (enabled ones; instances counted once per instance).
@@ -456,8 +508,8 @@ enum Probes {
     }
 
     /// The scene without collision, input-target and hover components (is the cost in those systems?).
-    @MainActor static func stripped(_ renderer: DocumentRenderer) -> Entity {
-        let root = renderer.root.clone(recursive: true)
+    @MainActor static func stripped(_ source: Entity) -> Entity {
+        let root = source.clone(recursive: true)
         func visit(_ e: Entity) {
             e.components.remove(CollisionComponent.self)
             e.components.remove(InputTargetComponent.self)
@@ -487,40 +539,50 @@ enum Probes {
         return out
     }
 
-    /// The same scene with every visible model entity that shares a mesh collapsed into one entity
-    /// with a `MeshInstancesComponent` (materials of the first user; fine for timing).
-    @MainActor static func instanced(_ renderer: DocumentRenderer) -> Entity {
+    /// The same scene with every visible model entity that shares a mesh and material list collapsed
+    /// into one entity with a `MeshInstancesComponent` (one instance buffer per mesh part, with bounds).
+    @MainActor static func instanced(_ source: Entity, reference: Entity) -> Entity {
         let out = Entity()
-        out.orientation = renderer.root.orientation
-        var groups: [ObjectIdentifier: (model: ModelComponent, transforms: [simd_float4x4])] = [:]
-        var order: [ObjectIdentifier] = []
+        out.orientation = reference.orientation
+        var groups: [String: (model: ModelComponent, transforms: [simd_float4x4])] = [:]
+        var order: [String] = []
         func visit(_ e: Entity) {
             guard e.isEnabled else { return }
             if let m = e.components[ModelComponent.self] {
                 if e.components[MeshInstancesComponent.self] != nil {
                     let clone = e.clone(recursive: false)
-                    clone.transform = Transform(matrix: e.transformMatrix(relativeTo: renderer.root))
+                    clone.transform = Transform(matrix: e.transformMatrix(relativeTo: reference))
                     out.addChild(clone)
                 } else {
-                    let key = ObjectIdentifier(m.mesh)
+                    let key = "\(ObjectIdentifier(m.mesh).hashValue)|" + m.materials.map { "\($0)" }.joined(separator: "|")
                     if groups[key] == nil { groups[key] = (m, []); order.append(key) }
-                    groups[key]!.transforms.append(e.transformMatrix(relativeTo: renderer.root))
+                    groups[key]!.transforms.append(e.transformMatrix(relativeTo: reference))
                 }
             }
             for c in e.children { visit(c) }
         }
-        visit(renderer.root)
+        visit(source)
         for key in order {
             let (model, transforms) = groups[key]!
             let e = Entity()
             e.components.set(model)
-            if transforms.count > 1, let data = try? LowLevelInstanceData(instanceCount: transforms.count) {
-                data.replaceMutableTransforms { b in for (i, m) in transforms.enumerated() { b[i] = m } }
+            if transforms.count > 1 {
+                let b = model.mesh.bounds
+                var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude), hi = -lo
+                for m in transforms {
+                    for i in 0..<8 {
+                        let corner = SIMD3<Float>(i & 1 == 0 ? b.min.x : b.max.x, i & 2 == 0 ? b.min.y : b.max.y, i & 4 == 0 ? b.min.z : b.max.z)
+                        let p = (m * SIMD4(corner, 1)).xyz3
+                        lo = simd_min(lo, p); hi = simd_max(hi, p)
+                    }
+                }
                 var c = MeshInstancesComponent()
-                c[partIndex: 0] = .init(data: data)
-                // Every part of the mesh is instanced.
-                let parts = model.mesh.contents.models.reduce(0) { $0 + $1.parts.count }
-                for p in 1..<max(parts, 1) { c[partIndex: p] = .init(data: data) }
+                let parts = max(1, model.mesh.contents.models.reduce(0) { $0 + $1.parts.count })
+                for p in 0..<parts {
+                    guard let data = try? LowLevelInstanceData(instanceCount: transforms.count) else { continue }
+                    data.replaceMutableTransforms { buf in for (i, m) in transforms.enumerated() { buf[i] = m } }
+                    c[partIndex: p] = .init(data: data, bounds: BoundingBox(min: lo, max: hi))
+                }
                 e.components.set(c)
             } else {
                 e.transform = Transform(matrix: transforms[0])
@@ -536,13 +598,11 @@ enum Probes {
         let root = renderer.root.clone(recursive: true)
         let box = MeshResource.generateBox(size: [0.4, 0.4, 0.6])
         let grey = SimpleMaterial(color: .gray, isMetallic: false)
-        let cameraModel = SIMD3<Float>(6, -26, 6)   // the frame camera (6, 6, 26) in model space
         let fixtures = Set(doc.fixtures().map { RenderEntityName.node($0.node.id) })
         func visit(_ e: Entity) {
             if fixtures.contains(e.name), let content = e.children.first(where: { $0.name == RenderEntityName.content }),
                content.components[ModelComponent.self] != nil {
-                let p = e.transformMatrix(relativeTo: root).columns.3
-                if simd_distance(SIMD3(p.x, p.y, p.z), cameraModel) > distance {
+                if simd_distance(e.transformMatrix(relativeTo: root).columns.3.xyz3, cameraModel) > distance {
                     content.components.set(ModelComponent(mesh: box, materials: [grey]))
                 }
             }
@@ -551,4 +611,8 @@ enum Probes {
         visit(root)
         return root
     }
+}
+
+extension SIMD4 where Scalar == Float {
+    var xyz3: SIMD3<Float> { SIMD3(x, y, z) }
 }
