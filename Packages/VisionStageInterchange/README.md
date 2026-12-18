@@ -76,10 +76,52 @@ The Model I/O, GLTFKit2 and Assimp loaders live in the sibling package `Packages
 - **Not yet:** 3DS meshes (reported as lost until I-06 passes a `"3ds"` decoder), textures, GDTF primitive models (`File=""`), `ChildPosition` kinematics (kept as `attachmentPoint`), `Connections`/`Protocols`/`MappingDefinition` semantics (kept as XML).
 - **Real files:** `VISIONSTAGE_MVR_SAMPLES=<folder> swift test --filter RealMVRSample` runs the opt-in checks (currently `basic_gdtf.mvr` from the spec repo). Never commit those files.
 
+## MVR export (I-03)
+
+- **Register:** `FormatRegistry(exporters: [MVRExporter()])`. For tests and previews, `MVRExporter().exportData(document, scope:options:)` returns the bytes and the report. The same document and options always give the same bytes.
+- **GDTF bytes:** `ImportResult.gdtfFiles` (MVR and GDTF importers) holds the original `.gdtf` bytes, keyed by `GDTFFixtureType.fileName`.
+  - The app must copy them into `VStagePackage.gdtfFiles` on import.
+  - On export, the app passes them back as `ExportOptions.gdtfFiles`. Each is embedded byte for byte.
+  - A fixture type without bytes keeps its `GDTFSpec` and is reported as lost; the receiving application uses its own copy.
+- **Mapping:** see the doc comment on `MVRExporter`. In short:
+  - IDs are written as MVR UUIDs.
+  - The scene is in millimetres, Z up, with exact decimal text (`MVRNumber`): no exponents and no rounding, so a re-import is bit for bit.
+  - The XML kept in `foreignData["mvr.*"]` goes back in its XSD position.
+  - One GLB is written per mesh and material set. `asset.extras.visionstage` carries the mesh ID, name, source and material IDs, so a re-import keeps the same table rows.
+  - Generated `Symbol` UUIDs, and `UnitNumber` 0 (both required by the XSD), are read back as nil.
+- **Catalog fixtures without a GDTF** are written as `Fixture`s with a generated placeholder GDTF (`GDTFPlaceholder`):
+  - It holds a box model of the product's size, a beam, and one dimmer channel per DMX break used.
+  - This keeps the patch, IDs, focus and position, which a `SceneObject` would lose.
+  - It is reported as approximated so the user replaces it with the manufacturer's file.
+- **Parametric objects without imported geometry** are written as a box of their size: parameters first, then the catalog product, then the renderer's defaults. This is reported as approximated.
+- **Not exported, and reported:**
+  - lights, cameras and annotations (written as a group if they have exported children)
+  - 2D curves, records, layer and class colours, textures
+  - fixture-only fields on a fixture that has its own geometry (written as a `SceneObject`)
+  - a focus or multipatch whose target is not exported
+- **Scope limits:**
+  - **Kinds that come back differently.** Decks, stairs and other non-MVR parametric types re-import as free geometry. Lights, cameras and annotations do not come back.
+    - On re-import into the source document, `ImportMergeCommand` replaces those nodes with what came back. Today that replacement is destructive: catalog-only fixtures, for example, gain a placeholder GDTF type.
+    - Truss, support, video screen and projector objects keep their kind, but lose their parameters. If they had no imported geometry, they gain a box mesh.
+    - **Fixture types without GDTF bytes.** A fixture type exported without its GDTF bytes comes back as a placeholder type with an ID derived from its file name. Its fixtures are then relinked to that placeholder; nothing else about them changes. Types imported from GDTF files always have derived IDs, so with their bytes they re-import unchanged.
+    - The UI should warn about this, or offer a per-kind skip (I-08). `demoRigReimportChangesOnlyWhatMVRCannotHold` pins what changes.
+  - **Symbol content.** It re-imports as one geometry node per symbol, with an ID derived from the symbol. Richer content (several nodes, groups, fixtures) comes back flattened, and the original content nodes stay as well. Only documents whose symbol content already has that shape re-import as a no-op.
+  - **Hidden content.** Hidden objects, layers and classes are left out unless `includeHidden` is set. `targetSpace` is ignored.
+- **Determinism across processes:** `VISIONSTAGE_PRINT_DIGESTS=1 swift test --filter exportDigests` prints SHA-256 digests of three exports. Compare them across runs.
+- **XSD:** `VISIONSTAGE_MVR_XSD=/path/to/mvr.xsd swift test --filter validatesAgainstTheXSD` validates three exported documents with `xmllint`. The schema comes from the gdtf-share/mvr repository and is not committed.
+  - The XSD makes `Gobo` and `ScaleHandeling` empty types. The spec text gives `Gobo` a file name, and VisionStage writes it, so a document with gobos fails that one XSD rule.
+- **Importer changes made for the round trip:**
+  - scene matrices parse exactly in the default mm, Z-up space
+  - `UnitNumber` 0 imports as nil
+  - glTF primitives that share accessors share vertices
+  - unit-length normals are not renormalised
+  - glTF `emissiveFactor` is read
+  - a `SceneObject` holding only an exporter-generated `Symbol` imports as a symbol instance. The `Symbol` must sit at the origin, and its `uuid` must be the generated one or missing. A third-party file with such an object therefore also imports it as an instance. A free-geometry node holding only one bare symbol item comes back as an instance too.
+
 ## Notes for the next cards
 
 - **I-06 (3DS for MVR):** expose a data-based 3DS loader as an `EmbeddedMeshDecoder` returning a `MeshAsset` in the file's own units (3DS in MVR is mm, Z up), and pass it as `MVRImporter(meshDecoders: ["3ds": …])` and `GDTFImporter(meshDecoders:)`.
-- **I-03 (MVR export):** write `foreignData["mvr.*"]` back as XML, `GeometryItem.sourceID` as the `Symbol` UUID, symbol content node items as the `Symdef` child list. GDTF model meshes are referenced only from `GDTFFixtureType.details.models[].meshID`; `MeshRecentring` and `FragmentNormalizer` do not walk them (they are never recentred).
+- GDTF model meshes are referenced only from `GDTFFixtureType.details.models[].meshID`. `MeshRecentring` and `FragmentNormalizer` do not walk them, so they are never recentred.
 - **I-02 follow-up (MVR meshes via I-06):** MVR meshes can also be loaded with a `MeshLoaderSet` (`loadScene(data:fileName:)` then `MeshSceneBuilder.geometryItems(of:into:conversion:idKey:)`), using `SourceSpace.mvrScene` / `.gltf` / `.threeDSInMVR` (R-01 §4.4).
 - **I-04 (DXF):**
   - Map `$INSUNITS` to a `LinearUnit`. With no `$INSUNITS` (R12), pass `fileUnit: nil` so the unit is "assumed" and the dialog asks.
@@ -94,6 +136,7 @@ The Model I/O, GLTFKit2 and Assimp loaders live in the sibling package `Packages
   - `ImportFinisher` now ignores `missingLayer` issues (layerless nodes are normal in a fragment; the merge assigns the layer). This was a one-line change to a shared file.
   - **I-07:** when exporting USD, author `metersPerUnit = 1` (R-03 §3.2); readers treat an unauthored value as centimetres.
 - **I-08 (UI):**
+  - Copy `ImportResult.gdtfFiles` into the package, and pass the package's `gdtfFiles` as `ExportOptions.gdtfFiles` (see I-03 above).
   - Show `report`, `report.bounds` and the `plan(for:).summary` before applying.
   - `centreOnOrigin` and `centreOnFloor` recompute from the bounds, so a changed file shifts every root on re-import. Store `summary.originOffset` and pass `.translate(offset)` next time.
 - **Shared files:** every format card edits `Package.swift` (for dependencies such as GLTFKit2 and Assimp) and may add formats in `InterchangeFormat.knownFormats`. Keep those edits small to avoid merge conflicts.

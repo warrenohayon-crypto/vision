@@ -44,6 +44,6 @@ public struct GDTFImporter: Importer {
         } else {
             report.approximated("catalog.unmatched", message: "\(result.fixtureType.manufacturer) \(result.fixtureType.name) has no catalog product; it is drawn from its GDTF.", source: fileName)
         }
-        return ImportResult(fragment: fragment, report: report)
+        return ImportResult(fragment: fragment, report: report, gdtfFiles: [result.fixtureType.fileName: data])
     }
 }

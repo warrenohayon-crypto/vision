@@ -8,14 +8,19 @@ enum MVRMatrix {
     /// parent frame, o the origin, in the file's units (mm). Returned unconverted; convert with the
     /// scene's ``CoordinateConversion/transform(_:)``. Nil if it is not four triples of numbers or
     /// is singular.
-    static func parse(_ text: String) -> StageTransform? {
+    ///
+    /// With `millimetresToMetres`, the origin is read straight into metres with an exact decimal
+    /// shift (``MVRNumber``), so the result is already in model space for an mm, Z-up scene and
+    /// every value the exporter wrote comes back bit for bit.
+    static func parse(_ text: String, millimetresToMetres: Bool = false) -> StageTransform? {
         let groups = text.split(whereSeparator: { $0 == "{" || $0 == "}" })
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty && $0 != "," }
         guard groups.count == 4 else { return nil }
         var v: [SIMD3<Double>] = []
-        for g in groups {
-            let f = g.split(separator: ",").compactMap { XMLNumber.double(String($0)) }
+        for (i, g) in groups.enumerated() {
+            let shift = millimetresToMetres && i == 3 ? -3 : 0
+            let f = g.split(separator: ",").compactMap { MVRNumber.parse($0, shift: shift) }
             guard f.count == 3 else { return nil }
             v.append(SIMD3(f[0], f[1], f[2]))
         }
@@ -23,6 +28,19 @@ enum MVRMatrix {
         let det = simd_double3x3(v[0], v[1], v[2]).determinant
         guard det.isFinite, abs(det) > 1e-12 else { return nil }
         return t
+    }
+
+    /// The MVR text of a model-space transform: basis as is, origin in millimetres, both exact
+    /// (``MVRNumber``). The inverse of `parse(_:millimetresToMetres: true)`.
+    static func text(_ t: StageTransform) -> String {
+        let c = t.mvrComponents()
+        func triple(_ v: SIMD3<Double>, mm: Bool) -> String {
+            let x = mm ? MVRNumber.millimetres(v.x) : MVRNumber.decimal(v.x)
+            let y = mm ? MVRNumber.millimetres(v.y) : MVRNumber.decimal(v.y)
+            let z = mm ? MVRNumber.millimetres(v.z) : MVRNumber.decimal(v.z)
+            return "{" + x + "," + y + "," + z + "}"
+        }
+        return triple(c.u, mm: false) + triple(c.v, mm: false) + triple(c.w, mm: false) + triple(c.o, mm: true)
     }
 
     enum Address: Equatable {
@@ -46,5 +64,16 @@ enum MVRMatrix {
         guard let n = Int(t), n >= 0 else { return .invalid }
         if n == 0 { return .unpatched }
         return DMXAddress(dmxBreak: dmxBreak, absolute: n).map(Address.address) ?? .invalid
+    }
+}
+
+/// IDs the exporter makes up and the importer recognises.
+enum MVRIDs {
+    /// The `uuid` written for an MVR `Symbol` whose geometry item has no ``GeometryItem/sourceID``
+    /// (the attribute is required): derived from the owner (node or symdef) and the symbol's index
+    /// among the owner's `Symbol` elements. The importer maps it back to nil, so a VisionStage
+    /// export re-imports unchanged.
+    static func generatedSymbolUUID(owner: UUID, index: Int) -> UUID {
+        DeterministicID.uuid(name: ["mvr-export", "symbol-item", owner.uuidString, String(index)].joined(separator: "\u{1F}"))
     }
 }
