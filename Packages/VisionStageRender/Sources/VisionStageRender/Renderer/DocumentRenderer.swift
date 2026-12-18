@@ -32,8 +32,22 @@ public final class DocumentRenderer {
     public let options: RenderOptions
     public let catalog: ProductCatalog
     public private(set) var statistics = RenderStatistics()
-    /// The document as last rendered.
-    public private(set) var document: StageDocument?
+    /// Whether a document has been built (``load(_:)`` or ``attach(to:)``).
+    ///
+    /// The renderer does not keep the document itself (F-10): holding a second reference to the
+    /// store's `StageDocument` made every edit copy the whole node table (copy-on-write) in the store
+    /// and free the old copy here, about 1.4 ms per drag sample at 10,000 objects. It keeps only the
+    /// small tables it diffs.
+    public private(set) var isLoaded = false
+    /// The class, material and fixture-type tables as last rendered (diffed by table edits).
+    private var lastTables = RenderedTables()
+    struct RenderedTables {
+        var classes = IDTable<StageClass>()
+        var materials = IDTable<StageMaterial>()
+        var fixtureTypes = IDTable<GDTFFixtureType>()
+        init() {}
+        init(_ doc: StageDocument) { classes = doc.classes; materials = doc.materials; fixtureTypes = doc.fixtureTypes }
+    }
 
     final class NodeRecord {
         let entity: Entity
@@ -108,7 +122,8 @@ public final class DocumentRenderer {
         for rootID in document.sceneRootIDs {
             createSubtree(rootID, under: root, in: document, visited: &visited)
         }
-        self.document = document
+        isLoaded = true
+        lastTables = RenderedTables(document)
         statistics.fullBuilds += 1
         statistics.nodeEntities = records.count
         sweepProductCache()
@@ -137,8 +152,9 @@ public final class DocumentRenderer {
 
     /// Applies one change. `document` is the document after the change (`store.document`).
     public func apply(_ change: DocumentChange, to document: StageDocument, origin: DocumentStore.Origin = .apply) {
-        guard origin != .replace, let old = self.document else { load(document); return }
-        guard !change.isEmpty else { self.document = document; return }
+        guard origin != .replace, isLoaded else { load(document); return }
+        guard !change.isEmpty else { lastTables = RenderedTables(document); return }
+        let old = lastTables
         let state = Self.signposter.beginInterval("DocumentUpdate", id: Self.signposter.makeSignpostID(),
                                                   "\(change.allNodeIDs.count) nodes")
         defer { Self.signposter.endInterval("DocumentUpdate", state) }
@@ -151,7 +167,8 @@ public final class DocumentRenderer {
         let meshesChanged: Set<MeshID> = change.tables.contains(.meshes) ? refreshMeshVersions(new) : []
         let touchesSymbols = !change.tables.isDisjoint(with: [.symbols, .classes, .materials, .meshes, .fixtureTypes])
             || change.allNodeIDs.contains { id in
-                if case .symbol? = old.container(of: id) { return true }
+                // Not rendered before (symbol content, or new) or symbol content now.
+                if records[id] == nil { return true }
                 if case .symbol? = new.container(of: id) { return true }
                 return false
             }
@@ -161,7 +178,7 @@ public final class DocumentRenderer {
         // 1. Removed nodes, and nodes that left the scene (moved into a symbol).
         for id in change.removed { dropRecord(id) }
         for id in change.changed where records[id] != nil && !new.isInScene(id) {
-            for sub in old.subtreeIDs(of: id) { dropRecord(sub) }
+            for sub in renderedSubtree(of: id) { dropRecord(sub) }
         }
 
         // 2. Added and changed scene nodes: create, reparent, transform, visibility, geometry.
@@ -222,7 +239,7 @@ public final class DocumentRenderer {
             for id in Array(records.keys) where !new.isInScene(id) { dropRecord(id) }
         }
 
-        self.document = new
+        lastTables = RenderedTables(new)
         statistics.nodeEntities = records.count
         statistics.lastUpdateContentBuilds = statistics.contentBuilds - contentBuildsBefore
         if statistics.lastUpdateContentBuilds > 0 || !change.removed.isEmpty { sweepProductCache() }
@@ -333,6 +350,18 @@ public final class DocumentRenderer {
         for child in node.childIDs where records[child] == nil {
             createSubtree(child, under: entity, in: doc, visited: &visited)
         }
+    }
+
+    /// The scene nodes rendered under `id` (itself first), from the entity tree.
+    private func renderedSubtree(of id: NodeID) -> [NodeID] {
+        guard let r = records[id] else { return [] }
+        var out: [NodeID] = []
+        func visit(_ e: Entity) {
+            if let c = e.components[StageNodeComponent.self] { out.append(c.nodeID) }
+            for child in e.children where child.name != RenderEntityName.content { visit(child) }
+        }
+        visit(r.entity)
+        return out
     }
 
     private func dropRecord(_ id: NodeID) {
@@ -504,7 +533,7 @@ public final class DocumentRenderer {
     /// class-visibility change) and writes only their instance slots (F-10). F-07 recomputed every
     /// world transform and regenerated one merged mesh of all beams after every change.
     func flushBeams() {
-        let beamsOn = options.beams == .simple && document != nil
+        let beamsOn = options.beams == .simple && isLoaded
         var ids = beamDirty
         if beamsAllDirty {
             ids.formUnion(beamLayer.nodesWithBeams)

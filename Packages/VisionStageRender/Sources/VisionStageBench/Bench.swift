@@ -20,6 +20,7 @@ struct Options {
     var sizes = StressDocuments.standardSizes
     var runs = 7
     var frames = 60
+    var frameSessions = 3
     var renderFrames = true
     var memory = true
     var json: String?
@@ -38,6 +39,7 @@ struct Options {
             case "--runs": runs = max(1, Int(value()) ?? runs)
             case "--frames": frames = max(1, Int(value()) ?? frames)
             case "--no-frames": renderFrames = false
+            case "--frame-sessions": frameSessions = max(1, Int(value()) ?? frameSessions)
             case "--no-memory": memory = false
             case "--json": json = value()
             case "--probe": probe = true
@@ -73,6 +75,8 @@ struct Row: Codable {
     var dragFocusTotalMs: Double?
     var dragDeckTotalMs: Double?
     var storeDragTotalMs: Double?
+    /// Store time of the span drag while a renderer holds the previous document (copy-on-write cost).
+    var storeDragAttachedTotalMs: Double?
     var classEditMs: Double?
     var materialAddMs: Double?
     var frameMs: Double?
@@ -166,6 +170,7 @@ struct Scenarios {
         return (t, last!)
     }
 
+    #if !BASELINE
     /// `await prepare(doc)` (off the main actor), then the main-thread `load`.
     func preparedBuild() async -> (prepare: Double, load: Double) {
         var prepares: [Double] = [], loads: [Double] = []
@@ -177,6 +182,7 @@ struct Scenarios {
         }
         return (median(prepares), median(loads))
     }
+    #endif
 
     /// Renderer time for one transform change of `id` (store time excluded).
     func move(_ id: NodeID?) throws -> Double? {
@@ -210,18 +216,18 @@ struct Scenarios {
         }
     }
 
-    struct Drag { var total: Double; var sample: Double; var max: Double }
+    struct Drag { var total: Double; var sample: Double; var max: Double; var storeTotal: Double }
 
     /// A 120-sample drag of `id` (one coalesced interaction): renderer time per sample and in total.
     func drag(_ id: NodeID?, samples: Int = 120, withRenderer: Bool = true) throws -> Drag? {
         guard let id else { return nil }
-        var totals: [Double] = [], perSample: [Double] = [], maxes: [Double] = []
+        var totals: [Double] = [], perSample: [Double] = [], maxes: [Double] = [], storeTotals: [Double] = []
         for run in 0...max(1, runs / 2) {
             let store = DocumentStore(document: doc)
             let r = DocumentRenderer(options: Bench.renderOptions)
             if withRenderer { r.load(doc) }
             let base = doc.node(id)!.transform
-            var xs: [Double] = []
+            var xs: [Double] = [], storeXs: [Double] = []
             for s in 0..<samples {
                 var t = base
                 t.translation += SIMD3(Double(s) * 0.02, Double(s) * 0.01, 0)
@@ -231,12 +237,14 @@ struct Scenarios {
                 if withRenderer { r.apply(change, to: store.document) }
                 let b = now()
                 xs.append(withRenderer ? ms(a, b) : ms(a0, a))
+                storeXs.append(ms(a0, a))
             }
             store.endCoalescing()
             if run == 0 { continue }   // warm-up
             totals.append(xs.reduce(0, +)); perSample.append(median(xs)); maxes.append(xs.max()!)
+            storeTotals.append(storeXs.reduce(0, +))
         }
-        return Drag(total: median(totals), sample: median(perSample), max: median(maxes))
+        return Drag(total: median(totals), sample: median(perSample), max: median(maxes), storeTotal: median(storeTotals))
     }
 
     /// A table change that touches few nodes: recolour the hoist class (or the first used class).
@@ -316,9 +324,15 @@ func frameTimes(_ root: Entity, frames: Int) async throws -> [Double]? {
 @MainActor
 enum Bench {
     static var renderOptions = RenderOptions()
+    static var instancingFlag = false
     static func main() async throws {
         let opts = Options(CommandLine.arguments)
+        instancingFlag = opts.instancing
+        #if BASELINE
+        renderOptions = RenderOptions()
+        #else
         renderOptions = RenderOptions(instancing: opts.instancing)
+        #endif
         if let (profile, size) = opts.memoryChild {
             // Child process: footprint after one build, relative to the document alone.
             let doc = try StressDocuments.make(profile, objects: size)
@@ -336,7 +350,12 @@ enum Bench {
         }
         if opts.probe { try await Probes.run(opts); return }
 
-        print("VisionStageBench — \(machine()), runs \(opts.runs), frames \(opts.frames)\(opts.instancing ? ", instancing on" : "")")
+        #if BASELINE
+        let flavour = ", BASELINE renderer"
+        #else
+        let flavour = opts.instancing ? ", instancing on" : ""
+        #endif
+        print("VisionStageBench — \(machine()), runs \(opts.runs), frames \(opts.frames) × \(opts.frameSessions) sessions\(flavour)")
         var rows: [Row] = []
         for size in opts.sizes {
             for profile in opts.profiles {
@@ -347,24 +366,34 @@ enum Bench {
                 var row = Row(profile: profile.rawValue, objects: size, buildMs: buildMs, entities: stats.entities,
                               modelEntities: stats.models, uniqueMeshes: stats.meshes, meshParts: stats.parts,
                               materialSlots: stats.materials, beams: renderer.beamCount)
+                #if !BASELINE
                 if !doc.meshes.isEmpty {
                     let p = await sc.preparedBuild()
                     row.prepareMs = p.prepare; row.preparedBuildMs = p.load
                 }
+                #endif
                 if opts.memory, let (total, delta) = memoryChild(profile, size) { row.footprintMB = total; row.renderMB = delta }
                 row.moveFixtureMs = try sc.move(sc.fixture)
                 row.storeMoveMs = try sc.storeMove(sc.fixture)
-                if let d = try sc.drag(sc.span) { row.dragSpanTotalMs = d.total; row.dragSpanSampleMs = d.sample; row.dragSpanMaxMs = d.max }
+                if let d = try sc.drag(sc.span) {
+                    row.dragSpanTotalMs = d.total; row.dragSpanSampleMs = d.sample; row.dragSpanMaxMs = d.max
+                    row.storeDragAttachedTotalMs = d.storeTotal
+                }
                 row.dragFocusTotalMs = try sc.drag(sc.focus)?.total
                 row.dragDeckTotalMs = try sc.drag(sc.deck)?.total
                 row.storeDragTotalMs = try sc.drag(sc.span ?? sc.deck, withRenderer: false)?.total
                 row.classEditMs = try sc.classEdit()
                 row.materialAddMs = try sc.materialAdd()
                 if opts.renderFrames {
+                    // Median over `frameSessions` fresh RealityRenderer sessions of each session's median.
                     await renderer.prepareBeamMaterials()
-                    if let xs = try await frameTimes(renderer.root, frames: opts.frames) {
-                        row.frameMs = median(xs); row.frameP90Ms = percentile(xs, 0.9)
+                    var medians: [Double] = [], p90s: [Double] = []
+                    for _ in 0..<opts.frameSessions {
+                        if let xs = try await frameTimes(renderer.root, frames: opts.frames) {
+                            medians.append(median(xs)); p90s.append(percentile(xs, 0.9))
+                        }
                     }
+                    if !medians.isEmpty { row.frameMs = median(medians); row.frameP90Ms = median(p90s) }
                 }
                 rows.append(row)
                 printRow(row, header: rows.count == 1)
@@ -381,7 +410,7 @@ enum Bench {
     static func memoryChild(_ profile: StressDocuments.Profile, _ size: Int) -> (Double, Double)? {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
-        p.arguments = ["--memory-child", profile.rawValue, String(size)] + (renderOptions.instancing ? ["--instancing"] : [])
+        p.arguments = ["--memory-child", profile.rawValue, String(size)] + (instancingFlag ? ["--instancing"] : [])
         let pipe = Pipe()
         p.standardOutput = pipe
         do { try p.run() } catch { return nil }
@@ -404,10 +433,10 @@ enum Bench {
 
     static func printRow(_ r: Row, header: Bool) {
         if header {
-            print("| profile | objects | build ms | entities | models | meshes | parts | beams | MB (render) | move ms | store move ms | span drag total / sample / max ms | focus drag ms | deck drag ms | store drag ms | class edit ms | material add ms | frame ms (p90) | build after prepare ms (prepare) |")
+            print("| profile | objects | build ms | entities | models | meshes | parts | beams | MB (render) | move ms | store move ms | span drag total / sample / max ms | focus drag ms | deck drag ms | store drag ms (with renderer) | class edit ms | material add ms | frame ms (p90) | build after prepare ms (prepare) |")
             print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
         }
-        print("| \(r.profile) | \(r.objects) | \(f(r.buildMs, 1)) | \(r.entities) | \(r.modelEntities) | \(r.uniqueMeshes) | \(r.meshParts) | \(r.beams) | \(f(r.footprintMB, 0)) (\(f(r.renderMB, 0))) | \(f(r.moveFixtureMs, 3)) | \(f(r.storeMoveMs, 3)) | \(f(r.dragSpanTotalMs, 1)) / \(f(r.dragSpanSampleMs, 3)) / \(f(r.dragSpanMaxMs, 2)) | \(f(r.dragFocusTotalMs, 1)) | \(f(r.dragDeckTotalMs, 1)) | \(f(r.storeDragTotalMs, 1)) | \(f(r.classEditMs, 3)) | \(f(r.materialAddMs, 3)) | \(f(r.frameMs)) (\(f(r.frameP90Ms))) | \(f(r.preparedBuildMs, 1)) (\(f(r.prepareMs, 1))) |")
+        print("| \(r.profile) | \(r.objects) | \(f(r.buildMs, 1)) | \(r.entities) | \(r.modelEntities) | \(r.uniqueMeshes) | \(r.meshParts) | \(r.beams) | \(f(r.footprintMB, 0)) (\(f(r.renderMB, 0))) | \(f(r.moveFixtureMs, 3)) | \(f(r.storeMoveMs, 3)) | \(f(r.dragSpanTotalMs, 1)) / \(f(r.dragSpanSampleMs, 3)) / \(f(r.dragSpanMaxMs, 2)) | \(f(r.dragFocusTotalMs, 1)) | \(f(r.dragDeckTotalMs, 1)) | \(f(r.storeDragTotalMs, 1)) (\(f(r.storeDragAttachedTotalMs, 1))) | \(f(r.classEditMs, 3)) | \(f(r.materialAddMs, 3)) | \(f(r.frameMs)) (\(f(r.frameP90Ms))) | \(f(r.preparedBuildMs, 1)) (\(f(r.prepareMs, 1))) |")
         fflush(stdout)
     }
 }

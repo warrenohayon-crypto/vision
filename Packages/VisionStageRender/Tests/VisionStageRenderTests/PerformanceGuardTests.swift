@@ -46,6 +46,19 @@ struct PerformanceGuardTests {
         expectTransformsMatchDocument(renderer, store.document)
     }
 
+    /// Holding a second reference to the store's document makes every store edit copy the node table
+    /// (copy-on-write); the renderer must keep only what it needs.
+    @Test func theRendererDoesNotRetainTheDocument() throws {
+        let (_, renderer) = try attached(.mixed)
+        func holdsDocument(_ value: Any, depth: Int = 0) -> Bool {
+            if value is StageDocument { return true }
+            guard depth < 2 else { return false }
+            return Mirror(reflecting: value).children.contains { holdsDocument($0.value, depth: depth + 1) }
+        }
+        #expect(!holdsDocument(renderer))
+        #expect(renderer.isLoaded)
+    }
+
     @Test func aFocusPointDragReAimsOnlyItsFixtures() throws {
         let (store, renderer) = try attached(.mixed)
         let doc = store.document
