@@ -31,6 +31,7 @@ nonisolated enum AppInterchange {
         for loader in meshLoaders.loaders { registry.register(MeshSceneImporter(loader: loader)) }
         registry.register(DXFImporter())
         registry.register(MVRExporter(catalog: catalog))
+        registry.register(DXFExporter(catalog: catalog))
         return registry
     }
 

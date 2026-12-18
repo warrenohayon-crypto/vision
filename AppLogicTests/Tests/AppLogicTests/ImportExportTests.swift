@@ -18,8 +18,8 @@ struct RegistryTests {
         // DXF import (I-04) is registered; formats without an importer are not offered (DWG, IFC).
         #expect(ids.contains("dxf"))
         #expect(!ids.contains("dwg") && !ids.contains("ifc"))
-        // MVR export (I-03) is registered; I-05 and I-07 add more.
-        #expect(AppInterchange.registry.exportableFormats.map(\.id).contains("mvr"))
+        // MVR (I-03) and DXF (I-05) export are registered; I-07 adds more.
+        #expect(Set(AppInterchange.registry.exportableFormats.map(\.id)).isSuperset(of: ["mvr", "dxf"]))
     }
 
     @Test func pickerTypesCoverEveryImportableExtension() {
