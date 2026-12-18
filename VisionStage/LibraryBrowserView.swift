@@ -31,7 +31,7 @@ struct LibraryBrowserView: View {
         var order: [String] = []
         var dict: [String: [LibraryProduct]] = [:]
         for p in results {
-            let key = category == nil ? "\(p.category.rawValue) · \(p.family)" : p.family
+            let key = category == nil ? "\(p.category.displayName) · \(p.family)" : p.family
             if dict[key] == nil { order.append(key) }
             dict[key, default: []].append(p)
         }
@@ -103,7 +103,7 @@ struct LibraryBrowserView: View {
                     category = nil; brand = nil
                 }
                 ForEach(LibraryCategory.allCases) { c in
-                    chip(c.rawValue, icon: c.icon, count: ProductLibrary.count(in: c), selected: category == c) {
+                    chip(c.displayName, icon: c.icon, count: ProductLibrary.count(in: c), selected: category == c) {
                         category = c; brand = nil
                     }
                 }
@@ -209,7 +209,7 @@ struct ProductDetailView: View {
                     VStack(alignment: .leading) {
                         Text(product.brand).foregroundStyle(.secondary)
                         Text(product.model).font(.largeTitle.bold())
-                        Text("\(product.category.rawValue) · \(product.family)")
+                        Text("\(product.category.displayName) · \(product.family)")
                             .foregroundStyle(.secondary)
                     }
                 }

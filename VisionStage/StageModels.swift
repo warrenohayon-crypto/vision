@@ -25,19 +25,38 @@ struct StageElement: Identifiable, Codable, Equatable {
     var product: LibraryProduct? { productID.flatMap { ProductLibrary.product(id: $0) } }
 
     enum ElementType: String, Codable, CaseIterable {
-        case mainStage    = "Scène principale"
-        case screen       = "Écran LED"
-        case lighting     = "Éclairage"
-        case speaker      = "Enceinte"
-        case camera       = "Caméra"
-        case truss        = "Structure / Truss"
-        case rigging      = "Levage / Rigging"
-        case sfx          = "Effets spéciaux"
-        case control      = "Régie / Console"
-        case power        = "Énergie"
-        case backline     = "Backline"
-        case table        = "Table technique"
-        case chair        = "Chaise / Siège"
+        case mainStage = "mainStage"
+        case screen = "screen"
+        case lighting = "lighting"
+        case speaker = "speaker"
+        case camera = "camera"
+        case truss = "truss"
+        case rigging = "rigging"
+        case sfx = "sfx"
+        case control = "control"
+        case power = "power"
+        case backline = "backline"
+        case table = "table"
+        case chair = "chair"
+
+        /// User-facing name (French for now). `rawValue` is the stable persisted key: never change it.
+        var displayName: String {
+            switch self {
+            case .mainStage:  return "Scène principale"
+            case .screen:     return "Écran LED"
+            case .lighting:   return "Éclairage"
+            case .speaker:    return "Enceinte"
+            case .camera:     return "Caméra"
+            case .truss:      return "Structure / Truss"
+            case .rigging:    return "Levage / Rigging"
+            case .sfx:        return "Effets spéciaux"
+            case .control:    return "Régie / Console"
+            case .power:      return "Énergie"
+            case .backline:   return "Backline"
+            case .table:      return "Table technique"
+            case .chair:      return "Chaise / Siège"
+            }
+        }
 
         var icon: String {
             switch self {
@@ -59,13 +78,26 @@ struct StageElement: Identifiable, Codable, Equatable {
     }
 
     enum ElementColor: String, Codable, CaseIterable {
-        case blue   = "Bleu"
-        case red    = "Rouge"
-        case green  = "Vert"
-        case yellow = "Jaune"
-        case purple = "Violet"
-        case white  = "Blanc"
-        case orange = "Orange"
+        case blue = "blue"
+        case red = "red"
+        case green = "green"
+        case yellow = "yellow"
+        case purple = "purple"
+        case white = "white"
+        case orange = "orange"
+
+        /// User-facing name (French for now). `rawValue` is the stable persisted key: never change it.
+        var displayName: String {
+            switch self {
+            case .blue:    return "Bleu"
+            case .red:     return "Rouge"
+            case .green:   return "Vert"
+            case .yellow:  return "Jaune"
+            case .purple:  return "Violet"
+            case .white:   return "Blanc"
+            case .orange:  return "Orange"
+            }
+        }
 
         var uiColor: UIColor {
             switch self {

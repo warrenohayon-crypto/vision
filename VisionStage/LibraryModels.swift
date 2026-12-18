@@ -11,19 +11,36 @@ import Foundation
 // MARK: - Category
 
 enum LibraryCategory: String, CaseIterable, Identifiable, Codable {
-    case staging   = "Scènes & Praticables"
-    case lighting  = "Lumière"
-    case audio     = "Son"
-    case video     = "Vidéo & LED"
-    case truss     = "Truss & Structures"
-    case rigging   = "Levage & Rigging"
-    case sfx       = "Effets spéciaux"
-    case control   = "Régie & Consoles"
-    case power     = "Énergie & Distribution"
-    case backline  = "Backline"
-    case venue     = "Mobilier & Sécurité"
+    case staging = "staging"
+    case lighting = "lighting"
+    case audio = "audio"
+    case video = "video"
+    case truss = "truss"
+    case rigging = "rigging"
+    case sfx = "sfx"
+    case control = "control"
+    case power = "power"
+    case backline = "backline"
+    case venue = "venue"
 
     var id: String { rawValue }
+
+    /// User-facing name (French for now). `rawValue` is the stable persisted key: never change it.
+    var displayName: String {
+        switch self {
+        case .staging:   return "Scènes & Praticables"
+        case .lighting:  return "Lumière"
+        case .audio:     return "Son"
+        case .video:     return "Vidéo & LED"
+        case .truss:     return "Truss & Structures"
+        case .rigging:   return "Levage & Rigging"
+        case .sfx:       return "Effets spéciaux"
+        case .control:   return "Régie & Consoles"
+        case .power:     return "Énergie & Distribution"
+        case .backline:  return "Backline"
+        case .venue:     return "Mobilier & Sécurité"
+        }
+    }
 
     var icon: String {
         switch self {

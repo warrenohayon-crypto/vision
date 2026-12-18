@@ -117,7 +117,7 @@ struct SidebarView: View {
             ForEach(StageElement.ElementType.allCases, id: \.self) { type in
                 let filtered = model.elements.filter { $0.type == type }
                 if !filtered.isEmpty {
-                    Section(type.rawValue) {
+                    Section(type.displayName) {
                         ForEach(filtered) { element in
                             ElementRow(element: element)
                                 .tag(element.id)
@@ -144,7 +144,7 @@ struct ElementRow: View {
                 Text(element.name)
                     .font(.body)
                     .foregroundStyle(element.isActive ? .primary : .secondary)
-                Text(element.product?.displayName ?? element.type.rawValue)
+                Text(element.product?.displayName ?? element.type.displayName)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -243,7 +243,7 @@ struct StageOverviewView: View {
                                 Image(systemName: type.icon)
                                     .frame(width: 24)
                                     .foregroundStyle(.secondary)
-                                Text(type.rawValue)
+                                Text(type.displayName)
                                 Spacer()
                                 Text("\(count)")
                                     .foregroundStyle(.secondary)
@@ -310,7 +310,7 @@ struct ElementDetailView: View {
             if let product = element.product {
                 Section("Produit") {
                     LabeledContent("Modèle", value: product.displayName)
-                    LabeledContent("Catégorie", value: "\(product.category.rawValue) · \(product.family)")
+                    LabeledContent("Catégorie", value: "\(product.category.displayName) · \(product.family)")
                     LabeledContent("Dimensions", value: product.dimensionText)
                     if product.weight > 0 {
                         LabeledContent("Poids", value: String(format: "%.1f kg", product.weight * Float(element.quantity)))
@@ -327,14 +327,14 @@ struct ElementDetailView: View {
                 TextField("Nom", text: $element.name)
                 Picker("Type", selection: $element.type) {
                     ForEach(StageElement.ElementType.allCases, id: \.self) { type in
-                        Label(type.rawValue, systemImage: type.icon).tag(type)
+                        Label(type.displayName, systemImage: type.icon).tag(type)
                     }
                 }
                 Picker("Couleur", selection: $element.color) {
                     ForEach(StageElement.ElementColor.allCases, id: \.self) { color in
                         HStack {
                             Circle().fill(color.swiftUIColor).frame(width: 12, height: 12)
-                            Text(color.rawValue)
+                            Text(color.displayName)
                         }.tag(color)
                     }
                 }
@@ -413,14 +413,14 @@ struct AddElementSheet: View {
                     TextField("Nom de l'élément", text: $name)
                     Picker("Type", selection: $type) {
                         ForEach(StageElement.ElementType.allCases, id: \.self) { t in
-                            Label(t.rawValue, systemImage: t.icon).tag(t)
+                            Label(t.displayName, systemImage: t.icon).tag(t)
                         }
                     }
                     Picker("Couleur", selection: $color) {
                         ForEach(StageElement.ElementColor.allCases, id: \.self) { c in
                             HStack {
                                 Circle().fill(c.swiftUIColor).frame(width: 12, height: 12)
-                                Text(c.rawValue)
+                                Text(c.displayName)
                             }.tag(c)
                         }
                     }
@@ -438,7 +438,7 @@ struct AddElementSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Ajouter") {
                         let element = StageElement(
-                            name: name.isEmpty ? type.rawValue : name,
+                            name: name.isEmpty ? type.displayName : name,
                             type: type,
                             position: SIMD3<Float>(0, 0, -3),
                             rotation: 0,
