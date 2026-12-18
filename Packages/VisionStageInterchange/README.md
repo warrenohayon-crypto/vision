@@ -80,7 +80,7 @@ The Model I/O, GLTFKit2 and Assimp loaders live in the sibling package `Packages
 
 - **Register:** `FormatRegistry(exporters: [MVRExporter()])`. For tests and previews, `MVRExporter().exportData(document, scope:options:)` returns the bytes and the report. The same document and options always give the same bytes.
 - **GDTF bytes:** `ImportResult.gdtfFiles` (MVR and GDTF importers) holds the original `.gdtf` bytes, keyed by `GDTFFixtureType.fileName`.
-  - The app must copy them into `VStagePackage.gdtfFiles` on import.
+  - The app (I-08b, `StageEditor`) keeps them with the document and saves them in `VStagePackage.gdtfFiles`.
   - On export, the app passes them back as `ExportOptions.gdtfFiles`. Each is embedded byte for byte.
   - A fixture type without bytes keeps its `GDTFSpec` and is reported as lost; the receiving application uses its own copy.
 - **Mapping:** see the doc comment on `MVRExporter`. In short:
@@ -140,8 +140,5 @@ The Model I/O, GLTFKit2 and Assimp loaders live in the sibling package `Packages
   - A node that both draws meshes and has children gets an extra `<name> geometry` child.
   - `ImportFinisher` now ignores `missingLayer` issues (layerless nodes are normal in a fragment; the merge assigns the layer). This was a one-line change to a shared file.
   - **I-07:** when exporting USD, author `metersPerUnit = 1` (R-03 §3.2); readers treat an unauthored value as centimetres.
-- **I-08 (UI):**
-  - Copy `ImportResult.gdtfFiles` into the package, and pass the package's `gdtfFiles` as `ExportOptions.gdtfFiles` (see I-03 above).
-  - Show `report`, `report.bounds` and the `plan(for:).summary` before applying.
-  - `centreOnOrigin` and `centreOnFloor` recompute from the bounds, so a changed file shifts every root on re-import. Store `summary.originOffset` and pass `.translate(offset)` next time.
+- **I-08 / I-08b (UI), done:** the app keeps GDTF bytes, shows the report and merge summary before applying, warns about re-import losses (with per-kind skips), and stores the centring offset in `foreignData` for re-imports. See `VisionStage/ImportExport/`.
 - **Shared files:** every format card edits `Package.swift` (for dependencies such as GLTFKit2 and Assimp) and may add formats in `InterchangeFormat.knownFormats`. Keep those edits small to avoid merge conflicts.
