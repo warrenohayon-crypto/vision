@@ -115,7 +115,7 @@ Product meshes that no node or symbol template uses any more are dropped after e
 ## Tests
 
 ```sh
-swift test                                          # 43 tests
+swift test                                          # 44 tests
 VISIONSTAGE_RENDER_OUT=/some/folder swift test      # also writes demo-rig.png there
 ```
 

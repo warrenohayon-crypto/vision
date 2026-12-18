@@ -5,33 +5,51 @@ recorded by a person (see [Recording device numbers](#recording-device-numbers))
 
 ## Summary
 
-- **Edits are now proportional to what moved, not to the document.** At 10,000 objects a single
-  transform change went from 12–25 ms to about 0.5 ms of renderer time, and a 120-sample truss drag
-  from 1.5–2.8 s to 55–75 ms in total (0.45–0.6 ms per sample, inside a 90 Hz frame). At 2,000 objects
-  a drag sample costs about 0.1 ms.
-- **Unrelated table edits no longer touch every node** (adding a material at 10,000 objects:
-  26–36 ms → 4–5 ms; no node is re-keyed).
-- **Instancing is justified.** Frame time at the fixed camera is dominated by the number of model
-  entities, not triangles. Drawing repeated products as GPU instances gives a pixel-identical picture
-  and cuts the Mac frame time from about 52–62 ms to 9–15 ms at 10,000 objects, and from about 12–14 ms
-  to 3–6 ms at 2,000. It ships as the opt-in `RenderOptions.instancing` (off by default, see risks).
-- **A fixture level of detail is not justified yet.** Replacing every fixture body with a box saves only
-  20–35 % alone and 11–26 % on top of instancing.
-- **Building document meshes off the main actor helps only a little here.** `prepare(_:)` takes the
-  100k-triangle venue off the main thread (about 7 ms at 500 objects). Building entities dominates the
-  full build (about 35 µs per object), and that has to happen on the main actor. The app must call
-  `prepare(_:)`; nothing changes until it does.
+- **An edit's cost no longer grows with the document.** Before, every edit walked the whole document
+  in two places: the renderer rebuilt all beams, and the store copied its node table because the
+  renderer held a second reference to the document. Both are gone.
+  - **One transform change:** about 0.01 ms of renderer time at 500, 2,000 and 10,000 objects alike.
+    Before, it was 0.8–1.5 ms at 500 objects and 12–21 ms at 10,000.
+  - **Truss-span drag at 10,000 objects, end to end:** store plus renderer, 120 samples, 0.03–0.05 ms per
+    sample. Before, it was 13–22 ms per sample, which is longer than a 90 Hz frame (11.1 ms) on its own.
+  - **Focus-point and deck drags:** at most 6–7 ms over 120 samples at every size. Before, they took
+    1.5–2.8 s at 10,000 objects.
+- **Unrelated table edits no longer re-key every node.** At 10,000 objects, adding an unused material
+  went from 24–48 ms to 4–6 ms, and no node is re-keyed (a guard test checks `lastUpdateKeyChecks == 0`).
+- **Instancing is justified; LOD is not.**
+  - **Instancing:** frame time at the fixed camera depends on the number of model entities, not on
+    triangles. Drawing repeated products as GPU instances gives a pixel-identical picture. At 10,000
+    objects it cuts the Mac frame time from 51–73 ms to 10–20 ms in this run (5–15 ms in quieter runs on the same
+    machine). At 2,000 objects it goes from 11–16 ms to 4–8 ms.
+  - **Off by default:** instancing ships as the opt-in `RenderOptions.instancing`, so the app's frame
+    time does not change until it is turned on (see [risks](#open-performance-risks)).
+  - **LOD:** a fixture-box level of detail saves only 20–35 % alone and 11–26 % on top of instancing.
+- **Building document meshes off the main actor helps only a little.**
+  - **Where it helps:** `prepare(_:)` takes the 100k-triangle venue mesh off the main actor, saving
+    about 6–7 ms of main-thread load at 500 objects.
+  - **Where the time goes:** entity creation dominates the full build, at about 35–45 µs per object, and
+    must stay on the main actor.
+  - **Not measured:** how much of the `prepare` wall time blocks the main thread (see the
+    [prepare table](#document-meshes-off-the-main-actor-meshheavy)).
+  - **App work needed:** the app must call `prepare(_:)`; nothing changes until it does.
+- **Full build time did not change measurably**: about 35 ms at 500 objects, 80–100 ms at 2,000 and
+  330–460 ms at 10,000, with or without instancing.
 
 ## Method
 
-**Machine.** Apple M4, 24 GB, macOS 26.6.2 (25G83), Xcode 26.6, Swift 6.2, release build
-(`swift run -c release`). Mains power, no other heavy work running. No visionOS simulator runtime is
-installed (`xcrun simctl list runtimes | grep -i vision` prints nothing; checklist H1), so there are no
-simulator numbers.
+**Machine.**
+- **Hardware and tools:** Apple M4, 24 GB, macOS 26.6.2 (25G83), Xcode 26.6, Swift 6.2, release build
+  (`swift run -c release`), mains power.
+- **No simulator:** there is no visionOS simulator runtime (`xcrun simctl list runtimes | grep -i vision`
+  prints nothing; checklist H1), so there are no simulator numbers.
+- **Background load:** the final matrix ran on a working desktop with a load average of about 4.
+  - The runner waited until no compiler was busy before each run.
+  - Other agents' builds and tests still overlapped some runs.
+  - Edit timings are far above that noise; build and frame times are not (see [Statistics](#statistics)).
 
-**Documents.** `StressDocuments.make(_:objects:)` (VisionStageCore) builds documents with exactly
-500, 2,000 or 10,000 scene objects (nodes; groups and focus points count) from real catalog products,
-deterministically:
+**Documents.** `StressDocuments.make(_:objects:)` (VisionStageCore) builds documents deterministically
+from real catalog products. Each has exactly 500, 2,000 or 10,000 scene objects (nodes; groups and
+focus points count).
 
 | Profile | Content |
 |---|---|
@@ -40,112 +58,180 @@ deterministically:
 | `mixed` | 25 % truss, 12 % decks, 8 % line arrays (hangs of 12), 14 % LED panels (walls of 16 × 8), 4 % barrier-symbol instances, 4 % misc, the rest fixtures |
 | `meshHeavy` | like `mixed`, plus 12 % imported mesh objects: one ~97k-triangle venue shell and 24 shared ~3.9k-triangle props |
 
-Fixtures are moving heads, washes, pars, battens, strobes and blinders from the bundled catalog, with
-four gel colours and DMX patches. They hang as **children of truss spans** and aim at focus points (one
-per 25 fixtures). Truss rows keep going back (2.5 m apart), so the 10,000-object grids are very deep.
+**Fixtures.**
+- **Types:** moving heads, washes, pars, battens, strobes and blinders from the bundled catalog, with
+  four gel colours and DMX patches.
+- **Rigging:** fixtures hang as **children of truss spans** and aim at focus points (one per 25
+  fixtures).
+- **Depth:** truss rows keep going back, 2.5 m apart, so the 10,000-object grids are very deep.
 
 **Benchmark.** `Packages/VisionStageRender/Sources/VisionStageBench` uses only the renderer's public
-API, so the same harness measured both versions. For each profile and size it measures:
+API. The same source, built with `-DBASELINE`, measured the F-07 renderer (commit `004b5e7`) in a
+separate checkout. For each profile and size it measures:
 
 - **Full build:** `load(document)` into a new renderer.
-- **Edits, renderer time only:** the store applies the command, and only `renderer.apply` is timed.
+- **Edits, renderer time:** the store applies the command, and only `renderer.apply` is timed.
   - Single move: one leaf fixture.
-  - 120-sample drags, one coalesced interaction each: the truss span with the most children (with its fixtures), a focus point, and a deck.
+  - 120-sample drags, one coalesced interaction each:
+    - the truss span with the most children (it carries its fixtures);
+    - a focus point (its fixtures re-aim);
+    - a deck.
   - A class colour edit (the Hoist class).
   - Adding an unused material.
+- **Edits, store time:** `DocumentStore.apply` for the same span drag, first with no renderer, then
+  with a renderer loaded and applying each change. The second figure is what an app sees.
 - **Scene:** entity count, model entities, unique meshes and mesh parts (a draw-call proxy).
-- **Memory:** `phys_footprint` after one build, minus the footprint with the document and RealityKit already loaded, measured in a child process.
-- **Frame time:** an offscreen `RealityRenderer` at 1920 × 1080 with one directional light and a fixed camera at front of house (6 m right, 6 m up, 26 m from the stage), additive beams prepared. The time runs from `updateAndRender` to its completion callback, which includes RealityKit's CPU update and the GPU frame. Ten warm-up frames, then 60 measured.
+- **Memory:** `phys_footprint` after one build, minus the footprint with the document and RealityKit
+  already loaded, measured in a child process.
+- **Frame time:** an offscreen `RealityRenderer` at 1920 × 1080 with additive beams prepared.
+  - **Scene:** one directional light; a fixed camera at front of house, 6 m right, 6 m up and 26 m from
+    the stage.
+  - **Timing:** from `updateAndRender` to its completion callback. This includes RealityKit's CPU update
+    and the GPU frame.
+  - **Sessions:** each session renders 10 warm-up frames, then 60 measured. The figure is the median of
+    three fresh sessions.
 
-**Statistics.** Each number is the median of N runs after one discarded warm-up run. N is 5 at 500
-and 2,000 objects and 3 at 10,000. Exceptions:
+<a id="statistics"></a>**Statistics.** Each number is the median of N runs after one discarded warm-up run.
 
-- **Drags:** 2 measured runs (1 at 10,000), each of 120 samples. The per-sample figure is the median of those samples.
-- **Single moves:** 15 runs.
+- **N:** 5 at 500 and 2,000 objects, 3 at 10,000, and 15 for single moves.
+- **Drags:** each run is 120 samples. There are 2 measured runs at 500 and 2,000 objects, but **only 1 at
+  10,000**, so the 10,000-object drag figures are single runs. The per-sample figure is the median of
+  the samples.
+- **Interleaving:** before, after and after + instancing ran interleaved per size, so they saw the same
+  machine state.
+- **Noise:** under the background load, frame times and full builds vary by up to ±25 % between runs.
+  For example, fixtureHeavy at 10,000 has a 708 ms build and a 157 ms p90 frame in the after column, and
+  both are outliers. A build-only re-check alternating the three versions
+  (`raw/build-check-10000.md`) gave medians within ±10 % of each other, in no consistent order.
+- **Earlier pass:** a pass on a quieter machine (`first-pass/`) gave the same picture.
+  - It ran before the copy-on-write fix (`6f08008`), so its edit times still include about 0.45 ms per
+    sample at 10,000 objects that the fix removed.
+  - Its build and frame times are the less noisy ones.
 
-Frame times vary by about ±15 % between runs. One outlier was re-run: mixed at 2,000 with instancing measured 9.04 ms, and two re-runs gave 2.83 and 2.88 ms.
+**Raw output** (`docs/perf/`):
 
-Raw output is in `docs/perf/`:
-
-- `before.md` and `before.json`: the F-07 renderer at commit `004b5e7`.
-- `after.md` and `after.json`: the default options.
-- `after-instancing.md` and `after-instancing.json`: with `RenderOptions(instancing: true)`.
+- `raw/before-*.{md,json}`, `raw/after-*.{md,json}`, `raw/instancing-*.{md,json}`: the final interleaved
+  matrix (F-07 renderer; default options; `RenderOptions(instancing: true)`). The tables below come from
+  these.
+- `raw/build-check-10000.md`: the 10,000-object build re-check.
+- `first-pass/`: the earlier sequential pass (before `6f08008`).
 - `probes.md`: the instancing and LOD experiments.
 
 **Reproduce** (from `Packages/VisionStageRender`):
 
 ```sh
-swift run -c release VisionStageBench --runs 5 --frames 60 --json before-or-after.json
-swift run -c release VisionStageBench --instancing
+swift run -c release VisionStageBench --sizes 2000 --runs 5 --json after-2000.json
+swift run -c release VisionStageBench --sizes 2000 --runs 5 --instancing
 swift run -c release VisionStageBench --probe --profiles fixtureHeavy,mixed --sizes 2000,10000
+# F-07 numbers: check out 004b5e7, copy in this Bench.swift and build with
+#   swift build -c release -Xswiftc -DBASELINE
 ```
 
-The full matrix takes about 8 minutes per mode.
+The full matrix takes about 8 minutes per mode, most of it at 10,000 objects.
 
 ## Results: before (F-07) → after (F-10)
 
-### Edits (renderer time only, ms)
+### Edits (renderer time, ms)
 
-| profile | objects | single move | span drag, 120 samples (per-sample median) | focus-point drag, 120 | deck drag, 120 | class colour edit | unrelated material add |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| trussHeavy | 500 | 0.796 → **0.034** | 95.4 (0.791) → **4.1 (0.034)** | 93.8 → **8.7** | 93.6 → **3.5** | 4.26 → **3.09** | 1.31 → **0.19** |
-| fixtureHeavy | 500 | 1.279 → **0.035** | 142.7 (1.185) → **5.5 (0.046)** | 143.8 → **8.2** | 147.4 → **3.8** | 2.77 → **1.07** | 1.74 → **0.21** |
-| mixed | 500 | 0.877 → **0.033** | 103.9 (0.862) → **4.4 (0.037)** | 104.9 → **7.6** | 105.5 → **3.5** | 2.79 → **1.50** | 1.39 → **0.20** |
-| meshHeavy | 500 | 0.879 → **0.032** | 104.6 (0.869) → **4.5 (0.038)** | 104.7 → **7.9** | 106.1 → **3.5** | 2.62 → **1.23** | 1.45 → **0.20** |
-| trussHeavy | 2,000 | 2.500 → **0.106** | 302.5 (2.511) → **13.1 (0.109)** | 492.7 → **17.1** | 298.0 → **11.9** | 17.35 → **13.09** | 4.42 → **0.74** |
-| fixtureHeavy | 2,000 | 4.033 → **0.106** | 487.1 (4.021) → **14.5 (0.120)** | 518.3 → **16.5** | 514.4 → **12.5** | 10.53 → **4.01** | 6.36 → **0.81** |
-| mixed | 2,000 | 2.717 → **0.102** | 328.4 (2.727) → **12.2 (0.101)** | 325.0 → **16.6** | 329.2 → **11.7** | 11.68 → **5.60** | 5.07 → **0.77** |
-| meshHeavy | 2,000 | 2.764 → **0.102** | 327.6 (2.725) → **12.7 (0.106)** | 332.4 → **16.4** | 329.3 → **11.2** | 9.89 → **4.94** | 4.97 → **0.76** |
-| trussHeavy | 10,000 | 12.229 → **0.465** | 1508.0 (12.553) → **54.6 (0.455)** | 1541.4 → **61.8** | 3009.5 → **59.9** | 112.05 → **79.08** | 26.73 → **5.07** |
-| fixtureHeavy | 10,000 | 25.420 → **0.548** | 2836.6 (23.594) → **65.9 (0.558)** | 2578.8 → **69.9** | 2586.9 → **64.0** | 59.41 → **22.53** | 36.34 → **4.48** |
-| mixed | 10,000 | 14.339 → **0.490** | 1714.6 (14.279) → **59.3 (0.497)** | 1715.4 → **64.9** | 1705.5 → **57.8** | 60.43 → **32.98** | 25.94 → **4.03** |
-| meshHeavy | 10,000 | 14.394 → **0.447** | 1739.8 (14.429) → **53.3 (0.446)** | 1748.8 → **56.2** | 1727.5 → **54.7** | 57.49 → **26.00** | 28.04 → **3.93** |
+"Drag end to end, per sample" is (store time with a renderer loaded + renderer time) / 120 for the span
+drag. That is the cost one drag sample adds to a frame before RealityKit draws it.
+
+| profile | objects | single move | span drag, 120 samples (per-sample median) | focus-point drag | deck drag | drag end to end, per sample (store + renderer) | class colour edit | unrelated material add |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| trussHeavy | 500 | 0.806 → **0.010** | 97.1 (0.807) → **1.34 (0.011)** | 96.2 → **6.74** | 97.2 → **0.826** | 0.856 → **0.017** | 4.41 → **3.82** | 1.35 → **0.366** |
+| fixtureHeavy | 500 | 1.23 → **0.009** | 150.1 (1.23) → **2.91 (0.024)** | 157.5 → **6.24** | 154.0 → **0.941** | 1.30 → **0.031** | 3.05 → **1.30** | 1.86 → **0.229** |
+| mixed | 500 | 1.25 → **0.010** | 135.9 (1.06) → **1.61 (0.013)** | 315.5 → **5.54** | 366.8 → **0.780** | 1.19 → **0.019** | 3.73 → **1.71** | 1.91 → **0.214** |
+| meshHeavy | 500 | 1.54 → **0.009** | 179.8 (1.22) → **1.94 (0.015)** | 184.8 → **5.25** | 164.8 → **0.807** | 1.57 → **0.022** | 3.35 → **1.29** | 1.81 → **0.220** |
+| trussHeavy | 2,000 | 2.38 → **0.009** | 312.9 (2.57) → **1.29 (0.010)** | 346.7 → **6.08** | 328.2 → **0.695** | 2.79 → **0.018** | 19.2 → **12.8** | 5.81 → **0.713** |
+| fixtureHeavy | 2,000 | 4.53 → **0.011** | 533.4 (4.44) → **3.09 (0.025)** | 532.3 → **6.45** | 533.0 → **0.924** | 4.64 → **0.034** | 11.7 → **4.77** | 6.71 → **1.09** |
+| mixed | 2,000 | 3.19 → **0.011** | 403.4 (3.35) → **1.67 (0.013)** | 331.4 → **6.44** | 334.1 → **0.852** | 3.56 → **0.022** | 10.5 → **6.71** | 4.75 → **0.845** |
+| meshHeavy | 2,000 | 2.74 → **0.013** | 333.4 (2.75) → **2.59 (0.021)** | 331.8 → **7.01** | 333.2 → **1.07** | 2.94 → **0.031** | 10.7 → **7.04** | 5.03 → **1.04** |
+| trussHeavy | 10,000 | 12.4 → **0.009** | 1483.0 (12.3) → **1.23 (0.010)** | 1482.2 → **5.66** | 1488.4 → **0.759** | 13.2 → **0.028** | 92.0 → **65.8** | 23.7 → **3.87** |
+| fixtureHeavy | 10,000 | 21.2 → **0.011** | 2572.2 (21.4) → **3.48 (0.028)** | 2822.3 → **6.26** | 2788.8 → **0.753** | 22.3 → **0.046** | 63.1 → **24.8** | 38.3 → **4.69** |
+| mixed | 10,000 | 17.0 → **0.009** | 1711.7 (14.1) → **1.64 (0.013)** | 2409.1 → **5.71** | 2438.2 → **1.04** | 15.1 → **0.030** | 89.2 → **43.1** | 47.7 → **6.10** |
+| meshHeavy | 10,000 | 18.4 → **0.012** | 2019.9 (16.7) → **2.08 (0.017)** | 2062.4 → **5.77** | 2270.6 → **0.714** | 17.8 → **0.034** | 62.9 → **27.4** | 27.3 → **4.39** |
+
+### Store time during a span drag (ms, 120 samples)
+
+The F-07 renderer kept a reference to the last `StageDocument`. Each store edit then had to copy the
+document's node table before changing it, which costs about 0.8 ms per edit at 10,000 objects.
+`6f08008` keeps only the tables the renderer diffs against, so the store mutates in place again.
+
+| profile | objects | store-only drag, 120 samples | store drag with a renderer loaded: before → after |
+|---|---:|---:|---:|
+| trussHeavy | 500 | 0.638 | 5.59 → **0.734** |
+| fixtureHeavy | 500 | 0.558 | 6.12 → **0.770** |
+| mixed | 500 | 0.612 | 7.10 → **0.676** |
+| meshHeavy | 500 | 0.605 | 8.73 → **0.751** |
+| trussHeavy | 2,000 | 0.662 | 21.5 → **0.919** |
+| fixtureHeavy | 2,000 | 0.886 | 23.2 → **1.01** |
+| mixed | 2,000 | 0.764 | 23.7 → **0.998** |
+| meshHeavy | 2,000 | 0.931 | 19.3 → **1.17** |
+| trussHeavy | 10,000 | 1.29 | 99.1 → **2.09** |
+| fixtureHeavy | 10,000 | 1.37 | 108.4 → **2.03** |
+| mixed | 10,000 | 1.81 | 99.0 → **1.93** |
+| meshHeavy | 10,000 | 1.27 | 116.5 → **1.96** |
 
 ### Build, scene and frame
 
-| profile | objects | full build ms | build ms, instancing | model entities (instancing) | mesh parts drawn (instancing) | render MB | frame ms, entities | frame ms, instancing |
+| profile | objects | full build ms | build ms, instancing | model entities (instancing) | mesh parts drawn (instancing) | render MB | frame ms (p90), entities | frame ms (p90), instancing |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| trussHeavy | 500 | 31.7 → **31.3** | 31.3 | 497 (58) | 1,077 (133) | 10 → 10 | 3.47 → **3.53** | **1.91** |
-| fixtureHeavy | 500 | 33.7 → **32.2** | 32.3 | 497 (72) | 1,319 (156) | 10 → 10 | 3.68 → **3.97** | **2.15** |
-| mixed | 500 | 34.0 → **33.3** | 33.2 | 519 (112) | 1,176 (193) | 10 → 10 | 3.51 → **3.63** | **2.20** |
-| meshHeavy | 500 | 45.4 → **45.2** | 47.2 | 518 (171) | 1,117 (252) | 34 → 34 | 3.80 → **5.93** | **2.77** |
-| trussHeavy | 2,000 | 79.7 → **81.1** | 75.2 | 1,997 (74) | 4,295 (158) | 37 → 37 | 11.34 → **13.29** | **3.48** |
-| fixtureHeavy | 2,000 | 84.2 → **82.5** | 79.5 | 1,997 (116) | 5,261 (200) | 39 → 38 | 13.18 → **12.67** | **3.82** |
-| mixed | 2,000 | 85.4 → **85.3** | 83.4 | 2,127 (313) | 4,743 (399) | 41 → 39 | 13.60 → **11.64** | **9.04** |
-| meshHeavy | 2,000 | 100.0 → **99.2** | 104.0 | 2,130 (553) | 4,506 (639) | 64 → 64 | 11.85 → **14.32** | **5.71** |
-| trussHeavy | 10,000 | 334.4 → **336.0** | 306.8 | 9,997 (142) | 21,451 (226) | 191 → 187 | 57.14 → **61.74** | **9.51** |
-| fixtureHeavy | 10,000 | 490.4 → **420.5** | 332.8 | 9,997 (350) | 26,291 (434) | 213 → 194 | 69.24 → **59.94** | **10.78** |
-| mixed | 10,000 | 377.9 → **382.5** | 358.8 | 10,710 (1,374) | 23,780 (1,460) | 205 → 197 | 52.23 → **52.35** | **8.82** |
-| meshHeavy | 10,000 | 372.0 → **365.3** | 345.4 | 10,727 (2,581) | 22,587 (2,667) | 225 → 224 | 53.08 → **52.50** | **14.55** |
+| trussHeavy | 500 | 33.2 → 35.5 | 36.9 | 509 (58) | 1,077 (133) | 10 → 10 | 5.19 (6.38) → 6.20 (8.27) | **2.14 (2.38)** |
+| fixtureHeavy | 500 | 34.2 → 39.4 | 32.4 | 509 (72) | 1,319 (156) | 11 → 10 | 5.50 (6.70) → 5.28 (6.77) | **2.13 (2.41)** |
+| mixed | 500 | 40.0 → 35.2 | 33.6 | 531 (112) | 1,176 (193) | 10 → 10 | 7.96 (9.49) → 4.28 (6.32) | **1.95 (2.18)** |
+| meshHeavy | 500 | 96.9 → 49.3 | 45.4 | 530 (171) | 1,117 (252) | 33 → 34 | 8.20 (10.57) → 4.94 (6.80) | **2.95 (3.30)** |
+| trussHeavy | 2,000 | 80.6 → 80.2 | 92.0 | 2,009 (74) | 4,295 (158) | 38 → 37 | 14.08 (16.77) → 11.21 (13.50) | **3.81 (4.66)** |
+| fixtureHeavy | 2,000 | 115.5 → 84.1 | 94.7 | 2,009 (116) | 5,261 (200) | 40 → 38 | 13.79 (16.23) → 16.33 (18.46) | **5.24 (6.58)** |
+| mixed | 2,000 | 96.5 → 100.2 | 131.2 | 2,139 (313) | 4,743 (399) | 40 → 38 | 11.56 (14.02) → 16.09 (17.99) | **4.92 (6.16)** |
+| meshHeavy | 2,000 | 97.1 → 144.6 | 167.5 | 2,142 (553) | 4,506 (639) | 65 → 64 | 11.87 (13.80) → 15.31 (17.59) | **8.09 (9.70)** |
+| trussHeavy | 10,000 | 341.1 → 330.9 | 423.7 | 10,009 (142) | 21,451 (226) | 192 → 187 | 51.19 (52.38) → 53.09 (56.82) | **10.14 (16.11)** |
+| fixtureHeavy | 10,000 | 354.9 → 707.8 | 560.6 | 10,009 (350) | 26,291 (434) | 211 → 157 | 63.40 (66.62) → 71.01 (156.96) | **12.42 (16.57)** |
+| mixed | 10,000 | 410.6 → 413.4 | 576.8 | 10,722 (1,374) | 23,780 (1,460) | 203 → 196 | 57.49 (62.85) → 72.60 (78.34) | **19.96 (21.62)** |
+| meshHeavy | 10,000 | 384.5 → 456.3 | 600.4 | 10,739 (2,581) | 22,587 (2,667) | 226 → 224 | 53.18 (56.09) → 64.96 (75.79) | **18.25 (23.38)** |
+
+- **Default options:** frame time is unchanged within noise. Beams went from one merged mesh to a few
+  instanced buckets, so they cost about the same to draw.
+- **Instancing:** the frame-time gain needs `instancing`. With it, 10,000 objects draw 226–2,667 mesh
+  parts instead of 21,000–26,000.
+- **Build time:** within noise, and so is instancing's effect on it (see
+  [Statistics](#statistics)).
 
 ### Document meshes off the main actor (meshHeavy)
 
-| objects | load ms (meshes built on main) | `prepare` ms (off main, wall) | load ms after `prepare` |
-|---:|---:|---:|---:|
-| 500 | 45.2 | 70.2 | 38.6 |
-| 2,000 | 99.2 | 90.9 | 92.9 |
-| 10,000 | 365.3 | 211.9 | 361.1 |
+| objects | load ms, before | load ms, after (meshes built on main) | `prepare` ms (wall) | load ms after `prepare` |
+|---:|---:|---:|---:|---:|
+| 500 | 96.9 | 49.3 | 76.5 | 42.9 |
+| 2,000 | 97.1 | 144.6 | 123.1 | 137.2 |
+| 10,000 | 384.5 | 456.3 | 242.7 | 455.8 |
 
-Store cost for comparison (`DocumentStore.apply`, no renderer): single move 0.003 ms; 120-sample drag 0.5, 0.6, 0.7, 1.3, 1.4 ms.
-
-
-Frame time with default options is unchanged within noise. Beams went from one merged mesh to a few
-instanced buckets, so they cost the same to draw. The frame-time gain needs `instancing`.
+- **Small documents:** at 500 objects, `prepare` takes the venue shell's mesh build (about 6–7 ms) off
+  the main thread. The first pass agrees: 45.2 → 38.6 ms.
+- **Large documents:** at 2,000 and 10,000 objects the saving is lost in the build noise, and entity
+  creation dominates.
+- **Wall time:** `prepare` is wall time and includes main-actor hops. How much of it blocks the main
+  thread was **not measured**; use the `DocumentPrepare` signpost on device.
+- **Before column:** the 96.9 ms "before" load at 500 objects is an outlier from this run; the first
+  pass measured 45.4 ms.
 
 ### What each fix moved
 
 | Fix (commit) | Columns it moves |
 |---|---|
-| Beams recomputed only for dirty nodes, from entity transforms, so there is no `worldTransforms()` or `visibleSceneNodeIDs()` pass per change (`e8f12d2`) | single move, all drags |
+| Beams recomputed only for dirty nodes, from entity transforms. No `worldTransforms()` or `visibleSceneNodeIDs()` pass per change (`e8f12d2`) | single move, all drags |
 | Instanced beams: a moved fixture rewrites only its instance slots instead of regenerating one merged mesh of every beam (`e8f12d2`) | single move, all drags; the beam share of the frame |
+| Focus-point reverse index: a focus drag re-aims only the fixtures aimed at it (`e8f12d2`) | focus-point drag |
 | Table edits re-key only nodes that use a changed class, material, mesh, symbol or fixture type (`e8f12d2`) | class colour edit, unrelated material add |
 | `prepare(_:)` builds document meshes off the main actor (`76b3a89`) | meshHeavy load after `prepare` |
 | Opt-in product instancing (`5f6bb6b`) | model entities, mesh parts, frame time with instancing |
+| The renderer no longer retains the document, so the store's copy-on-write stops copying the node table on every edit (`6f08008`) | store drag with a renderer loaded, drag end to end |
 
-The remaining class-edit cost is real work: about 2,000 hoists are rebuilt at 10,000 truss-heavy objects.
-At 10,000 objects, about 0.4 µs per node is left in a table edit (the "does this node use a changed
-entry" scan) and about 0.45 ms per drag sample. The drag sample cost is mostly RealityKit transform
-writes and the instance-slot writes for the span's handful of fixtures.
+**What is left of an edit.**
+- **Class edits:** the remaining cost is real work; about 2,000 hoists are rebuilt at 10,000
+  truss-heavy objects.
+- **Drags:** a span-drag sample costs 0.01–0.03 ms of renderer time. That is RealityKit transform
+  writes plus the instance-slot writes for the span's handful of fixtures, and it does not depend on
+  document size.
+- **Focus-point drags:** about 0.05 ms per sample, because roughly 25 fixtures re-aim.
 
 ## Instancing and level of detail (probe)
 
@@ -194,12 +280,25 @@ the current entity rendering.
 - **Instancing is justified.** The picture is identical (0.000 % of pixels differ).
 - **LOD is not justified on the Mac.** Even all fixtures as boxes saves only 20–35 %, and boxes beyond the median distance save 10–17 %. On top of instancing, boxes add 11–26 %. The 73 ms mixed-10,000 baseline row in the probe is a noisy run; the matrix measured 52 ms. Re-check on device: Vision Pro draws in stereo at a higher resolution, so triangles may matter more there.
 
+
 ## What still needs Vision Pro measurements
 
-- **Frame time** at 90 Hz in the immersive space: 500, 2,000 and 10,000 objects, with and without `instancing`, from a standing viewpoint and from above.
-- **`MeshInstancesComponent` on visionOS 26.** Beams always use it now; products use it with `instancing`. R-06 flagged forum reports about its maturity. This environment has no visionOS runtime, so instanced rendering is verified only on macOS (offscreen renders match the entity renders pixel for pixel).
-- **Hover with `instancing`.** The `content` entity keeps its collision and `HoverEffectComponent` but has no model, so the gaze highlight probably shows nothing. Decide whether to keep instancing off, accept that, or draw a hover proxy.
+- **Frame time** at 90 Hz in the immersive space, from a standing viewpoint and from above:
+  - 500, 2,000 and 10,000 objects;
+  - with and without `instancing`.
+- **`MeshInstancesComponent` on visionOS 26.**
+  - **Beams always use it now**, with no fallback; products use it only with `instancing`.
+  - **Maturity:** R-06 flagged forum reports about it.
+  - **Verified on macOS only:** this environment has no visionOS runtime. There, offscreen renders match
+    the entity renders pixel for pixel. This is the first thing to check on device.
+- **Hover with `instancing`.** The `content` entity keeps its collision and `HoverEffectComponent` but
+  has no model, so the gaze highlight probably shows nothing. Decide whether to:
+  - keep instancing off;
+  - accept that;
+  - or draw a hover proxy.
 - **Beams without depth writes over passthrough:** how they look and how they sort.
+- **`prepare(_:)` main-thread time** on device (`DocumentPrepare` signpost against the main-thread
+  hitches around it).
 - **Build and edit times on the M2.** Mac numbers are probably 1.5–2× faster.
 - **Memory on device.** Mac `phys_footprint` is about 20 MB per 1,000 objects.
 - **Thermal throttling** during a long session at 10,000 objects.
@@ -233,15 +332,40 @@ The benchmark executable runs only on the Mac. On the headset, measure the app w
 | mixed | 2,000 | | | | | |
 | fixtureHeavy | 10,000 | | | | | |
 
+
 ## Open performance risks
 
-- **Full build is about 35 µs per object on the main actor** (10,000 objects: 0.35–0.42 s). Entity creation can't leave the main actor. Options:
-  - build in slices across frames;
-  - build only what is near the camera first;
-  - with instancing, skip content entities for nodes nobody can pick.
-- **Imports through `apply` still build meshes on the main thread** unless the app awaits `prepare(newDocument)` before applying the import command.
-- **Mesh-table edits** still rebuild every node that uses a changed mesh. A big venue replacement rebuilds its collision asynchronously, as before.
-- **Symbol content is not instanced.** Instances clone a template's entities, so a document made mostly of symbol instances keeps one entity per part.
+- **Beams depend on `MeshInstancesComponent` with no fallback.** If it misbehaves on visionOS 26, no
+  beams are drawn. A fallback is cheap to add: one merged mesh per bucket, rebuilt only when that
+  bucket's slots change.
+- **Device frame time is unknown.** On the Mac, 10,000 objects without instancing miss 90 Hz by about
+  5×. On device, assume `instancing` is required above about 1,000 objects until it is measured.
+  Instancing is off by default because of the hover question above.
+- **Full build is about 35–45 µs per object on the main actor** (330–460 ms at 10,000 objects).
+  - **The constraint:** entity creation can't leave the main actor.
+  - **Options:**
+    - build in slices across frames;
+    - build what is near the camera first;
+    - with instancing, skip content entities for nodes nobody can pick.
+- **Imports through `apply` still build meshes on the main thread** unless the app awaits
+  `prepare(newDocument)` before applying the import command.
+- **Mesh-table edits** still rebuild every node that uses a changed mesh. A big venue replacement
+  rebuilds its collision asynchronously, as before.
+- **Symbol content is not instanced.** Instances clone a template's entities, so a document made mostly
+  of symbol instances keeps one entity per part.
 - **Beams of fixtures inside symbols are still not drawn** (an F-07 limitation).
-- **A class colour edit rebuilds every member's content.** Each rebuild creates one product spec and mesh per new accent colour. This is fine for colours, but not for a per-node continuous parameter drag (for example, a width drag at 10,000 nodes).
-- **Device frame time is unknown.** On the Mac, 10,000 objects without instancing already miss 90 Hz by 5×. On device, assume `instancing` is required above about 1,000 objects until it is measured.
+- **A class colour edit rebuilds every member's content.** Each rebuild creates one product spec and
+  mesh per new accent colour. This is fine for colours, but not for a per-node continuous parameter drag
+  such as a width drag at 10,000 nodes.
+
+## Behaviour and API changes from F-10
+
+- **Beams no longer write depth.** Overlapping cones now blend the same way whatever order they are
+  drawn in. Before, the result depended on draw order and was not stable under partial updates.
+  Solid objects still hide beams behind them.
+- **`DocumentRenderer.document` was removed.** Holding the document is what caused the copy-on-write.
+  `isLoaded` replaces its use as a "has loaded" check; callers that need the document read it from the
+  store.
+- **Test rewrite:** the F-07 test `beamsAreMergedPerColour` became `beamsAreInstancedPerColour`.
+- **New API:** `RenderOptions.instancing` (off by default), `prepare(_:)`, `instancedNodeCount`, and
+  the statistics `lastUpdateKeyChecks` and `lastUpdateBeamNodes`.
