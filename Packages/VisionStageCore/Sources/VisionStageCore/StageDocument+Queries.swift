@@ -3,12 +3,15 @@ import Foundation
 extension StageDocument {
     // MARK: - Tree
 
-    /// The node and all its descendants, in pre-order.
+    /// The node and all its descendants, in pre-order. Each node appears once, so a corrupt
+    /// (cyclic) child list read from a file cannot make this loop forever.
     public func subtreeIDs(of id: NodeID) -> [NodeID] {
         guard nodes.contains(id) else { return [] }
         var result: [NodeID] = []
+        var visited = Set<NodeID>()
         var stack = [id]
         while let current = stack.popLast() {
+            guard visited.insert(current).inserted else { continue }
             result.append(current)
             if let children = nodes[current]?.childIDs { stack.append(contentsOf: children.reversed()) }
         }

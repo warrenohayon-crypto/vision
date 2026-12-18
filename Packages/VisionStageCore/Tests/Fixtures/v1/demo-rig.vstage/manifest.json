@@ -1,0 +1,35 @@
+{
+  "appVersion" : "fixture",
+  "document" : "document.json",
+  "format" : "com.weprods.visionstage.package",
+  "formatVersion" : 1,
+  "gdtf" : [
+    {
+      "byteCount" : 34,
+      "crc32" : "c5a61054",
+      "name" : "Generic@Generic_Spot@1.0.gdtf",
+      "path" : "gdtf/Generic@Generic_Spot@1.0.gdtf"
+    },
+    {
+      "byteCount" : 34,
+      "crc32" : "2bc88127",
+      "name" : "Generic@Generic_Wash@1.0.gdtf",
+      "path" : "gdtf/Generic@Generic_Wash@1.0.gdtf"
+    }
+  ],
+  "meshes" : [
+    {
+      "byteCount" : 1000,
+      "crc32" : "bf1a41e3",
+      "name" : "00000000-0000-4000-8000-00000000000E",
+      "path" : "meshes/00000000-0000-4000-8000-00000000000E.vsmesh"
+    }
+  ],
+  "textures" : [
+
+  ],
+  "units" : {
+    "displayPrecision" : 0,
+    "displayUnit" : "mm"
+  }
+}
