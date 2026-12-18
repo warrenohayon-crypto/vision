@@ -1,0 +1,1 @@
+../../../VisionStage/Document/StageEditor+Commands.swift

@@ -33,17 +33,21 @@ emit VisionStageCore "$ROOT/Packages/VisionStageCore/Sources/VisionStageCore"
 # VisionStageMeshImport links GLTFKit2 and Assimp from its git-ignored Vendor/ when they were
 # fetched (Packages/VisionStageMeshImport/scripts/); without them it type-checks Model I/O only.
 MESH="$ROOT/Packages/VisionStageMeshImport"
+app_flags=()  # importing VisionStageMeshImport needs its binary modules' search paths too
 if [ -d "$MESH/Sources/VisionStageMeshImport" ]; then
   mesh_flags=()
   if [ -d "$MESH/Vendor/GLTFKit2.xcframework/xros-arm64_x86_64-simulator" ]; then
     mesh_flags+=(-D VS_HAS_GLTFKIT2 -F "$MESH/Vendor/GLTFKit2.xcframework/xros-arm64_x86_64-simulator")
+    app_flags+=(-F "$MESH/Vendor/GLTFKit2.xcframework/xros-arm64_x86_64-simulator")
   fi
   if [ -d "$MESH/Vendor/Assimp.xcframework/xros-arm64-simulator/Headers" ]; then
     hdr="$MESH/Vendor/Assimp.xcframework/xros-arm64-simulator/Headers"
     mesh_flags+=(-D VS_HAS_ASSIMP -I "$hdr" -Xcc "-fmodule-map-file=$hdr/module.modulemap")
+    app_flags+=(-I "$hdr" -Xcc "-fmodule-map-file=$hdr/module.modulemap")
   fi
   emit VisionStageMeshImport "$MESH/Sources/VisionStageMeshImport" "${mesh_flags[@]+"${mesh_flags[@]}"}"
 fi
 
 xcrun -sdk xrsimulator swiftc -typecheck -target "$TARGET" -sdk "$SDK" \
-  -default-isolation MainActor -I "$OUT" $(find "$ROOT/VisionStage" -name "*.swift")
+  -default-isolation MainActor -I "$OUT" "${app_flags[@]+"${app_flags[@]}"}" \
+  $(find "$ROOT/VisionStage" -name "*.swift")
