@@ -69,11 +69,14 @@ public struct GDTFFixtureType: Identifiable, Sendable, Equatable, Codable {
     /// File name, e.g. `Robe@Robin_MegaPointe@v1.2.gdtf` (MVR `GDTFSpec`).
     public var fileName: String
     public var modes: [Mode]
+    /// Geometry tree, beams, models, per-break footprints and physical data from the GDTF, when
+    /// the importer could read the file (I-02). Optional, so older documents decode unchanged.
+    public var details: GDTFFixtureDetails?
 
     public init(id: FixtureTypeID = FixtureTypeID(), gdtfFixtureTypeID: UUID? = nil, revision: String? = nil, name: String,
-                manufacturer: String, fileName: String, modes: [Mode] = []) {
+                manufacturer: String, fileName: String, modes: [Mode] = [], details: GDTFFixtureDetails? = nil) {
         self.id = id; self.gdtfFixtureTypeID = gdtfFixtureTypeID; self.revision = revision; self.name = name
-        self.manufacturer = manufacturer; self.fileName = fileName; self.modes = modes
+        self.manufacturer = manufacturer; self.fileName = fileName; self.modes = modes; self.details = details
     }
 }
 

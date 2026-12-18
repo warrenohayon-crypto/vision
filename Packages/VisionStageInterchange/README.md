@@ -14,6 +14,9 @@ cd Packages/VisionStageInterchange && swift build && swift test
 | `Normalization/` | I-01 | `CoordinateConversion` (units + up-axis), `MeshRecentring`, `FragmentNormalizer`, `DocumentBounds`, `DeterministicID`, `ImportFinisher` |
 | `Merge/` | I-01 | `ImportMergeCommand`: puts a fragment into a document as one undo step; re-import updates in place |
 | `Shared/Zip/` | I-01 | `ZipArchive` (read, STORE + DEFLATE, CRC-checked) and `ZipWriter`, lifted from the R-01 spike |
+| `Shared/GLB/` | I-02 | `MeshAsset`: a small pure-Swift glTF/GLB reader for meshes inside archives (node transforms baked); `EmbeddedMeshDecoder` hook for other mesh formats |
+| `Shared/XML/` | I-02 | Tiny DOM on `XMLParser` (external entities off) |
+| `MVR/`, `GDTF/` | I-02 | `MVRImporter`, `GDTFImporter`, `GDTFReader` (shared by both), `FixtureCatalogMatcher` |
 | `MVR/`, `DXF/`, `Mesh/` … | I-02 … I-07 | One folder per format, owned by its card |
 
 ## Flow
@@ -60,13 +63,20 @@ cd Packages/VisionStageInterchange && swift build && swift test
   - Re-import restores the file's hierarchy, so nodes the user regrouped in VisionStage are moved back out.
   - Nodes deleted in the source stay in the document. Removing them needs provenance, such as a per-source tag; that is future work.
 
+## MVR and GDTF (I-02)
+
+- **Register:** `FormatRegistry(importers: [MVRImporter(), GDTFImporter(), …])`. Both take the `ProductCatalog` (default `.bundled`) and optional `meshDecoders` by extension.
+- **Mapping:** see the doc comment on `MVRImporter`. Layers, classes, positions, symdefs and nodes keep their MVR UUIDs; truss, support, video screen and projector become parametric objects with the file's geometry; elements not interpreted stay as XML in `foreignData["mvr.<Element>"]`.
+- **Fixture types** carry `GDTFFixtureType.details` (core, optional): geometry tree with beams, models (with mesh IDs for glTF models, scaled to the model's size), footprint per DMX break, physical data.
+- **Patch:** address `0` = unpatched (skipped); a fixture with no non-zero address has `patch == nil`. Absolute addresses are read as 1-based (R-01's assumption).
+- **Format settings:** `mvr.gltfUnit` (`mm`/`cm`/`m`/`in`/`ft`) and `mvr.gltfUpAxis` (`y`/`z`) for exporters that write glTF in other units; `mvr.loadGDTFGeometry`, `mvr.matchCatalog`, `gdtf.loadGeometry`. The import options' unit and axis overrides apply to the scene, not to glTF meshes.
+- **Not yet:** 3DS meshes (reported as lost until I-06 passes a `"3ds"` decoder), textures, GDTF primitive models (`File=""`), `ChildPosition` kinematics (kept as `attachmentPoint`), `Connections`/`Protocols`/`MappingDefinition` semantics (kept as XML).
+- **Real files:** `VISIONSTAGE_MVR_SAMPLES=<folder> swift test --filter RealMVRSample` runs the opt-in checks (currently `basic_gdtf.mvr` from the spec repo). Never commit those files.
+
 ## Notes for the next cards
 
-- **I-02 (MVR/GDTF):**
-  - Use `ZipArchive` for the MVR and the nested GDTFs.
-  - MVR meshes are bytes inside the archive, but `Importer` takes a URL. I-06 should expose a data-based mesh loader (GLB, 3DS) that I-02 calls directly.
-  - Use `SourceSpace.mvrScene` for the scene, `.gltf` for GLB and `.threeDSInMVR` for 3DS (R-01 §4.4). Add a report note when the bounds suggest a 1000× unit error.
-  - If GDTF fixture types gain mesh references, extend `MeshRecentring` and `FragmentNormalizer` to cover them (today they only walk node geometry items).
+- **I-06 (3DS for MVR):** expose a data-based 3DS loader as an `EmbeddedMeshDecoder` returning a `MeshAsset` in the file's own units (3DS in MVR is mm, Z up), and pass it as `MVRImporter(meshDecoders: ["3ds": …])` and `GDTFImporter(meshDecoders:)`.
+- **I-03 (MVR export):** write `foreignData["mvr.*"]` back as XML, `GeometryItem.sourceID` as the `Symbol` UUID, symbol content node items as the `Symdef` child list. GDTF model meshes are referenced only from `GDTFFixtureType.details.models[].meshID`; `MeshRecentring` and `FragmentNormalizer` do not walk them (they are never recentred).
 - **I-04 (DXF):**
   - Map `$INSUNITS` to a `LinearUnit`. With no `$INSUNITS` (R12), pass `fileUnit: nil` so the unit is "assumed" and the dialog asks.
   - Derive IDs from handles with `DeterministicID`.
