@@ -1,0 +1,294 @@
+//
+//  SpaceRig.swift
+//  VisionStage
+//
+//  The 3D space's entities around the document renderer (card F-08, replacing the Phase 0
+//  `SceneCache`): the scaled presentation (P0-12), the in-space control's anchor, the selection
+//  label (P0-10) and the drag state (P0-09). The document itself is drawn by VisionStageRender's
+//  `DocumentRenderer`, which follows the active document's `DocumentStore`.
+//
+
+import Foundation
+import RealityKit
+import UIKit
+import os
+import VisionStageCore
+import VisionStageRender
+
+// MARK: - Timing markers
+
+/// Signposts for the device test (docs/DEVICE_TEST.md, 4.1). They appear in Instruments under
+/// Points of Interest, subsystem `WeProds.VisionStage`:
+/// - `SpaceOpen`: the RealityView's make closure, through the first document build.
+/// - `ApplyScale`: regrowing hit boxes, the outline and the label for a new display scale.
+/// The renderer adds `DocumentBuild` (a full build) and `DocumentUpdate` (one change applied),
+/// which replace the Phase 0 `SceneSync` and `ModelBuild`.
+enum StageSignpost {
+    static let signposter = OSSignposter(subsystem: "WeProds.VisionStage", category: .pointsOfInterest)
+}
+
+// MARK: - Space rig
+
+@MainActor
+final class SpaceRig {
+    /// Holds the display scale and the placement (P0-12). Add this to the RealityView content.
+    let presentation = Entity()
+    /// Stage space: real metres, Y up (RealityKit's axes), whatever the display scale. The floor
+    /// grid and the renderer's root (model space, Z up) sit here.
+    let stageRoot = Entity()
+    /// Parent of the in-space control panel. Added to the content next to `presentation` (not
+    /// under it) so the panel is never scaled.
+    let controlAnchor = Entity()
+    let renderer = DocumentRenderer()
+
+    /// Real-world metres per model metre (the presentation's scale).
+    private(set) var displayScale: Float = 1
+    /// The last placement given to `place`.
+    private(set) var placement: StagePresentation.Placement?
+
+    private weak var editor: StageEditor?
+    private var observers: [DocumentStore.ObserverToken] = []
+
+    // Selection label: one billboard label, a child of the selected node's entity so it follows
+    // drags. The renderer draws the outline.
+    private let labelPivot = Entity()
+    private var labelText: String?
+    private var labelledID: NodeID?
+    /// The selection last given to the renderer (which draws the outline even while hidden).
+    private var outlinedID: NodeID?
+
+    init() {
+        presentation.name = "presentation"
+        stageRoot.name = "stage"
+        presentation.addChild(stageRoot)
+        stageRoot.addChild(renderer.root)
+        controlAnchor.name = "controls"
+        labelPivot.name = "label"
+        labelPivot.components.set(BillboardComponent())
+    }
+
+    // MARK: Document
+
+    /// Builds `editor`'s document and follows its changes and selection until ``detach()``.
+    func attach(_ editor: StageEditor) {
+        detach()
+        self.editor = editor
+        observers.append(renderer.attach(to: editor.store))
+        // Registered after the renderer's, so it runs after the entities are updated.
+        observers.append(editor.store.addChangeObserver { [weak self] _ in self?.refreshSelection() })
+        editor.onSelectionChange = { [weak self] _ in self?.refreshSelection() }
+        refreshSelection()
+    }
+
+    func detach() {
+        guard let editor else { observers.removeAll(); return }
+        for token in observers { editor.store.removeChangeObserver(token) }
+        observers.removeAll()
+        editor.onSelectionChange = nil
+        self.editor = nil
+        renderer.setSelection([])
+        outlinedID = nil
+        labelledID = nil
+        labelPivot.removeFromParent()
+    }
+
+    /// The scene node a tapped or dragged entity belongs to.
+    func nodeID(for entity: Entity) -> NodeID? { renderer.nodeID(for: entity) }
+
+    // MARK: Placement and display scale
+
+    /// Places and scales the rig (see `StagePresentation.placement`), and moves the control panel.
+    /// Cancels a drag in progress, since the space under the user's fingers just moved.
+    func place(_ placement: StagePresentation.Placement) {
+        cancelDrag()
+        self.placement = placement
+        presentation.position = placement.position
+        presentation.orientation = StagePresentation.rotation(yaw: placement.yaw)
+        presentation.scale = SIMD3(repeating: placement.scale)
+        stageRoot.position = placement.rootOffset
+        controlAnchor.position = placement.controlPosition
+        controlAnchor.orientation = placement.controlOrientation
+        setDisplayScale(placement.scale)
+    }
+
+    /// Keeps hit targets, the outline and the label at their minimum real-world size for `scale`.
+    func setDisplayScale(_ scale: Float) {
+        guard scale > 0, scale != displayScale else { return }
+        let signposter = StageSignpost.signposter
+        let state = signposter.beginInterval("ApplyScale", id: signposter.makeSignpostID(), "1:\(Int((1 / scale).rounded()))")
+        defer { signposter.endInterval("ApplyScale", state) }
+        displayScale = scale
+        presentation.scale = SIMD3(repeating: scale)
+        renderer.setDisplayScale(scale)
+        layoutLabel()
+    }
+
+    /// The point of the rig that goes on the table (stage space): the middle of the visible
+    /// nodes' positions, on the floor.
+    func pivot() -> SIMD3<Float> {
+        guard let doc = renderer.document else { return .zero }
+        let world = doc.worldTransforms()
+        let points = doc.visibleSceneNodeIDs().compactMap { world[$0]?.translation }.map(Self.stagePoint)
+        return StagePresentation.pivot(of: points)
+    }
+
+    /// The rig's footprint in stage space: the X/Z extent of every visible node's selection box
+    /// (the physical objects, without beams), as placed now. Nil when there is nothing to show.
+    func rigFootprint() -> StagePresentation.Footprint? {
+        guard let doc = renderer.document else { return nil }
+        var corners: [SIMD2<Float>] = []
+        for id in doc.visibleSceneNodeIDs() {
+            guard let entity = renderer.entity(for: id), let b = renderer.selectionBounds(for: id), !b.isEmpty else { continue }
+            for p in Self.corners(of: b) {
+                let s = entity.convert(position: p, to: stageRoot)
+                corners.append([s.x, s.z])
+            }
+        }
+        return StagePresentation.Footprint(points: corners)
+    }
+
+    /// Model space (Z up) to stage space (Y up): the renderer root's −90° turn about X.
+    static func stagePoint(_ p: SIMD3<Double>) -> SIMD3<Float> {
+        SIMD3(Float(p.x), Float(p.z), Float(-p.y))
+    }
+
+    private static func corners(of b: BoundingBox) -> [SIMD3<Float>] {
+        var result: [SIMD3<Float>] = []
+        for x in [b.min.x, b.max.x] { for y in [b.min.y, b.max.y] { for z in [b.min.z, b.max.z] { result.append([x, y, z]) } } }
+        return result
+    }
+
+    // MARK: Selection
+
+    /// Label font size, in metres at 1:1.
+    static let labelFontSize: CGFloat = 0.1
+    /// Gap between the top of the selected object and the label's centre, in metres at 1:1 (it
+    /// grows with the label).
+    private static let labelLift: Float = 0.15
+
+    /// Draws the outline and moves the label to the editor's selection; called on every change.
+    private func refreshSelection() {
+        guard let editor else { return }
+        let doc = editor.store.document
+        let id = editor.selectedID.flatMap { doc.isInScene($0) ? $0 : nil }
+        if id != outlinedID {
+            renderer.setSelection(id.map { [$0] } ?? [])
+            outlinedID = id
+        }
+        guard let id, let node = doc.node(id), let entity = renderer.entity(for: id) else {
+            labelPivot.removeFromParent()
+            labelledID = nil
+            return
+        }
+        labelledID = id
+        if labelPivot.parent !== entity { entity.addChild(labelPivot) }
+        let text = node.name.isEmpty ? node.kind.tag.displayName : node.name
+        if text != labelText {
+            rebuildLabel(text)
+            labelText = text
+        }
+        layoutLabel()
+    }
+
+    /// Puts the label above the selected object, facing the viewer at a readable size.
+    private func layoutLabel() {
+        guard let id = labelledID, let entity = renderer.entity(for: id) else { return }
+        let k = StagePresentation.labelScale(fontSize: Float(Self.labelFontSize), scale: displayScale)
+        var top: SIMD3<Float>
+        if let b = renderer.selectionBounds(for: id), !b.isEmpty {
+            let points = Self.corners(of: b).map { entity.convert(position: $0, to: stageRoot) }
+            let lo = points.reduce(points[0], simd_min), hi = points.reduce(points[0], simd_max)
+            top = [(lo.x + hi.x) / 2, hi.y, (lo.z + hi.z) / 2]
+        } else {
+            top = entity.convert(position: .zero, to: stageRoot)
+        }
+        top.y += Self.labelLift * k
+        labelPivot.setPosition(top, relativeTo: stageRoot)
+        labelPivot.setScale(SIMD3(repeating: k), relativeTo: stageRoot)
+    }
+
+    /// Centred white text on a dark backing; the parent faces the viewer.
+    private func rebuildLabel(_ text: String) {
+        labelPivot.children.removeAll()
+        let label = ModelEntity(
+            mesh: .generateText(text, extrusionDepth: 0.001,
+                                font: .systemFont(ofSize: Self.labelFontSize, weight: .semibold),
+                                alignment: .center),
+            materials: [UnlitMaterial(color: .white)]
+        )
+        let b = label.visualBounds(relativeTo: nil)
+        label.position = [-b.center.x, -b.center.y, 0.002]
+        let pad: Float = 0.04
+        let backing = ModelEntity(
+            mesh: .generatePlane(width: b.extents.x + 2 * pad, height: b.extents.y + 2 * pad,
+                                 cornerRadius: (b.extents.y + 2 * pad) / 2),
+            materials: [UnlitMaterial(color: UIColor(white: 0, alpha: 0.6))]
+        )
+        labelPivot.addChild(backing)
+        labelPivot.addChild(label)
+    }
+
+    // MARK: Dragging (P0-09)
+
+    /// The node being dragged. Each sample is applied to the store under `key`, so the drag is one
+    /// undo step; the panel only catches up when it ends (see `StageEditor`).
+    struct Drag {
+        let id: NodeID
+        /// The coalescing key of this drag (one per gesture).
+        let key = UUID()
+        /// The node's local transform when the drag started.
+        let startTransform: StageTransform
+        /// The parent's world transform (nil for a scene root).
+        let parentWorld: StageTransform?
+        /// Where the pinch started, in model space.
+        let startPinch: SIMD3<Double>
+        /// The transform last sent to the store.
+        var last: StageTransform
+    }
+    private(set) var drag: Drag?
+
+    /// True if a drag of `id` that started at `startPinch` (model space) is in progress.
+    func isDragging(_ id: NodeID, startPinch: SIMD3<Double>) -> Bool {
+        drag?.id == id && drag?.startPinch == startPinch
+    }
+
+    /// Starts a drag of `id` from `startPinch` (model space), cancelling any earlier one (a safety
+    /// net: the view also cancels when the gesture resets). Refuses locked nodes. Returns false
+    /// when the node can't be dragged.
+    @discardableResult
+    func beginDrag(_ id: NodeID, startPinch: SIMD3<Double>) -> Bool {
+        cancelDrag()
+        guard let editor, !editor.isMoveLocked(id), let node = editor.store.document.node(id) else { return false }
+        let parentWorld = node.parent.nodeID.flatMap { editor.store.document.worldTransform(of: $0) }
+        drag = Drag(id: id, startTransform: node.transform, parentWorld: parentWorld, startPinch: startPinch,
+                    last: node.transform)
+        return true
+    }
+
+    /// Moves the dragged node by the pinch's X/Y offset from where it started (model space),
+    /// snapped to 10 cm; the height is kept.
+    func updateDrag(pinch: SIMD3<Double>) {
+        guard var d = drag, let editor else { return }
+        let offset = TransformEditing.snappedDragOffset(from: d.startPinch, to: pinch)
+        let target = TransformEditing.moved(d.startTransform, by: offset, parentWorld: d.parentWorld)
+        guard target != d.last else { return }
+        if editor.update(SetTransformsCommand.setTransform(target, of: d.id, actionName: "Déplacer"), interaction: d.key) {
+            d.last = target
+            drag = d
+        }
+    }
+
+    /// Ends the drag: one undo step.
+    func endDrag() {
+        guard let d = drag else { return }
+        drag = nil
+        editor?.endInteraction(d.key)
+    }
+
+    /// Drops the current drag and puts the node back where it was, without an undo step.
+    func cancelDrag() {
+        guard let d = drag else { return }
+        drag = nil
+        editor?.cancelInteraction(d.key)
+    }
+}

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "source": "Generated from VisionStage/ProductLibrary.swift by Packages/VisionStageCore/Tools/generate-catalog.sh. Do not edit by hand.",
+  "source": "Generated from Tools/CatalogGenerator/CatalogSource/ProductLibrary.swift by Packages/VisionStageCore/Tools/generate-catalog.sh. Do not edit by hand.",
   "units": {"depth": "m", "height": "m", "power": "W", "weight": "kg", "width": "m"},
   "products": [
     {"brand":"Robe","category":"lighting","depth":0.25,"family":"Hybride","height":0.68,"id":"robe-megapointe","model":"MegaPointe","power":670,"shape":"movingHead","specs":"Lampe 470W, beam/spot/wash, 1.8°–42°","weight":22,"width":0.41},

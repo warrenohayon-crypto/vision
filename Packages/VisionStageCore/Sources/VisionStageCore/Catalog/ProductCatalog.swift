@@ -2,7 +2,7 @@ import Foundation
 
 /// The built-in product catalog, loaded from data (card F-06).
 ///
-/// The bundled `ProductCatalog.json` is generated from the app's `VisionStage/ProductLibrary.swift`
+/// The bundled `ProductCatalog.json` is generated from `Tools/CatalogGenerator/CatalogSource/ProductLibrary.swift`
 /// by `Tools/generate-catalog.sh`, which also checks it field by field against the Swift values.
 /// Regenerate it after changing the Swift catalog; do not edit the JSON by hand.
 public struct ProductCatalog: Sendable, Equatable {

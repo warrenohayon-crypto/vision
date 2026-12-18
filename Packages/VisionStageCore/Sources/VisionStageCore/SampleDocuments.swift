@@ -154,12 +154,16 @@ public enum SampleDocuments {
 }
 
 /// Generates UUIDs 00000000-0000-4000-8000-000000000001, …002, … (valid v4 layout, deterministic).
+/// A `prefix` fills the first group, so different samples don't share IDs.
 struct DeterministicIDs {
     private var counter: UInt64 = 0
+    private let prefix: UInt32
+
+    init(prefix: UInt32 = 0) { self.prefix = prefix }
 
     mutating func nextUUID() -> UUID {
         counter += 1
-        return UUID(uuidString: String(format: "00000000-0000-4000-8000-%012llX", counter))!
+        return UUID(uuidString: String(format: "%08X-0000-4000-8000-%012llX", prefix, counter))!
     }
 
     mutating func next<Tag>() -> StageID<Tag> { StageID(nextUUID()) }

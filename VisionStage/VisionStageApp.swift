@@ -11,23 +11,28 @@ import SwiftUI
 
 @main
 struct VisionStageApp: App {
-    @StateObject private var stageModel = StageViewModel()
+    @State private var stageModel = StageViewModel()
 
     var body: some Scene {
-        // Main 2D window (control panel). A single-instance `Window`, so
-        // `openWindow(id: "main")` from the 3D space reopens it if it was
-        // closed and just brings it forward if it is open.
-        Window("Stage Vision", id: "main") {
-            ContentView()
-                .environmentObject(stageModel)
+        // One window (control panel) per open `.vstage` document (Files and iCloud Drive).
+        DocumentGroup(newDocument: { StageFileDocument.empty() }) { configuration in
+            ContentView(document: configuration.document)
+                .environment(stageModel)
         }
-        .windowStyle(.automatic)
         .defaultSize(width: 900, height: 600)
 
-        // 3D immersive space for the stage
+        // The document browser's launch screen: a blank document or the demo rig.
+        DocumentGroupLaunchScene("Stage Vision") {
+            NewDocumentButton("Nouveau document")
+            NewDocumentButton("Nouveau depuis le rig de démo", for: StageFileDocument.self) {
+                try StageFileDocument.demo()
+            }
+        }
+
+        // 3D immersive space for the stage of the active document
         ImmersiveSpace(id: StageViewModel.immersiveSpaceID) {
-            StageImmersiveView()
-                .environmentObject(stageModel)
+            ImmersiveSpaceRoot()
+                .environment(stageModel)
                 // Keep the toolbar button in sync even when the space is
                 // closed by the system (e.g. Digital Crown) rather than the button.
                 .onAppear { stageModel.isImmersiveSpaceOpen = true }

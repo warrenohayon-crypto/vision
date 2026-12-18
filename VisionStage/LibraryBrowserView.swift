@@ -6,20 +6,23 @@
 //
 
 import SwiftUI
+import VisionStageCore
 
 struct LibraryBrowserView: View {
-    @EnvironmentObject var model: StageViewModel
+    let editor: StageEditor
     @Environment(\.dismiss) private var dismiss
 
-    @State private var category: LibraryCategory? = nil
+    private let catalog = ProductCatalog.bundled
+
+    @State private var category: CatalogCategory? = nil
     @State private var brand: String? = nil
     @State private var search = ""
     @State private var showCustom = false
     @State private var lastAdded: String?
 
-    private var results: [LibraryProduct] {
+    private var results: [CatalogProduct] {
         let q = search.trimmingCharacters(in: .whitespaces).lowercased()
-        return ProductLibrary.all.filter { p in
+        return catalog.products.filter { p in
             (category == nil || p.category == category) &&
             (brand == nil || p.brand == brand) &&
             (q.isEmpty || "\(p.brand) \(p.model) \(p.family) \(p.specs)".lowercased().contains(q))
@@ -27,9 +30,9 @@ struct LibraryBrowserView: View {
     }
 
     /// Results grouped by family, keeping catalog order.
-    private var groups: [(family: String, items: [LibraryProduct])] {
+    private var groups: [(family: String, items: [CatalogProduct])] {
         var order: [String] = []
-        var dict: [String: [LibraryProduct]] = [:]
+        var dict: [String: [CatalogProduct]] = [:]
         for p in results {
             let key = category == nil ? "\(p.category.displayName) · \(p.family)" : p.family
             if dict[key] == nil { order.append(key) }
@@ -60,9 +63,9 @@ struct LibraryBrowserView: View {
                     }
                 }
             }
-            .navigationTitle("Bibliothèque (\(results.count) / \(ProductLibrary.all.count))")
+            .navigationTitle("Bibliothèque (\(results.count) / \(catalog.products.count))")
             .searchable(text: $search, prompt: "Marque, modèle, type… (ex. Robe, K2, wash)")
-            .navigationDestination(for: LibraryProduct.self) { product in
+            .navigationDestination(for: CatalogProduct.self) { product in
                 ProductDetailView(product: product) { qty in add(product, quantity: qty) }
             }
             .toolbar {
@@ -90,7 +93,7 @@ struct LibraryBrowserView: View {
                 }
             }
             .sheet(isPresented: $showCustom) {
-                AddElementSheet()
+                AddElementSheet(editor: editor)
             }
         }
         .frame(minWidth: 900, minHeight: 650)
@@ -99,11 +102,11 @@ struct LibraryBrowserView: View {
     private var categoryBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                chip("Tout", icon: "square.grid.2x2", count: ProductLibrary.all.count, selected: category == nil) {
+                chip("Tout", icon: "square.grid.2x2", count: catalog.products.count, selected: category == nil) {
                     category = nil; brand = nil
                 }
-                ForEach(LibraryCategory.allCases) { c in
-                    chip(c.displayName, icon: c.icon, count: ProductLibrary.count(in: c), selected: category == c) {
+                ForEach(CatalogCategory.allCases) { c in
+                    chip(c.displayName, icon: c.icon, count: catalog.products(in: c).count, selected: category == c) {
                         category = c; brand = nil
                     }
                 }
@@ -130,7 +133,7 @@ struct LibraryBrowserView: View {
         Menu {
             Button("Toutes les marques") { brand = nil }
             Divider()
-            ForEach(ProductLibrary.brands(in: category), id: \.self) { b in
+            ForEach(catalog.brands(in: category), id: \.self) { b in
                 Button {
                     brand = b
                 } label: {
@@ -142,8 +145,8 @@ struct LibraryBrowserView: View {
         }
     }
 
-    private func add(_ product: LibraryProduct, quantity: Int? = nil) {
-        model.addProduct(product, quantity: quantity)
+    private func add(_ product: CatalogProduct, quantity: Int? = nil) {
+        editor.addProduct(product, quantity: quantity)
         withAnimation { lastAdded = product.displayName }
         Task {
             try? await Task.sleep(for: .seconds(2))
@@ -155,7 +158,7 @@ struct LibraryBrowserView: View {
 // MARK: - Row
 
 struct ProductRow: View {
-    let product: LibraryProduct
+    let product: CatalogProduct
     let onAdd: () -> Void
 
     var body: some View {
@@ -193,11 +196,11 @@ struct ProductRow: View {
 // MARK: - Product detail
 
 struct ProductDetailView: View {
-    let product: LibraryProduct
+    let product: CatalogProduct
     let onAdd: (Int?) -> Void
     @State private var quantity = 1
 
-    private var isStackable: Bool { product.shape == .lineArrayBox || product.shape == .subwoofer }
+    private var isStackable: Bool { product.isStackable }
 
     var body: some View {
         Form {
