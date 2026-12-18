@@ -46,6 +46,9 @@ final class SceneCache {
         /// The builder's hit boxes, so the collision can be regrown when
         /// the display scale changes.
         var hit: StageEntityBuilder.HitShape
+        /// The element's position in the model at the last sync, where a
+        /// cancelled drag puts the entity back.
+        var modelPosition: SIMD3<Float>
     }
 
     /// Real-world metres per model metre (the presentation's scale).
@@ -123,10 +126,11 @@ final class SceneCache {
                 let bounds = StageEntityBuilder.selectionBounds(for: element, container: entity)
                 root.addChild(entity)
                 let entry = Entry(signature: sig, entity: entity, selectionBounds: bounds,
-                                  hit: built.hit)
+                                  hit: built.hit, modelPosition: element.position)
                 entries[element.id] = entry
                 if displayScale != 1 { applyHitSize(entry) }
             }
+            entries[element.id]?.modelPosition = element.position
             // The dragged entity is moved directly; don't snap it back to the
             // model's (stale) position if something else changes mid-drag.
             if let drag, drag.id == element.id {
@@ -281,18 +285,21 @@ final class SceneCache {
     }
 
     /// Starts a drag of `id` from `startPinch`, discarding any earlier drag
-    /// (SwiftUI doesn't call `onEnded` when a gesture is cancelled).
+    /// (a safety net: the view also cancels when the gesture resets).
     func beginDrag(_ id: UUID, from position: SIMD3<Float>, startPinch: SIMD3<Float>) {
         cancelDrag()
         guard entries[id] != nil else { return }
         drag = Drag(id: id, startPosition: position, startPinch: startPinch, position: position)
     }
 
-    /// Drops the current drag and puts its entity back where it started.
+    /// Drops the current drag and puts its entity back at the element's
+    /// current model position (which may have changed since the drag began).
     func cancelDrag() {
         guard let d = drag else { return }
         drag = nil
-        moveEntity(d.id, to: d.startPosition)
+        if let position = entries[d.id]?.modelPosition {
+            moveEntity(d.id, to: position)
+        }
     }
 
     /// Moves the dragged entity to follow the pinch, without touching the model.

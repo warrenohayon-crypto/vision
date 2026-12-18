@@ -13,8 +13,13 @@ import UIKit
 
 struct StageImmersiveView: View {
     @EnvironmentObject var model: StageViewModel
-    @State private var scene = SceneCache()
-    @State private var head = HeadTracker()
+    /// Built once for the life of the view (not on every view init).
+    @StateObject private var space = SpaceObjects()
+    private var scene: SceneCache { space.scene }
+    private var head: HeadTracker { space.head }
+    /// True while a drag gesture is in progress. SwiftUI resets it when the
+    /// gesture ends *or is cancelled*; `onEnded` only runs on a normal end.
+    @GestureState private var isDragGestureActive = false
     /// Where the user was when the model was last placed (see Recenter).
     @State private var pose = StagePresentation.Pose.origin
 
@@ -54,6 +59,7 @@ struct StageImmersiveView: View {
         // doesn't jump), and the model is written once, on release.
         // Root space is real metres at every display scale.
         .gesture(DragGesture().targetedToAnyEntity()
+            .updating($isDragGestureActive) { _, active, _ in active = true }
             .onChanged { value in
                 guard let id = scene.elementID(for: value.entity) else { return }
                 let start = value.convert(value.startLocation3D, from: .local, to: scene.root)
@@ -72,6 +78,12 @@ struct StageImmersiveView: View {
                 element.position.z = drag.position.z
                 model.updateElement(element)
             })
+        .onChange(of: isDragGestureActive) { _, active in
+            // A cancelled gesture never reaches onEnded: put the entity back
+            // at its model position. After a normal end, the drag is already
+            // cleared and this does nothing.
+            if !active { scene.cancelDrag() }
+        }
         .onChange(of: model.displayScale) {
             // Use where the user is now: they may have walked since the last placement.
             pose = head.currentPose(fallbackYaw: pose.yaw) ?? pose
@@ -120,6 +132,14 @@ struct StageImmersiveView: View {
             }
         }
     }
+}
+
+/// The 3D view's long-lived objects (the scene and the ARKit session),
+/// held by `@StateObject` so they're created once, not on each view init.
+@MainActor
+final class SpaceObjects: ObservableObject {
+    let scene = SceneCache()
+    let head = HeadTracker()
 }
 
 // MARK: - Control inside the space
