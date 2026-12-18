@@ -21,8 +21,36 @@ enum StageEntityBuilder {
             spec = ProductModelFactory.defaultSpec(for: element.type, accent: accent)
         }
         spec.quantity = element.quantity
-        spec.elevated = element.position.y > hangHeight
+        spec.elevated = isHung(element, shape: spec.shape)
         return spec
+    }
+
+    /// Light fixtures that are rigged upside-down when flown. Followspots,
+    /// hazers and anything shaped like a console or a box stay upright.
+    static let hangableShapes: Set<ProductShape> = [
+        .movingHead, .movingHeadWash, .movingBar, .parCan, .ledPar, .ledBatten,
+        .strobe, .blinder, .profileSpot, .fresnel, .laser, .tube, .panel,
+    ]
+
+    /// Whether the element hangs under the rig (vs stands on a floor, deck or riser).
+    static func isHung(_ element: StageElement, shape: ProductShape) -> Bool {
+        switch element.mounting {
+        case .hung:     return true
+        case .standing: return false
+        case .auto:
+            guard element.position.y > hangHeight else { return false }
+            // Up high, light fixtures hang only if their shape can be hung;
+            // other things (line arrays, hoists, trusses) keep today's rule.
+            return element.type != .lighting || hangableShapes.contains(shape)
+        }
+    }
+
+    /// Whether the model is turned upside-down: anything set to `.hung`
+    /// (a ceiling-mounted projector, say), and light fixtures hung by `.auto`.
+    /// Line arrays have their own hung layout and are never flipped.
+    static func isFlipped(_ element: StageElement, spec: ModelSpec) -> Bool {
+        spec.elevated && spec.shape != .lineArrayBox
+            && (element.mounting == .hung || element.type == .lighting)
     }
 
     static func makeEntity(for element: StageElement) -> Entity {
@@ -33,7 +61,7 @@ enum StageEntityBuilder {
         let model = ProductModelFactory.makeModel(spec)
         model.scale = SIMD3(repeating: element.scale)
         // Hang light fixtures upside-down under the rig.
-        if spec.elevated && element.type == .lighting && spec.shape != .followspot {
+        if isFlipped(element, spec: spec) {
             model.orientation = simd_quatf(angle: .pi, axis: [1, 0, 0])
         }
         container.addChild(model)
@@ -146,7 +174,7 @@ enum StageEntityBuilder {
     private static func hitCenter(_ bounds: BoundingBox, element: StageElement, spec: ModelSpec) -> SIMD3<Float> {
         if element.type == .lighting || element.type == .sfx {
             let h = spec.height * element.scale
-            return spec.elevated ? [0, -h / 2, 0] : [0, h / 2, 0]
+            return isFlipped(element, spec: spec) ? [0, -h / 2, 0] : [0, h / 2, 0]
         }
         return bounds.center
     }

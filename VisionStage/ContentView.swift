@@ -408,6 +408,11 @@ struct ElementDetailView: View {
                 }
                 Toggle("Actif", isOn: $element.isActive)
                 Toggle("Verrouillé (sélection seule, pas de déplacement)", isOn: $element.isLocked)
+                Picker("Montage", selection: $element.mounting) {
+                    ForEach(StageElement.Mounting.allCases, id: \.self) { m in
+                        Text(m.displayName).tag(m)
+                    }
+                }
             }
 
             Section("Position 3D") {

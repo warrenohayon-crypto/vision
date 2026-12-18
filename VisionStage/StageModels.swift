@@ -23,6 +23,8 @@ struct StageElement: Identifiable, Codable, Equatable {
     var quantity: Int = 1
     /// Locked elements can be selected but not dragged (roofs, decks, tents).
     var isLocked: Bool = false
+    /// Hung under the rig or standing on a surface. `.auto` decides from height.
+    var mounting: Mounting = .auto
 
     var product: LibraryProduct? { productID.flatMap { ProductLibrary.product(id: $0) } }
 
@@ -75,6 +77,22 @@ struct StageElement: Identifiable, Codable, Equatable {
             case .backline:   return "guitars.fill"
             case .table:      return "rectangle.fill"
             case .chair:      return "chair.lounge.fill"
+            }
+        }
+    }
+
+    enum Mounting: String, Codable, CaseIterable {
+        /// Hung if above the hang height and the shape is a hangable fixture.
+        case auto = "auto"
+        case hung = "hung"
+        case standing = "standing"
+
+        /// User-facing name (French for now). `rawValue` is the stable persisted key: never change it.
+        var displayName: String {
+            switch self {
+            case .auto:     return "Automatique"
+            case .hung:     return "Suspendu"
+            case .standing: return "Posé"
             }
         }
     }
@@ -145,6 +163,7 @@ extension StageElement {
         productID = try c.decodeIfPresent(String.self, forKey: .productID)
         quantity = try c.decodeIfPresent(Int.self, forKey: .quantity) ?? 1
         isLocked = try c.decodeIfPresent(Bool.self, forKey: .isLocked) ?? false
+        mounting = try c.decodeIfPresent(Mounting.self, forKey: .mounting) ?? .auto
     }
 }
 

@@ -220,6 +220,11 @@ final class SceneCache {
     }
 
     private func signature(of e: StageElement) -> String {
-        "\(e.productID ?? e.type.rawValue)|\(e.scale)|\(e.color.rawValue)|\(e.quantity)|\(e.position.y > StageEntityBuilder.hangHeight)"
+        // Everything the builder reads except position/rotation (set on the
+        // transform) and name (shown by the selection label). Type counts even
+        // for catalog products: the builder branches on it. `spec` gives the
+        // resolved hung state, which depends on height for `.auto`.
+        let spec = StageEntityBuilder.spec(for: e)
+        return "\(e.productID ?? "-")|\(e.type.rawValue)|\(e.mounting.rawValue)|\(spec.elevated)|\(e.scale)|\(e.color.rawValue)|\(e.quantity)"
     }
 }
