@@ -81,9 +81,15 @@ struct StageImmersiveView: View {
             })
         .onChange(of: isDragGestureActive) { _, active in
             // A cancelled gesture never reaches onEnded: put the entity back
-            // at its model position. After a normal end, the drag is already
-            // cleared and this does nothing.
-            if !active { scene.cancelDrag() }
+            // at its model position. Wait one main-actor turn first, so a
+            // normal end's onEnded runs whatever order SwiftUI uses, and
+            // cancel only if that same drag is still in progress.
+            guard !active, let pending = scene.drag else { return }
+            Task { @MainActor in
+                if scene.isDragging(pending.id, startPinch: pending.startPinch) {
+                    scene.cancelDrag()
+                }
+            }
         }
         .onChange(of: model.displayScale) {
             // Use where the user is now: they may have walked since the last placement.
