@@ -29,8 +29,8 @@ struct StageImmersiveView: View {
             content.add(scene.controlAnchor)
             scene.root.addChild(FloorGrid.make())
             if let panel = attachments.entity(for: Self.controlsID) {
-                // Turn the panel toward the user wherever they stand.
-                panel.components.set(BillboardComponent())
+                // Faces the user through `controlAnchor`'s orientation (a real
+                // transform, so taps land where the panel is drawn).
                 scene.controlAnchor.addChild(panel)
             }
             place()
@@ -73,6 +73,8 @@ struct StageImmersiveView: View {
                 model.updateElement(element)
             })
         .onChange(of: model.displayScale) {
+            // Use where the user is now: they may have walked since the last placement.
+            pose = head.currentPose(fallbackYaw: pose.yaw) ?? pose
             place()
         }
         .task {
@@ -85,7 +87,7 @@ struct StageImmersiveView: View {
                 pose = p
                 place()
             }
-            await followInWalkMode()
+            await keepControlNearUser()
         }
         .onDisappear { head.stop() }
     }
@@ -103,17 +105,18 @@ struct StageImmersiveView: View {
         place()
     }
 
-    /// In walk mode, brings the control panel back in front of the user when
-    /// they walk away from it, so they can always reach Exit and Recenter.
-    private func followInWalkMode() async {
+    /// Brings the control panel back in front of the user when they walk
+    /// away from it (the model stays), so Exit and Recenter are always in reach.
+    private func keepControlNearUser() async {
         while !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(500))
-            guard model.displayScale == .walk,
-                  let here = head.currentPose(fallbackYaw: pose.yaw) else { continue }
+            guard let here = head.currentPose(fallbackYaw: pose.yaw) else { continue }
             let control = scene.controlAnchor.position
             let gap = simd_distance(SIMD2(control.x, control.z), SIMD2(here.position.x, here.position.z))
-            if gap > StagePresentation.walkControlFollowDistance {
-                scene.controlAnchor.position = StagePresentation.controlPosition(for: .walk, pose: here)
+            if gap > StagePresentation.controlFollowDistance {
+                let mode = model.displayScale
+                scene.controlAnchor.position = StagePresentation.controlPosition(for: mode, pose: here)
+                scene.controlAnchor.orientation = StagePresentation.controlOrientation(for: mode, pose: here)
             }
         }
     }
@@ -140,10 +143,11 @@ struct StageSpaceControls: View {
             .pickerStyle(.segmented)
             HStack(spacing: 12) {
                 Button("Recentrer", systemImage: "scope", action: onRecenter)
+                // Always enabled: if the window-count signal is wrong, the
+                // worst case is a second window, not a dead button.
                 Button("Panneau", systemImage: "macwindow") {
                     openWindow(id: "main")
                 }
-                .disabled(model.isMainWindowOpen)
                 Button("Quitter", systemImage: "xmark.circle", role: .destructive) {
                     // Leave a window behind, or the app has no UI left.
                     if !model.isMainWindowOpen { openWindow(id: "main") }

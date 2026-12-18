@@ -74,6 +74,8 @@ enum StagePresentation {
         var rootOffset: SIMD3<Float>
         /// Position of the control panel, in space coordinates (not scaled).
         var controlPosition: SIMD3<Float>
+        /// Orientation of the control panel: facing the user, leaning back.
+        var controlOrientation: simd_quatf
     }
 
     /// Table modes: the rig's centre sits this far in front of the user...
@@ -85,9 +87,13 @@ enum StagePresentation {
     static let tableControlOffset: SIMD3<Float> = [0, 0.7, -0.4]
     /// Control panel in walk mode: in front of the user at about waist height.
     static let walkControlOffset: SIMD3<Float> = [0, 1.0, -0.7]
-    /// In walk mode, the control moves back in front of the user when they
-    /// are farther than this from it (metres, horizontal).
-    static let walkControlFollowDistance: Float = 1.5
+    /// The control moves back in front of the user when they are farther
+    /// than this from it (metres, horizontal).
+    static let controlFollowDistance: Float = 1.5
+    /// The control leans back by this much (radians) so it faces up toward
+    /// the user's eyes: more on the table, where it sits low.
+    static let tableControlTilt: Float = 0.6
+    static let walkControlTilt: Float = 0.3
 
     static func rotation(yaw: Float) -> simd_quatf {
         simd_quatf(angle: yaw, axis: [0, 1, 0])
@@ -128,19 +134,28 @@ enum StagePresentation {
         pose.position + rotation(yaw: pose.yaw).act(mode.isOnTable ? tableControlOffset : walkControlOffset)
     }
 
+    /// The panel's front (+Z) faces back toward the pose, tilted upward.
+    static func controlOrientation(for mode: DisplayScale, pose: Pose) -> simd_quatf {
+        let tilt = mode.isOnTable ? tableControlTilt : walkControlTilt
+        return rotation(yaw: pose.yaw) * simd_quatf(angle: -tilt, axis: [1, 0, 0])
+    }
+
     /// Table modes: the pivot lands `tableDistance` in front of the pose, at
     /// `tableHeight`, scaled. Walk mode: life size, with the rig's own origin
     /// on the pose (at the space origin, that is the placement before P0-12).
     static func placement(for mode: DisplayScale, pose: Pose, pivot: SIMD3<Float>) -> Placement {
         let control = controlPosition(for: mode, pose: pose)
+        let controlTurn = controlOrientation(for: mode, pose: pose)
         guard mode.isOnTable else {
             return Placement(position: [pose.position.x, 0, pose.position.z], yaw: pose.yaw,
-                             scale: 1, rootOffset: .zero, controlPosition: control)
+                             scale: 1, rootOffset: .zero,
+                             controlPosition: control, controlOrientation: controlTurn)
         }
         var target = pose.position + rotation(yaw: pose.yaw).act([0, 0, -tableDistance])
         target.y = tableHeight
         return Placement(position: target, yaw: pose.yaw, scale: mode.factor,
-                         rootOffset: [-pivot.x, 0, -pivot.z], controlPosition: control)
+                         rootOffset: [-pivot.x, 0, -pivot.z],
+                         controlPosition: control, controlOrientation: controlTurn)
     }
 
     /// Where a point given in root (model) space ends up in the space.

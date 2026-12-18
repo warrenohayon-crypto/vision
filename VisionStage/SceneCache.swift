@@ -152,6 +152,7 @@ final class SceneCache {
         presentation.scale = SIMD3(repeating: placement.scale)
         root.position = placement.rootOffset
         controlAnchor.position = placement.controlPosition
+        controlAnchor.orientation = placement.controlOrientation
         setDisplayScale(placement.scale)
     }
 
