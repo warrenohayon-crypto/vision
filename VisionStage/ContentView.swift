@@ -208,15 +208,44 @@ struct DetailView: View {
 struct StageOverviewView: View {
     @EnvironmentObject var model: StageViewModel
 
-    var activeCount: Int { model.elements.filter { $0.isActive }.count }
+    private var activeElements: [StageElement] { model.elements.filter { $0.isActive } }
 
-    var totalWeight: Float {
-        model.elements.reduce(0) { $0 + ($1.product?.weight ?? 0) * Float($1.quantity) }
+    var activeCount: Int { activeElements.count }
+
+    /// Weight (kg) of one active element, counting its quantity. 0 when unknown.
+    private func weight(of element: StageElement) -> Float {
+        (element.product?.weight ?? 0) * Float(element.quantity)
+    }
+
+    /// Flown load: active elements hung above `StageEntityBuilder.hangHeight`.
+    var flownWeight: Float {
+        activeElements
+            .filter { $0.position.y > StageEntityBuilder.hangHeight }
+            .reduce(0) { $0 + weight(of: $1) }
+    }
+
+    /// Ground load: active elements at or below `StageEntityBuilder.hangHeight`.
+    var groundWeight: Float {
+        activeElements
+            .filter { $0.position.y <= StageEntityBuilder.hangHeight }
+            .reduce(0) { $0 + weight(of: $1) }
     }
 
     var totalPower: Int {
-        model.elements.reduce(0) { $0 + ($1.product?.power ?? 0) * $1.quantity }
+        activeElements.reduce(0) { $0 + ($1.product?.power ?? 0) * $1.quantity }
     }
+
+    /// Active elements whose totals are unreliable: no product (generic element or
+    /// a placeholder whose product ID resolves to nothing), or a product with an
+    /// unknown weight (0). Power 0 is not counted: it also means "passive".
+    var itemsWithoutData: Int {
+        activeElements.filter { element in
+            guard let product = element.product else { return true }
+            return product.weight <= 0
+        }.count
+    }
+
+    private let statColumns = [GridItem(.adaptive(minimum: 160), spacing: 16)]
 
     var body: some View {
         ScrollView {
@@ -240,16 +269,35 @@ struct StageOverviewView: View {
                 .padding(.top, 20)
 
                 // Stats
-                HStack(spacing: 16) {
-                    StatCard(title: "Éléments", value: "\(model.elements.count)", icon: "square.3.layers.3d", color: .blue)
-                    StatCard(title: "Actifs", value: "\(activeCount)", icon: "checkmark.circle.fill", color: .green)
-                    StatCard(title: "Inactifs", value: "\(model.elements.count - activeCount)", icon: "pause.circle.fill", color: .orange)
-                    StatCard(title: "Poids total", value: String(format: "%.1f t", totalWeight / 1000), icon: "scalemass.fill", color: .gray)
-                    StatCard(title: "Puissance", value: String(format: "%.0f kW", Double(totalPower) / 1000), icon: "bolt.fill", color: .yellow)
-                    if model.eventInfo.capacity > 0 {
-                        StatCard(title: "Capacité", value: "\(model.eventInfo.capacity)", icon: "person.3.fill", color: .purple)
+                VStack(alignment: .leading, spacing: 10) {
+                    LazyVGrid(columns: statColumns, spacing: 16) {
+                        StatCard(title: "Éléments", value: "\(model.elements.count)", icon: "square.3.layers.3d", color: .blue)
+                        StatCard(title: "Actifs", value: "\(activeCount)", icon: "checkmark.circle.fill", color: .green)
+                        StatCard(title: "Inactifs", value: "\(model.elements.count - activeCount)", icon: "pause.circle.fill", color: .orange)
+                        StatCard(title: "Poids accroché", value: String(format: "%.2f t", flownWeight / 1000), icon: "arrow.up.to.line", color: .red)
+                        StatCard(title: "Poids au sol", value: String(format: "%.2f t", groundWeight / 1000), icon: "scalemass.fill", color: .gray)
+                        StatCard(title: "Puissance", value: String(format: "%.1f kW", Double(totalPower) / 1000), icon: "bolt.fill", color: .yellow)
+                        if model.eventInfo.capacity > 0 {
+                            StatCard(title: "Capacité", value: "\(model.eventInfo.capacity)", icon: "person.3.fill", color: .purple)
+                        }
                     }
+
+                    if itemsWithoutData > 0 {
+                        Label(
+                            itemsWithoutData == 1
+                                ? "1 élément sans données de poids ou de produit"
+                                : "\(itemsWithoutData) éléments sans données de poids ou de produit",
+                            systemImage: "exclamationmark.triangle.fill"
+                        )
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                    }
+
+                    Text("Totaux approximatifs, éléments actifs uniquement. Accroché = au-dessus de \(String(format: "%.1f", StageEntityBuilder.hangHeight)) m. Vérifiez toujours la fiche technique du fabricant avant toute charge ou accroche.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
+                .padding(.horizontal)
 
                 // Type breakdown
                 VStack(alignment: .leading, spacing: 12) {
