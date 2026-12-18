@@ -1,5 +1,5 @@
-// Stand-ins for the app types that `VisionStage/LibraryModels.swift` refers to, so the catalog
-// generator can compile the app's real `ProductLibrary.swift` and `LibraryModels.swift` without
+// Stand-ins for the Phase 0 app types that `CatalogSource/LibraryModels.swift` refers to, so the
+// catalog generator can compile `ProductLibrary.swift` and `LibraryModels.swift` without
 // pulling in SwiftUI/RealityKit. Only the names matter here; the generator never reads them.
 
 struct StageElement {

@@ -8,14 +8,30 @@ import RealityKit
 import ARKit
 import QuartzCore
 import UIKit
+import VisionStageCore
+import VisionStageRender
 
 // MARK: - 3D Immersive View
 
+/// The space's content: the active document's stage, rebuilt when another document takes over
+/// the space. Empty if no document is active (its window closed; the space is then dismissed).
+struct ImmersiveSpaceRoot: View {
+    @Environment(StageViewModel.self) private var model
+
+    var body: some View {
+        if let editor = model.activeEditor {
+            StageImmersiveView(editor: editor)
+                .id(ObjectIdentifier(editor))
+        }
+    }
+}
+
 struct StageImmersiveView: View {
-    @EnvironmentObject var model: StageViewModel
+    @Environment(StageViewModel.self) private var model
+    let editor: StageEditor
     /// Built once for the life of the view (not on every view init).
     @StateObject private var space = SpaceObjects()
-    private var scene: SceneCache { space.scene }
+    private var rig: SpaceRig { space.rig }
     private var head: HeadTracker { space.head }
     /// True while a drag gesture is in progress. SwiftUI resets it when the
     /// gesture ends *or is cancelled*; `onEnded` only runs on a normal end.
@@ -30,64 +46,58 @@ struct StageImmersiveView: View {
             let signposter = StageSignpost.signposter
             let openState = signposter.beginInterval("SpaceOpen", id: signposter.makeSignpostID())
             defer { signposter.endInterval("SpaceOpen", openState) }
-            content.add(scene.presentation)
-            content.add(scene.controlAnchor)
-            scene.root.addChild(FloorGrid.make())
+            content.add(rig.presentation)
+            content.add(rig.controlAnchor)
+            rig.stageRoot.addChild(FloorGrid.make())
             if let panel = attachments.entity(for: Self.controlsID) {
                 // Faces the user through `controlAnchor`'s orientation (a real
                 // transform, so taps land where the panel is drawn).
-                scene.controlAnchor.addChild(panel)
+                rig.controlAnchor.addChild(panel)
             }
-            // Sync first, so `place` knows the rig's footprint.
-            scene.sync(with: model.elements, selectedID: model.selectedID)
+            // Build first, so `place` knows the rig's footprint.
+            rig.attach(editor)
             place()
-        } update: { _, _ in
-            scene.sync(with: model.elements, selectedID: model.selectedID)
         } attachments: {
             Attachment(id: Self.controlsID) {
                 StageSpaceControls(onRecenter: recenter)
-                    .environmentObject(model)
+                    .environment(model)
             }
         }
         // Tap an element to select it in the control panel.
         .gesture(SpatialTapGesture().targetedToAnyEntity().onEnded { value in
-            if let id = scene.elementID(for: value.entity) {
-                model.selectedID = id
+            if let id = rig.nodeID(for: value.entity) {
+                editor.selectedID = id
             }
         })
-        // Drag an element across the floor. The entity follows the pinch by
-        // the X/Z offset from where the pinch started (so an off-center grab
-        // doesn't jump), and the model is written once, on release.
-        // Root space is real metres at every display scale.
+        // Drag an element across the floor. The node follows the pinch by the
+        // offset from where the pinch started (so an off-center grab doesn't
+        // jump); every sample goes to the store under the drag's key, so the
+        // whole drag is one undo step and the panel updates when you let go.
+        // The pinch is converted to model space (the renderer's root), which is
+        // real metres at every display scale.
         .gesture(DragGesture().targetedToAnyEntity()
             .updating($isDragGestureActive) { _, active, _ in active = true }
             .onChanged { value in
-                guard let id = scene.elementID(for: value.entity) else { return }
-                let start = value.convert(value.startLocation3D, from: .local, to: scene.root)
-                if !scene.isDragging(id, startPinch: start) {
-                    // Locked elements (roofs, decks, tents) can be selected but not moved.
-                    guard let element = model.elements.first(where: { $0.id == id }),
-                          !element.isLocked else { scene.cancelDrag(); return }
-                    scene.beginDrag(id, from: element.position, startPinch: start)
+                guard let id = rig.nodeID(for: value.entity) else { return }
+                let start = SIMD3<Double>(value.convert(value.startLocation3D, from: .local, to: rig.renderer.root))
+                if !rig.isDragging(id, startPinch: start) {
+                    // Locked nodes (roofs, decks, tents) can be selected but not moved.
+                    guard rig.beginDrag(id, startPinch: start) else { return }
                 }
-                scene.updateDrag(pinch: value.convert(value.location3D, from: .local, to: scene.root))
+                rig.updateDrag(pinch: SIMD3<Double>(value.convert(value.location3D, from: .local, to: rig.renderer.root)))
             }
             .onEnded { _ in
-                guard let drag = scene.endDrag(),
-                      var element = model.elements.first(where: { $0.id == drag.id }) else { return }
-                element.position.x = drag.position.x
-                element.position.z = drag.position.z
-                model.updateElement(element)
+                rig.endDrag()
             })
         .onChange(of: isDragGestureActive) { _, active in
-            // A cancelled gesture never reaches onEnded: put the entity back
-            // at its model position. Wait one main-actor turn first, so a
-            // normal end's onEnded runs whatever order SwiftUI uses, and
-            // cancel only if that same drag is still in progress.
-            guard !active, let pending = scene.drag else { return }
+            // A cancelled gesture never reaches onEnded: revert the drag. Wait
+            // one main-actor turn first, so a normal end's onEnded runs whatever
+            // order SwiftUI uses, and cancel only if that same drag is still in
+            // progress.
+            guard !active, let pending = rig.drag else { return }
             Task { @MainActor in
-                if scene.isDragging(pending.id, startPinch: pending.startPinch) {
-                    scene.cancelDrag()
+                if rig.isDragging(pending.id, startPinch: pending.startPinch) {
+                    rig.cancelDrag()
                 }
             }
         }
@@ -97,6 +107,8 @@ struct StageImmersiveView: View {
             place()
         }
         .task {
+            // Additive beams (R-06); until then they are alpha-blended.
+            await rig.renderer.prepareBeamMaterials()
             await head.run()
             // The space opens with the model placed from the space origin
             // (the floor under the user). Once head tracking reports a pose,
@@ -108,14 +120,17 @@ struct StageImmersiveView: View {
             }
             await keepControlNearUser()
         }
-        .onDisappear { head.stop() }
+        .onDisappear {
+            rig.cancelDrag()
+            rig.detach()
+            head.stop()
+        }
     }
 
     /// Places the rig for the current scale mode around `pose`.
     private func place() {
-        let pivot = StagePresentation.pivot(of: model.elements.filter(\.isActive).map(\.position))
-        scene.place(StagePresentation.placement(for: model.displayScale, pose: pose, pivot: pivot,
-                                                footprint: scene.rigFootprint()))
+        rig.place(StagePresentation.placement(for: model.displayScale, pose: pose, pivot: rig.pivot(),
+                                              footprint: rig.rigFootprint()))
     }
 
     /// Puts the model in front of the user again (the space origin if head
@@ -132,13 +147,13 @@ struct StageImmersiveView: View {
         while !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(500))
             guard let here = head.currentPose(fallbackYaw: pose.yaw) else { continue }
-            let control = scene.controlAnchor.position
+            let control = rig.controlAnchor.position
             let gap = simd_distance(SIMD2(control.x, control.z), SIMD2(here.position.x, here.position.z))
             if gap > StagePresentation.controlFollowDistance {
                 let mode = model.displayScale
-                scene.controlAnchor.position = StagePresentation.controlPosition(
-                    for: mode, pose: here, rig: scene.placement, footprint: scene.rigFootprint())
-                scene.controlAnchor.orientation = StagePresentation.controlOrientation(for: mode, pose: here)
+                rig.controlAnchor.position = StagePresentation.controlPosition(
+                    for: mode, pose: here, rig: rig.placement, footprint: rig.rigFootprint())
+                rig.controlAnchor.orientation = StagePresentation.controlOrientation(for: mode, pose: here)
             }
         }
     }
@@ -148,20 +163,20 @@ struct StageImmersiveView: View {
 /// held by `@StateObject` so they're created once, not on each view init.
 @MainActor
 final class SpaceObjects: ObservableObject {
-    let scene = SceneCache()
+    let rig = SpaceRig()
     let head = HeadTracker()
 }
 
 // MARK: - Control inside the space
 
-/// Scale, recenter, show panel and exit, floating in the 3D space.
+/// Scale, recenter and exit, floating in the 3D space.
 struct StageSpaceControls: View {
-    @EnvironmentObject var model: StageViewModel
-    @Environment(\.openWindow) private var openWindow
+    @Environment(StageViewModel.self) private var model
     @Environment(\.dismissImmersiveSpace) private var dismissImmersiveSpace
     let onRecenter: () -> Void
 
     var body: some View {
+        @Bindable var model = model
         VStack(spacing: 12) {
             Picker("Échelle", selection: $model.displayScale) {
                 ForEach(DisplayScale.allCases) { scale in
@@ -173,14 +188,9 @@ struct StageSpaceControls: View {
             .pickerStyle(.segmented)
             HStack(spacing: 12) {
                 Button("Recentrer", systemImage: "scope", action: onRecenter)
-                // "main" is a single-instance Window: opening it when it is
-                // already open just brings it forward.
-                Button("Panneau", systemImage: "macwindow") {
-                    openWindow(id: "main")
-                }
+                // The document's window stays open while the space shows it
+                // (closing it closes the space), so exiting leaves it as the UI.
                 Button("Quitter", systemImage: "xmark.circle", role: .destructive) {
-                    // Leave the panel behind, or the app has no UI left.
-                    openWindow(id: "main")
                     Task { await dismissImmersiveSpace() }
                 }
             }

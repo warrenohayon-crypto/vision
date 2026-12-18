@@ -1,0 +1,124 @@
+//
+//  StageFileDocument.swift
+//  VisionStage
+//
+//  The `.vstage` document for `DocumentGroup` (card F-08): reads and writes the package format of
+//  VisionStageCore (F-03) through a directory `FileWrapper`, and owns the document's editor.
+//
+
+import SwiftUI
+import UniformTypeIdentifiers
+import VisionStageCore
+
+extension UTType {
+    /// A VisionStage document: a `.vstage` package (a folder shown as one file). Declared as an
+    /// exported type in `Info.plist`.
+    nonisolated static let visionStageDocument = UTType(exportedAs: VStageFormat.typeIdentifier, conformingTo: .package)
+}
+
+/// One open `.vstage` document.
+///
+/// **Threads.** SwiftUI creates, reads and writes documents off the main actor, so the reading
+/// and writing parts here are `nonisolated` and work on `Sendable` values only. The editor (and
+/// its `@MainActor` `DocumentStore`) is created on the main actor the first time a view asks for
+/// it. `snapshot` hops to the main actor to copy the document; the copy is encoded in
+/// `fileWrapper(snapshot:configuration:)`, off the main actor.
+///
+/// **Edited state.** SwiftUI marks the document edited, and autosaves it, from the window's
+/// `UndoManager`; ``StageEditor`` registers each step of the store's history on it.
+nonisolated final class StageFileDocument: ReferenceFileDocument, @unchecked Sendable {
+    // @unchecked: `editorStorage` is only touched on the main actor; everything else is immutable.
+
+    static var readableContentTypes: [UTType] { [.visionStageDocument] }
+
+    /// What `fileWrapper(snapshot:configuration:)` encodes: the package (with the save time) and
+    /// the store state it came from, to mark that state saved.
+    struct Snapshot: Sendable {
+        var package: VStagePackage
+        var savePoint: DocumentStore.SavePoint
+    }
+
+    /// The package as it was opened. Its textures and GDTF files are written back on save.
+    private let opened: VStagePackage
+    /// Problems the reader found (missing files, validation issues). The document is still usable.
+    let readProblems: [VStageReadProblem]
+
+    @MainActor private var editorStorage: StageEditor?
+
+    /// The document's editor (store, selection, undo bridge). Created on first use.
+    @MainActor var editor: StageEditor {
+        if let editorStorage { return editorStorage }
+        let editor = StageEditor(document: opened.document)
+        editorStorage = editor
+        return editor
+    }
+
+    init(package: VStagePackage, readProblems: [VStageReadProblem] = []) {
+        self.opened = package
+        self.readProblems = readProblems
+    }
+
+    /// A new, empty document with one design layer.
+    static func empty() -> StageFileDocument {
+        var doc = StageDocument(info: DocumentInfo(title: "Nouvel Événement", createdAt: Date()),
+                                units: DocumentUnits(displayUnit: .meter, displayPrecision: 2))
+        doc.layers = [DesignLayer(name: StageEditor.defaultLayerName)]
+        return StageFileDocument(package: VStagePackage(document: doc))
+    }
+
+    /// A new document holding the demo rig (`SampleDocuments.festivalDemo()`).
+    static func demo() throws -> StageFileDocument {
+        StageFileDocument(package: VStagePackage(document: try SampleDocuments.festivalDemo(createdAt: Date())))
+    }
+
+    // MARK: Reading
+
+    init(configuration: ReadConfiguration) throws {
+        let contents: VStageFileContents
+        do {
+            contents = try VStageFileWrapper.contents(of: configuration.file)
+        } catch {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        let result: VStageReadResult
+        do {
+            result = try VStageReader().read(contents)
+        } catch {
+            throw CocoaError(.fileReadCorruptFile, userInfo: [NSLocalizedFailureReasonErrorKey: "\(error)"])
+        }
+        opened = result.package
+        readProblems = result.problems
+    }
+
+    // MARK: Writing
+
+    func snapshot(contentType: UTType) throws -> Snapshot {
+        if Thread.isMainThread {
+            return MainActor.assumeIsolated { makeSnapshot() }
+        }
+        return DispatchQueue.main.sync { MainActor.assumeIsolated { makeSnapshot() } }
+    }
+
+    @MainActor private func makeSnapshot() -> Snapshot {
+        var doc = editor.store.document
+        // The writer never stamps times (F-03): the save time is the app's job.
+        doc.info.modifiedAt = Date()
+        return Snapshot(package: VStagePackage(document: doc, textures: opened.textures, gdtfFiles: opened.gdtfFiles),
+                        savePoint: editor.store.savePoint)
+    }
+
+    func fileWrapper(snapshot: Snapshot, configuration: WriteConfiguration) throws -> FileWrapper {
+        let contents = try VStageWriter(appVersion: Self.appVersion).fileContents(of: snapshot.package)
+        let wrapper = VStageFileWrapper.wrapper(for: contents)
+        let savePoint = snapshot.savePoint
+        Task { @MainActor in self.editor.markSaved(at: savePoint) }
+        return wrapper
+    }
+
+    static let appVersion: String = {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "0"
+        let build = info?["CFBundleVersion"] as? String ?? "0"
+        return "\(version) (\(build))"
+    }()
+}

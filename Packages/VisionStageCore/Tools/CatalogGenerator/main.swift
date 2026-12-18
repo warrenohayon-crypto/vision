@@ -1,7 +1,7 @@
 // Catalog generator (card F-06).
 //
-// Compiled together with the app's untouched `VisionStage/ProductLibrary.swift` and
-// `VisionStage/LibraryModels.swift` (see `../generate-catalog.sh`), so it enumerates the real
+// Compiled together with the Phase 0 `CatalogSource/ProductLibrary.swift` and
+// `CatalogSource/LibraryModels.swift` (see `../generate-catalog.sh`), so it enumerates the real
 // catalog, loop-generated truss and deck variants included, instead of parsing source text.
 //
 //   CatalogGenerator write <out.json>   write the JSON, then read it back and check parity

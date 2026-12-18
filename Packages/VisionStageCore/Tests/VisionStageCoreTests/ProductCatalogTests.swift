@@ -2,9 +2,9 @@ import Foundation
 import Testing
 import VisionStageCore
 
-/// Card F-06. Field-by-field parity with the app's Swift catalog needs the app code, so it runs in
+/// Card F-06. Field-by-field parity with the Phase 0 Swift catalog needs that code, so it runs in
 /// `Tools/generate-catalog.sh` (write or `--check`); here the spot values below were copied from
-/// `VisionStage/ProductLibrary.swift`.
+/// `Tools/CatalogGenerator/CatalogSource/ProductLibrary.swift`.
 @Suite("Product catalog")
 struct ProductCatalogTests {
     let catalog = try! ProductCatalog.loadBundled()
