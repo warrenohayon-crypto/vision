@@ -95,9 +95,9 @@ enum StagePresentation {
     static let tableControlTilt: Float = 0.6
     static let walkControlTilt: Float = 0.3
     /// Table modes: the control's centre stays at least this far (real
-    /// metres, horizontal) outside the model's footprint, so the panel
-    /// (about 0.4 m wide) doesn't sit under or inside the model...
-    static let controlClearance: Float = 0.25
+    /// metres, horizontal) outside the model's footprint, so the tilted
+    /// panel (about 12 cm deep seen from above) doesn't reach under it...
+    static let controlClearance: Float = 0.15
     /// ...but never closer to the user than this. When the model is
     /// closer than that, the control slides sideways out of it instead, by
     /// at most `maxControlSideShift`.
