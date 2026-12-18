@@ -6,7 +6,7 @@ import VisionStageInterchange
 ///
 /// ```swift
 /// var registry = FormatRegistry()
-/// MeshImportLoaders.register(in: &registry)            // USD, OBJ, STL, PLY, glTF, FBX, 3DS, DAE
+/// MeshImportLoaders.register(in: &registry)            // USD, OBJ, STL, PLY, glTF, FBX, 3DS, DAE (+ I-07 exporters)
 /// let loaders = MeshImportLoaders.loaderSet            // for the MVR importer's embedded meshes
 /// ```
 public enum MeshImportLoaders {
@@ -41,9 +41,11 @@ public enum MeshImportLoaders {
         #endif
     }
 
-    /// Registers one ``MeshSceneImporter`` per loader.
+    /// Registers one ``MeshSceneImporter`` per loader, and the generic 3D exporters
+    /// (``MeshExporters``: GLB, glTF, USDZ, OBJ, STL), so the app's export picker lists them.
     public static func register(in registry: inout FormatRegistry) {
         for loader in all { registry.register(MeshSceneImporter(loader: loader)) }
+        MeshExporters.register(in: &registry)
     }
 }
 

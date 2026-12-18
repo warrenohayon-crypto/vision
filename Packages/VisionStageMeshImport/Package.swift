@@ -1,6 +1,7 @@
 // swift-tools-version: 6.2
 // VisionStageMeshImport (I-06): the mesh loaders for generic 3D import, on top of
-// VisionStageInterchange. They need things the interchange package must not depend on:
+// VisionStageInterchange. Since I-07 it also registers the generic 3D exporters (glTF, USDZ, OBJ,
+// STL) with the renderer's product geometry, which is why it depends on VisionStageRender. They need things the interchange package must not depend on:
 // - Model I/O (system framework, always available): USD, USDA, USDC, USDZ, OBJ, STL, PLY.
 // - GLTFKit2 0.5.15 (MIT, prebuilt XCFramework): glTF, GLB.
 //   `scripts/fetch-gltfkit2.sh` downloads it, checks its sha256 and puts it in `Vendor/`.
@@ -27,6 +28,9 @@ let hasAssimp = vendored("Assimp")
 
 var loaderDependencies: [Target.Dependency] = [
     .product(name: "VisionStageInterchange", package: "VisionStageInterchange"),
+    // I-07: the generic 3D exporters take the renderer's procedural product models
+    // (`ProductGeometry`, plain arrays; no RealityKit objects are created).
+    .product(name: "VisionStageRender", package: "VisionStageRender"),
 ]
 var defines: [SwiftSetting] = []
 var targets: [Target] = []
@@ -67,6 +71,7 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../VisionStageInterchange"),
+        .package(path: "../VisionStageRender"),
     ],
     targets: targets
 )
