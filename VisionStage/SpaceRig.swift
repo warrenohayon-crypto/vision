@@ -7,6 +7,8 @@
 //  label (P0-10) and the drag state (P0-09). The document itself is drawn by VisionStageRender's
 //  `DocumentRenderer`, which follows the active document's `DocumentStore`.
 //
+//  F-09: also used by the Mac and iPad window (`ViewportObjects`), unscaled and unplaced.
+//
 
 import CoreText
 import Foundation

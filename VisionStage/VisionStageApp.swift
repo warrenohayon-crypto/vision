@@ -19,7 +19,12 @@ struct VisionStageApp: App {
             ContentView(document: configuration.document)
                 .environment(stageModel)
         }
+        #if os(visionOS)
         .defaultSize(width: 900, height: 600)
+        #else
+        // Room for the scene list, the 3D or plan view and the inspector.
+        .defaultSize(width: 1400, height: 860)
+        #endif
         #if os(macOS)
         // File > New from the demo rig (the Mac has no document launch screen).
         .commands { DemoDocumentCommands() }
