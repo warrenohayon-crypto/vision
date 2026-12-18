@@ -104,6 +104,12 @@ def check_expectations(doc, expectations):
                 if d > tol:
                     problems.append(f"{handle} {entity.dxftype()}: point {q} is {d:.3g} from the curve")
                     break
+            if entity.dxftype() == "LINE":
+                # The reverse direction: a LINE that overshoots still contains every sample.
+                samples = [Vec3(q) for q in e["points"]]
+                for end in (Vec3(entity.dxf.start), Vec3(entity.dxf.end)):
+                    if min((end - q).magnitude for q in samples) > tol:
+                        problems.append(f"{handle} LINE: endpoint {tuple(end)} is not an expected point")
         elif kind == "insert":
             if entity.dxftype() == "MTEXT":
                 got = Vec3(entity.dxf.insert)
@@ -138,9 +144,12 @@ def audit(path):
     problems = [f"audit error: {err.message}" for err in auditor.errors]
     problems += [f"audit fix: {fix.message}" for fix in auditor.fixes]
     expect = path + ".expect.json"
+    checks = 0
     if os.path.exists(expect):
         with open(expect) as f:
-            problems += check_expectations(doc, json.load(f))
+            expectations = json.load(f)
+        checks = len(expectations)
+        problems += check_expectations(doc, expectations)
     counts = {}
     for e in doc.modelspace():
         counts[e.dxftype()] = counts.get(e.dxftype(), 0) + 1
@@ -150,6 +159,7 @@ def audit(path):
         "layers": len(doc.layers),
         "blocks": len([b for b in doc.blocks if not b.name.startswith("*")]),
         "entities": counts,
+        "geometry_checks": checks,
     }
     return problems, info
 

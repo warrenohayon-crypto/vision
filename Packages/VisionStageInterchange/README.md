@@ -89,6 +89,7 @@ The Model I/O, GLTFKit2 and Assimp loaders live in the sibling package `Packages
 - **I-05 (DXF export):** write `dxf.handle` back where present so AutoCAD round trips keep handles; layer-0 symbol content has `layerID == nil`.
 - **I-05 (DXF export), done:** `DXF/DXFExporter.swift`; register it with `registry.register(DXFExporter())`.
   - Writes ASCII AC1027 (AutoCAD 2013), UTF-8. Meshes become POLYFACE (one entity per mesh, split at 32767 vertices). Classes go to XDATA (`VISIONSTAGE` app ID) unless layer suffixes are asked for. Products and fixtures without geometry become one `VS_…` block per product type, holding a box and ATTDEFs (NAME, PRODUCT, MODEL, FIXTURE_ID, UNIT, PATCH, MODE).
+  - Hidden layers are written off (negative ACI), never frozen: the importer folds frozen into `isVisible`, and the model has no frozen state.
   - Settings: `dxf.unit` (`mm` by default, or `cm`/`m`/`in`/`ft`), `dxf.view` (`3d` or `plan`), `dxf.meshes` (`polyface` or `3dface`), `dxf.classLayers` and `dxf.xdata`. `foreignData["dxf.handle"]` is reused when it is free.
   - Audit: `Scripts/audit_dxf_export.py --run` exports via `swift test --filter DXFExport` and checks every file with ezdxf (`pip install ezdxf`). It fails on audit errors or fixes and checks geometry against the `.expect.json` files. Pass files or folders instead of `--run` to audit any DXF.
 - **I-06 (generic 3D), done:**
