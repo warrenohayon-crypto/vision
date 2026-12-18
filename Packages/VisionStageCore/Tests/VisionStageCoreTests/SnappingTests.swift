@@ -116,6 +116,21 @@ struct SnappingTests {
         #expect(noNaN(SnapEngine.candidates(for: .point(P(1, 1)), in: degenerate, settings: only(.intersection, tolerance: 1))))
     }
 
+    @Test func cornersAreEndpointsNotIntersections() {
+        // A polyline corner and a shared mesh vertex: endpoint only.
+        let polyline = SnapPrimitive.primitives(for: .polyline(points: [SIMD2(0, 0), SIMD2(1, 0), SIMD2(1, 1)], isClosed: false))
+        let c = SnapEngine.candidates(for: .point(P(1.01, 0.01)), in: polyline, settings: SnapSettings(tolerance: 0.1))
+        #expect(c.map(\.kind) == [.endpoint])
+        // A T-junction (end of one, middle of the other) is still an intersection.
+        let tee: [SnapPrimitive] = [.segment(P(0, 0), P(2, 0)), .segment(P(1, 0), P(1, 1))]
+        let t = SnapEngine.candidates(for: .point(P(1.01, 0.01)), in: tee, settings: only(.intersection))
+        #expect(t.count == 1 && near(t[0].point, P(1, 0)))
+        // Arcs meeting end to end.
+        let a1 = SnapArc(center: .zero, normal: P(0, 0, 1), radius: 1, startDirection: P(1, 0, 0), sweep: .pi / 2)
+        let a2 = SnapArc(center: P(0, 2), normal: P(0, 0, 1), radius: 1, startDirection: P(0, -1, 0), sweep: .pi / 2)
+        #expect(SnapEngine.candidates(for: .point(P(0, 1)), in: [.arc(a1), .arc(a2)], settings: only(.intersection)).isEmpty)
+    }
+
     @Test func segmentsThatDoNotReachEachOtherDoNotIntersect() {
         let prims: [SnapPrimitive] = [.segment(P(0, 0), P(1, 0)), .segment(P(2, -1), P(2, 1))]
         #expect(SnapEngine.candidates(for: .point(P(2, 0)), in: prims, settings: only(.intersection, tolerance: 1)).isEmpty)

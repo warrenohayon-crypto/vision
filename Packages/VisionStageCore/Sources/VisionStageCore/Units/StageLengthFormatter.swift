@@ -1,7 +1,9 @@
 import Foundation
 
-/// Formats model-space metres for display. Output never depends on the device locale, and every
-/// string it produces is accepted by ``StageLengthParser`` (round trip within half the display step).
+/// Formats model-space metres for display. Output never depends on the device locale. Every string
+/// it produces is accepted by ``matchingParser`` (round trip within half of ``quantum``); with
+/// ``DecimalMark/comma`` output such as `3,500 m`, a parser using ``StageLengthParser/DecimalMark/automatic``
+/// would report the comma as ambiguous, so parse with the matching decimal mark.
 public struct StageLengthFormatter: Sendable, Equatable {
     public enum DecimalMark: Sendable, Equatable {
         case period
@@ -71,6 +73,11 @@ public struct StageLengthFormatter: Sendable, Equatable {
         case .feetInches: LengthMath.metres(fromInches: 1) / Double(effectiveDenominator)
         default: options.unit.metres(fromValue: 1) / pow(10, Double(clampedDecimals))
         }
+    }
+
+    /// A parser that reads this formatter's output back: same unit and decimal mark.
+    public var matchingParser: StageLengthParser {
+        StageLengthParser(defaultUnit: options.unit, decimalMark: options.decimalMark == .comma ? .comma : .automatic)
     }
 
     var clampedDecimals: Int { min(max(options.decimals, 0), 12) }

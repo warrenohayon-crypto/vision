@@ -128,6 +128,18 @@ struct LengthFormatterTests {
         #expect(checked > 10_000)
     }
 
+    @Test func commaOutputNeedsTheMatchingParser() throws {
+        let formatter = StageLengthFormatter(options: .init(unit: .meter, decimals: 3, decimalMark: .comma))
+        let text = formatter.string(fromMetres: 3.5)
+        #expect(text == "3,500 m")
+        // The automatic policy cannot tell 3,500 from 3500, so it refuses…
+        #expect(throws: LengthParseError.ambiguousSeparator("3,500", position: 0)) { try StageLengthParser.metres(from: text) }
+        // …and the formatter's matching parser reads it back.
+        #expect(try formatter.matchingParser.metres(from: text) == 3.5)
+        let period = StageLengthFormatter(options: .init(unit: .feetInches, inchDenominator: 16))
+        #expect(Swift.abs(try period.matchingParser.metres(from: period.string(fromMetres: 1)) - 1) <= period.quantum / 2)
+    }
+
     /// parse → format → parse is stable: re-parsing the formatted value gives the same double.
     @Test func parseFormatParseIsStable() throws {
         let cases: [(String, DocumentUnits)] = [

@@ -55,7 +55,7 @@ public enum LengthParseError: Error, Sendable, Equatable, CustomStringConvertibl
 ///   `12' 6` (a trailing bare number after feet is inches). Typographic marks (`’ ” ′ ″`) from
 ///   smart punctuation are accepted.
 /// - A bare number (`3500`) is in the document's unit. For a feet-inches document it is
-///   **inches** by default (as in AutoCAD and Vectorworks); see ``Options/bareFeetInchesValue``.
+///   **inches** by default (as AutoCAD does with architectural units); see ``Options/bareFeetInchesValue``.
 /// - A leading `-` (or `−`) negates the whole length; a `-` between feet and inches is a separator.
 ///
 /// The decimal mark never depends on the device locale; see ``DecimalMark``.

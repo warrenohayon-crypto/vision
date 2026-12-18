@@ -95,7 +95,15 @@ public enum SnapEngine {
 
     /// Crossings between segments, arcs and curves (pairs from different primitives).
     public static func intersectionCandidates(for probe: SnapProbe, in primitives: [SnapPrimitive], settings: SnapSettings) -> [SnapCandidate] {
-        enum Piece { case line(SIMD3<Double>, SIMD3<Double>), arc(SnapArc) }
+        enum Piece {
+            case line(SIMD3<Double>, SIMD3<Double>), arc(SnapArc)
+            func hasEnd(at p: SIMD3<Double>, tolerance: Double) -> Bool {
+                switch self {
+                case let .line(a, b): return simd_distance(a, p) <= tolerance || simd_distance(b, p) <= tolerance
+                case let .arc(arc): return !arc.isFullCircle && (simd_distance(arc.startPoint, p) <= tolerance || simd_distance(arc.endPoint, p) <= tolerance)
+                }
+            }
+        }
         // Only geometry that passes within tolerance of the probe can carry an intersection within
         // tolerance, so filter first (when the tolerance is metric).
         let metric = !probe.usesAngle(settings)
@@ -127,7 +135,11 @@ public enum SnapEngine {
                     points = SnapMath.intersections(arc: a, arc: b, tolerance: tol)
                 }
                 let sources = [pieces[x].source, pieces[y].source].sorted()
-                for p in points { accept(.intersection, p, sources: sources, probe: probe, settings: settings, into: &out) }
+                // Pieces that only meet end to end (a polyline corner, a shared mesh vertex) are an
+                // endpoint, not a crossing; a T-junction (end of one, middle of the other) still counts.
+                for p in points where !(pieces[x].piece.hasEnd(at: p, tolerance: tol) && pieces[y].piece.hasEnd(at: p, tolerance: tol)) {
+                    accept(.intersection, p, sources: sources, probe: probe, settings: settings, into: &out)
+                }
             }
         }
         return out
