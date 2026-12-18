@@ -53,6 +53,8 @@ final class SceneCache {
 
     /// Real-world metres per model metre (the presentation's scale).
     private(set) var displayScale: Float = 1
+    /// The last placement given to `place`.
+    private(set) var placement: StagePresentation.Placement?
 
     // Selection: one label and one highlight, moved onto the selected
     // element's container so they follow it (drags included).
@@ -150,6 +152,7 @@ final class SceneCache {
     /// under the user's fingers just moved.
     func place(_ placement: StagePresentation.Placement) {
         cancelDrag()
+        self.placement = placement
         presentation.position = placement.position
         presentation.orientation = StagePresentation.rotation(yaw: placement.yaw)
         presentation.scale = SIMD3(repeating: placement.scale)
@@ -157,6 +160,23 @@ final class SceneCache {
         controlAnchor.position = placement.controlPosition
         controlAnchor.orientation = placement.controlOrientation
         setDisplayScale(placement.scale)
+    }
+
+    /// The rig's footprint in root space: the X/Z extent of every element's
+    /// selection box (the physical objects, without beams), as placed now.
+    /// Nil when there are no elements.
+    func rigFootprint() -> StagePresentation.Footprint? {
+        var corners: [SIMD2<Float>] = []
+        for entry in entries.values {
+            let b = entry.selectionBounds
+            for x in [b.min.x, b.max.x] {
+                for z in [b.min.z, b.max.z] {
+                    let p = entry.entity.convert(position: [x, 0, z], to: root)
+                    corners.append([p.x, p.z])
+                }
+            }
+        }
+        return StagePresentation.Footprint(points: corners)
     }
 
     /// Keeps hit targets, the selection outline and the label at their

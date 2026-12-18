@@ -38,8 +38,9 @@ struct StageImmersiveView: View {
                 // transform, so taps land where the panel is drawn).
                 scene.controlAnchor.addChild(panel)
             }
-            place()
+            // Sync first, so `place` knows the rig's footprint.
             scene.sync(with: model.elements, selectedID: model.selectedID)
+            place()
         } update: { _, _ in
             scene.sync(with: model.elements, selectedID: model.selectedID)
         } attachments: {
@@ -107,7 +108,8 @@ struct StageImmersiveView: View {
     /// Places the rig for the current scale mode around `pose`.
     private func place() {
         let pivot = StagePresentation.pivot(of: model.elements.filter(\.isActive).map(\.position))
-        scene.place(StagePresentation.placement(for: model.displayScale, pose: pose, pivot: pivot))
+        scene.place(StagePresentation.placement(for: model.displayScale, pose: pose, pivot: pivot,
+                                                footprint: scene.rigFootprint()))
     }
 
     /// Puts the model in front of the user again (the space origin if head
@@ -119,6 +121,7 @@ struct StageImmersiveView: View {
 
     /// Brings the control panel back in front of the user when they walk
     /// away from it (the model stays), so Exit and Recenter are always in reach.
+    /// On the table it lands on the user's side of the model, not inside it.
     private func keepControlNearUser() async {
         while !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(500))
@@ -127,7 +130,8 @@ struct StageImmersiveView: View {
             let gap = simd_distance(SIMD2(control.x, control.z), SIMD2(here.position.x, here.position.z))
             if gap > StagePresentation.controlFollowDistance {
                 let mode = model.displayScale
-                scene.controlAnchor.position = StagePresentation.controlPosition(for: mode, pose: here)
+                scene.controlAnchor.position = StagePresentation.controlPosition(
+                    for: mode, pose: here, rig: scene.placement, footprint: scene.rigFootprint())
                 scene.controlAnchor.orientation = StagePresentation.controlOrientation(for: mode, pose: here)
             }
         }
