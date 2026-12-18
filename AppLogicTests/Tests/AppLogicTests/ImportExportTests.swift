@@ -333,6 +333,29 @@ struct ExportFlowTests {
         #expect(!FileManager.default.fileExists(atPath: file.url.path))
     }
 
+    @Test func appRegistryOffersTheMeshExportFormats() {
+        let ids = Set(AppInterchange.registry.exportableFormats.map(\.id))
+        #expect(ids.isSuperset(of: ["mvr", "dxf", "glb", "usdz", "obj", "stl"]), "\(ids.sorted())")
+    }
+
+    @Test func objExportCarriesItsMaterialFile() async throws {
+        let (editor, _) = makeEditor(try SampleDocuments.festivalDemo())
+        let controller = ImportExportController(editor: editor)
+        let obj = try #require(controller.exportableFormats.first { $0.id == "obj" })
+        controller.beginExport()
+        controller.runExport(obj)
+        await controller.waitForTask()
+        guard case let .done(file, _) = controller.exportStage else {
+            Issue.record("expected done, got \(controller.exportStage)"); return
+        }
+        #expect(file.url.pathExtension == "obj")
+        #expect(file.companions.map(\.pathExtension) == ["mtl"])
+        let saved = try ExportedFileDocument(file: file)
+        #expect(saved.files.map(\.name) == file.allURLs.map(\.lastPathComponent))
+        controller.cancelExport()
+        #expect(!FileManager.default.fileExists(atPath: file.url.path))
+    }
+
     @Test func selectionOnlyExportsTheSelectedBranch() async throws {
         let log = ProbeLog()
         let (editor, _) = makeEditor(try SampleDocuments.festivalDemo())

@@ -17,7 +17,11 @@ nonisolated struct ExportedFile: Sendable {
     var url: URL
     var format: InterchangeFormat
     var report: ExportReport
+    /// Files written beside the main one (an OBJ's `.mtl`), in name order. They must travel with it.
+    var companions: [URL] = []
     var fileName: String { url.lastPathComponent }
+    /// The main file first, then its companions.
+    var allURLs: [URL] { [url] + companions }
 }
 
 nonisolated enum ExportPipeline {
@@ -51,7 +55,10 @@ nonisolated enum ExportPipeline {
         do {
             let report = try await registry.exportFile(document, scope: scope, to: url, format: format,
                                                        options: options, progress: progress)
-            return ExportedFile(url: url, format: format, report: report)
+            let written = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+            let companions = written.filter { $0.lastPathComponent != url.lastPathComponent }
+                .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            return ExportedFile(url: url, format: format, report: report, companions: companions)
         } catch {
             try? FileManager.default.removeItem(at: folder)
             throw error

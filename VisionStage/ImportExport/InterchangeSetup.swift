@@ -32,6 +32,8 @@ nonisolated enum AppInterchange {
         registry.register(DXFImporter())
         registry.register(MVRExporter(catalog: catalog))
         registry.register(DXFExporter(catalog: catalog))
+        // GLB, glTF, USDZ, OBJ (+MTL) and STL (I-07).
+        MeshExporters.register(in: &registry, catalog: catalog)
         return registry
     }
 

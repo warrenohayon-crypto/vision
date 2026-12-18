@@ -347,9 +347,9 @@ private struct ExportSheet: View {
                 ImportReportView(summary: summary)
                     .safeAreaInset(edge: .bottom) {
                         HStack {
-                            ShareLink(item: file.url) { Label("Partager…", systemImage: "square.and.arrow.up") }
+                            ShareLink(items: file.allURLs) { Label("Partager…", systemImage: "square.and.arrow.up") }
                             Button("Enregistrer dans Fichiers…", systemImage: "folder") {
-                                saveDocument = try? ExportedFileDocument(url: file.url)
+                                saveDocument = try? ExportedFileDocument(file: file)
                                 isSaving = saveDocument != nil
                             }
                         }
@@ -363,8 +363,10 @@ private struct ExportSheet: View {
                         }
                     }
                     .fileExporter(isPresented: $isSaving, document: saveDocument,
-                                  contentType: UTType(filenameExtension: file.url.pathExtension) ?? .data,
-                                  defaultFilename: file.fileName) { _ in }
+                                  contentType: file.companions.isEmpty
+                                      ? (UTType(filenameExtension: file.url.pathExtension) ?? .data) : .folder,
+                                  defaultFilename: file.companions.isEmpty
+                                      ? file.fileName : file.url.deletingPathExtension().lastPathComponent) { _ in }
             case .failed(let message):
                 FailureView(title: "Export impossible", message: message) { controller.cancelExport() }
             }
@@ -417,22 +419,35 @@ private struct ExportSheet: View {
     }
 }
 
-/// An exported file for the save panel (`fileExporter`).
+/// An exported file for the save panel (`fileExporter`). An export with companion files (OBJ +
+/// MTL) is saved as one folder holding all of them, so the `.mtl` stays beside the `.obj`.
 nonisolated struct ExportedFileDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [.data] }
+    static var readableContentTypes: [UTType] { [.data, .folder] }
 
-    let data: Data
+    /// File name → contents. One entry: saved as that file; several: saved as a folder.
+    let files: [(name: String, data: Data)]
 
     init(url: URL) throws {
-        data = try Data(contentsOf: url)
+        files = [(url.lastPathComponent, try Data(contentsOf: url))]
+    }
+
+    init(file: ExportedFile) throws {
+        files = try file.allURLs.map { ($0.lastPathComponent, try Data(contentsOf: $0)) }
     }
 
     init(configuration: ReadConfiguration) throws {
-        data = configuration.file.regularFileContents ?? Data()
+        files = [("", configuration.file.regularFileContents ?? Data())]
     }
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: data)
+        if files.count == 1 { return FileWrapper(regularFileWithContents: files[0].data) }
+        var children: [String: FileWrapper] = [:]
+        for file in files {
+            let wrapper = FileWrapper(regularFileWithContents: file.data)
+            wrapper.preferredFilename = file.name
+            children[file.name] = wrapper
+        }
+        return FileWrapper(directoryWithFileWrappers: children)
     }
 }
 
