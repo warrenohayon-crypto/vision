@@ -23,16 +23,18 @@ enum USDCrateMetadata {
         for _ in 0..<sectionCount {
             guard let nameBytes = reader.bytes(16), let start = reader.u64(), let size = reader.u64() else { return nil }
             let name = String(decoding: nameBytes.prefix { $0 != 0 }, as: UTF8.self)
-            sections[name] = (Int(start), Int(size))
+            guard let start = Int(exactly: start), let size = Int(exactly: size) else { return nil }
+            sections[name] = (start, size)
         }
         guard let tokensSection = sections["TOKENS"], let fieldsSection = sections["FIELDS"] else { return nil }
 
         // TOKENS: count, uncompressed size, compressed size, LZ4 data of NUL-terminated strings.
         reader.offset = tokensSection.start
         guard let tokenCount = reader.u64(), let rawSize = reader.u64(), let compressedSize = reader.u64(),
-              rawSize < 256 * 1024 * 1024, let compressed = reader.bytes(Int(compressedSize)),
+              rawSize < 256 * 1024 * 1024, let compressedCount = Int(exactly: compressedSize),
+              let compressed = reader.bytes(compressedCount),
               let raw = FastCompression.decompress(compressed, expectedSize: Int(rawSize)) else { return nil }
-        let tokens = raw.split(separator: 0, omittingEmptySubsequences: false).prefix(Int(tokenCount)).map {
+        let tokens = raw.split(separator: 0, omittingEmptySubsequences: false).prefix(Int(clamping: tokenCount)).map {
             String(decoding: $0, as: UTF8.self)
         }
 
@@ -40,7 +42,7 @@ enum USDCrateMetadata {
         reader.offset = fieldsSection.start
         guard let fieldCount = reader.u64(), fieldCount < 10_000_000,
               let indices = reader.compressedInts(count: Int(fieldCount)),
-              let repsSize = reader.u64(), let repsCompressed = reader.bytes(Int(repsSize)),
+              let repsSize = reader.u64(), let repsCount = Int(exactly: repsSize), let repsCompressed = reader.bytes(repsCount),
               let repsRaw = FastCompression.decompress(repsCompressed, expectedSize: Int(fieldCount) * 8) else { return nil }
         var reps = ByteReader(bytes: repsRaw)
 
@@ -75,7 +77,7 @@ enum USDCrateMetadata {
             return Double(Float(bitPattern: UInt32(truncatingIfNeeded: payload)))
         case (typeDouble, false):
             var r = ByteReader(bytes: file)
-            r.offset = Int(payload)
+            r.offset = Int(payload)   // 48 bits: always fits
             return r.u64().map { Double(bitPattern: $0) }
         case (typeInt, true):
             return Double(Int32(truncatingIfNeeded: payload))
@@ -96,7 +98,8 @@ private struct ByteReader {
     var offset = 0
 
     mutating func bytes(_ n: Int) -> ArraySlice<UInt8>? {
-        guard n >= 0, offset >= 0, offset + n <= bytes.count else { return nil }
+        // File-controlled sizes and offsets: compare without overflowing.
+        guard n >= 0, offset >= 0, offset <= bytes.count, n <= bytes.count - offset else { return nil }
         defer { offset += n }
         return bytes[offset..<offset + n]
     }
@@ -109,7 +112,7 @@ private struct ByteReader {
     /// `_ReadCompressedInts<uint32_t>`: compressed size, then FastCompression data holding
     /// `Usd_IntegerCompression`'s encoding.
     mutating func compressedInts(count: Int) -> [UInt32]? {
-        guard let size = u64(), let compressed = bytes(Int(size)) else { return nil }
+        guard let size = u64(), let n = Int(exactly: size), let compressed = bytes(n) else { return nil }
         // Encoded size bound: 4 (common value) + 2 bits per int + up to 4 bytes per int.
         guard let encoded = FastCompression.decompress(compressed, expectedSize: nil, limit: 4 + (count * 2 + 7) / 8 + count * 4) else { return nil }
         return IntegerCoding.decode32(encoded, count: count)

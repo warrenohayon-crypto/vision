@@ -200,6 +200,28 @@ struct UnitMetadataTests {
         let inch = USDLayerMetadata.read(data: try #require(Data(base64Encoded: Self.crateInch)))
         #expect(inch.metersPerUnit == 0.0254)
         #expect(LinearUnit.fromMetresPerUnit(0.0254) == .inch)
+        // Damaged: huge sizes and offsets must fail cleanly, not trap.
+        let good = [UInt8](try #require(Data(base64Encoded: Self.crateInch)))
+        let tocOffset = Int(good[16]) | Int(good[17]) << 8
+        for patch: [UInt8] in [Array(repeating: 0xFF, count: 8), [0xF0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x7F]] {
+            var bad = good
+            bad.replaceSubrange(16..<24, with: patch)                                       // TOC offset
+            #expect(USDLayerMetadata.read(data: Data(bad)).readable == false)
+        }
+        for section in 0..<6 {                                                               // each section's start and size
+            for field in [16, 24] {
+                var bad = good
+                let at = tocOffset + 8 + section * 32 + field
+                bad.replaceSubrange(at..<at + 8, with: Array(repeating: 0xFF, count: 8))
+                _ = USDLayerMetadata.read(data: Data(bad))
+            }
+        }
+        // Inside the TOKENS and FIELDS sections: every 8-byte window set to 0xFF.
+        for offset in stride(from: 88, to: tocOffset - 8, by: 1) {
+            var bad = good
+            bad.replaceSubrange(offset..<offset + 8, with: Array(repeating: 0xFF, count: 8))
+            _ = USDLayerMetadata.read(data: Data(bad))
+        }
         // Damaged: truncated after the header.
         let truncated = try #require(Data(base64Encoded: Self.crateInch)).prefix(120)
         #expect(USDLayerMetadata.read(data: truncated).readable == false)
