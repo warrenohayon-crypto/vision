@@ -19,7 +19,7 @@ struct VisionStageApp: App {
             ContentView()
                 .environmentObject(stageModel)
         }
-        .windowStyle(.plain)
+        .windowStyle(.automatic)
         .defaultSize(width: 900, height: 600)
 
         // 3D immersive space for the stage

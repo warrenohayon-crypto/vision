@@ -13,6 +13,8 @@ struct ContentView: View {
     @EnvironmentObject var model: StageViewModel
     @Environment(\.openImmersiveSpace) var openImmersiveSpace
     @Environment(\.dismissImmersiveSpace) var dismissImmersiveSpace
+    @State private var isTogglingImmersive = false
+    @State private var immersiveErrorMessage: String?
 
     var body: some View {
         NavigationSplitView {
@@ -57,13 +59,25 @@ struct ContentView: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Button {
+                guard !isTogglingImmersive else { return }
+                isTogglingImmersive = true
                 Task {
+                    defer { isTogglingImmersive = false }
                     if model.isImmersiveSpaceOpen {
                         await dismissImmersiveSpace()
                         model.isImmersiveSpaceOpen = false
                     } else {
-                        let result = await openImmersiveSpace(id: StageViewModel.immersiveSpaceID)
-                        model.isImmersiveSpaceOpen = (result == .opened)
+                        switch await openImmersiveSpace(id: StageViewModel.immersiveSpaceID) {
+                        case .opened:
+                            model.isImmersiveSpaceOpen = true
+                        case .userCancelled:
+                            model.isImmersiveSpaceOpen = false
+                        case .error:
+                            model.isImmersiveSpaceOpen = false
+                            immersiveErrorMessage = "Impossible d’ouvrir la vue 3D. Réessayez."
+                        @unknown default:
+                            model.isImmersiveSpaceOpen = false
+                        }
                     }
                 }
             } label: {
@@ -73,6 +87,18 @@ struct ContentView: View {
                 )
             }
             .buttonStyle(.bordered)
+            .disabled(isTogglingImmersive)
+            .alert(
+                "Vue 3D",
+                isPresented: Binding(
+                    get: { immersiveErrorMessage != nil },
+                    set: { if !$0 { immersiveErrorMessage = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(immersiveErrorMessage ?? "")
+            }
             .tint(model.isImmersiveSpaceOpen ? .red : .green)
         }
     }
