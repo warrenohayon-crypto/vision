@@ -156,3 +156,71 @@ struct DocumentSwapTests {
         #expect(!editor.store.canUndo)
     }
 }
+
+/// Review #6, #7: the import review is planned on a copy; the document can change before Apply.
+@MainActor
+@Suite("Import review vs later edits (FIX-C)")
+struct ImportReviewStalenessTests {
+    /// "Keep existing" must keep the object as it is at Apply, not as it was when planned.
+    @Test func keepExistingKeepsAnEditMadeDuringReview() async throws {
+        let (editor, undoManager) = makeEditor(try SampleDocuments.demoRig())
+        let controller = ImportExportController(editor: editor)
+        var (entries, _, _) = try await exportMVR(controller)
+        let sceneEntry = entries.removeValue(forKey: "GeneralSceneDescription.xml")
+        let scene = try #require(sceneEntry)
+        let xml = String(decoding: scene, as: UTF8.self)
+        let stripped = xml.replacingOccurrences(of: #"<Data provider="VisionStage"[\s\S]*?</Data>"#, with: "", options: .regularExpression)
+        let url = try Paths.temporaryFile("demo-elsewhere.mvr", contents: Synth.mvr(xml: stripped, files: entries))
+        let (prepared, _) = try await review(controller, url)
+        let kind: ReimportImpact.Kind = prepared.impact.count(.parametricToGeometry) > 0 ? .parametricToGeometry : .parametricParameters
+        controller.setSkipped(kind, true)
+        let id = try #require(prepared.impact.nodes[kind]?.first)
+
+        #expect(grouped(undoManager) {
+            editor.perform(EditNodeCommand(id, actionName: "Edit") { node in
+                guard case .parametric(var p) = node.kind else { return }
+                p.parameters["review.edited"] = .int(42)
+                node.kind = .parametric(p)
+            })
+        })
+        let edited = try #require(editor.store.document.node(id)?.kind)
+        #expect(grouped(undoManager) { controller.applyImport() })
+        #expect(editor.store.document.node(id)?.kind == edited, "keep existing restored the planned copy's kind")
+    }
+
+    /// A re-import that changed nothing when planned must still merge if the document changed since.
+    @Test func aStaleNoOpStillMerges() async throws {
+        let url = try Paths.temporaryFile("rig.mvr", contents: Synth.rig())
+        let (editor, undoManager) = makeEditor()
+        let controller = ImportExportController(editor: editor)
+        _ = try await review(controller, url)
+        #expect(grouped(undoManager) { controller.applyImport() })
+        controller.cancelImport()
+        let (again, _) = try await review(controller, url)
+        #expect(again.isNoOp)
+        let ids = editor.document.sceneRootIDs
+        #expect(grouped(undoManager) { editor.perform(DeleteNodesCommand(ids, actionName: "Delete")) })
+        #expect(editor.store.document.sceneRootIDs.isEmpty)
+        #expect(grouped(undoManager) { controller.applyImport() })
+        #expect(!editor.store.document.sceneRootIDs.isEmpty, "stale “no changes”: the re-import added nothing")
+    }
+
+    /// The same, with the edit made while the import runs off the main actor.
+    @Test func anEditDuringTheImportRunIsSeenAtApply() async throws {
+        let url = try Paths.temporaryFile("rig.mvr", contents: Synth.rig())
+        let (editor, undoManager) = makeEditor()
+        let controller = ImportExportController(editor: editor)
+        _ = try await review(controller, url)
+        #expect(grouped(undoManager) { controller.applyImport() })
+        controller.cancelImport()
+        controller.open(url)
+        guard case let .options(_, settings) = controller.importStage else { Issue.record("no options"); return }
+        controller.runImport(settings)
+        let ids = editor.document.sceneRootIDs
+        #expect(grouped(undoManager) { editor.perform(DeleteNodesCommand(ids, actionName: "Delete")) })
+        await controller.waitForTask()
+        guard case .review = controller.importStage else { Issue.record("no review"); return }
+        #expect(grouped(undoManager) { controller.applyImport() })
+        #expect(!editor.store.document.sceneRootIDs.isEmpty)
+    }
+}
