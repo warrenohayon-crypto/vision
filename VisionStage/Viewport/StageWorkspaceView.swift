@@ -10,6 +10,8 @@
 //    or pinch to zoom. iPad: one finger orbits, two fingers pan, pinch zooms.
 //  - Plan: drag (or scroll on a trackpad, or two fingers) to pan; mouse wheel or pinch to zoom.
 //  - Both: click or tap an object to select it (as in the scene list); tap empty space to clear.
+//  - 3D: drag the selected object to move it across the floor; a fixture pointed at a truss
+//    snaps onto it and is attached to it when released (D5-01).
 //
 
 #if !os(visionOS)
@@ -92,6 +94,13 @@ struct Stage3DView: View {
     /// Orbit, pan and pinch, combined (they can run at once on an iPad or a trackpad).
     @State private var gestures = GestureComposer<OrbitCamera>.camera
     @State private var size = CGSize(width: 1, height: 1)
+    /// What the current one-finger or mouse drag does, decided when it starts (D5-01).
+    @State private var dragRole: DragRole?
+    /// True while a drag gesture is in progress; SwiftUI resets it when the gesture ends or is
+    /// cancelled, so a cancelled object drag can be reverted.
+    @GestureState private var isDragGestureActive = false
+
+    private enum DragRole { case camera, object }
 
     private var aspect: Float { Float(size.width / max(size.height, 1)) }
 
@@ -106,14 +115,39 @@ struct Stage3DView: View {
             editor.selectedID = objects.nodeID(at: value.location, viewSize: size)
         })
         .simultaneousGesture(DragGesture(minimumDistance: 3)
+            .updating($isDragGestureActive) { _, active, _ in active = true }
             .onChanged { value in
-                // Shift or Option turns a mouse drag into a pan (Mac).
-                update(Self.panModifierHeld ? .dragPan : .orbit, total: value.translation)
+                if dragRole == nil {
+                    // A drag that starts on the selected object moves it; any other drag moves the camera.
+                    dragRole = !Self.panModifierHeld && !gestures.isActive
+                        && objects.beginObjectDrag(at: value.startLocation, viewSize: size, selected: editor.selectedID)
+                        ? .object : .camera
+                }
+                if dragRole == .object {
+                    objects.updateObjectDrag(at: value.location, viewSize: size)
+                } else {
+                    // Shift or Option turns a mouse drag into a pan (Mac).
+                    update(Self.panModifierHeld ? .dragPan : .orbit, total: value.translation)
+                }
             }
             .onEnded { _ in
-                end(.orbit)
-                end(.dragPan)
+                if dragRole == .object {
+                    objects.rig.endDrag()
+                } else {
+                    end(.orbit)
+                    end(.dragPan)
+                }
+                dragRole = nil
             })
+        .onChange(of: isDragGestureActive) { _, active in
+            // A cancelled gesture never reaches onEnded: revert an object drag still in progress.
+            guard !active, dragRole != nil else { return }
+            Task { @MainActor in
+                guard dragRole != nil else { return }
+                if dragRole == .object { objects.rig.cancelDrag() } else { end(.orbit); end(.dragPan) }
+                dragRole = nil
+            }
+        }
         .simultaneousGesture(MagnifyGesture()
             .onChanged { value in
                 // A pinch cancels a one-finger orbit begun by its first finger (see GestureComposer).

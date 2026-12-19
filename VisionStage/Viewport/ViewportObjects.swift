@@ -109,6 +109,41 @@ final class ViewportObjects: ObservableObject {
         return nil
     }
 
+    // MARK: Object drag (D5-01)
+
+    /// The ray through `point` of a 3D view of `size` points, in model space (metres, Z up).
+    func modelRay(through point: CGPoint, viewSize: CGSize) -> (origin: SIMD3<Double>, direction: SIMD3<Double>)? {
+        guard let ray = camera.ray(through: point, viewSize: viewSize) else { return nil }
+        let root = rig.renderer.root
+        let origin = root.convert(position: ray.origin, from: nil)
+        let direction = root.convert(direction: ray.direction, from: nil)
+        return (SIMD3<Double>(origin), SIMD3<Double>(direction))
+    }
+
+    /// Starts dragging the node under `point` if it is the selected one (anything else still
+    /// orbits). Returns false when nothing was picked up.
+    func beginObjectDrag(at point: CGPoint, viewSize: CGSize, selected: NodeID?) -> Bool {
+        guard let selected, let hit = hit(at: point, viewSize: viewSize), hit.id == selected,
+              let ray = modelRay(through: point, viewSize: viewSize) else { return false }
+        let start = ray.origin + Double(hit.distance) * simd_normalize(ray.direction)
+        return rig.beginDrag(selected, startPinch: start)
+    }
+
+    /// Moves the dragged node to where the cursor ray meets the horizontal plane it was picked up
+    /// at; a fixture snaps to a truss the cursor points at.
+    func updateObjectDrag(at point: CGPoint, viewSize: CGSize) {
+        guard let drag = rig.drag, let ray = modelRay(through: point, viewSize: viewSize) else { return }
+        // Where the ray meets the plane of the pick point (nil when it runs parallel or away).
+        var pinch = drag.startPinch
+        if Swift.abs(ray.direction.z) > 1e-6 {
+            let s = (drag.startPinch.z - ray.origin.z) / ray.direction.z
+            if s > 0 { pinch = ray.origin + s * ray.direction }
+        }
+        let radiansPerPoint = Double(OrbitCamera.fieldOfView) * .pi / 180 / max(Double(viewSize.height), 1)
+        rig.updateDrag(pinch: pinch, probe: .ray(origin: ray.origin, direction: ray.direction),
+                       settings: .viewport(radiansPerPoint: radiansPerPoint))
+    }
+
     // MARK: Geometry from the renderer
 
     /// The selection boxes of every visible node (the physical objects, without beams), in stage

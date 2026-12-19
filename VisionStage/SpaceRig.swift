@@ -8,6 +8,8 @@
 //  `DocumentRenderer`, which follows the active document's `DocumentStore`.
 //
 //  F-09: also used by the Mac and iPad window (`ViewportObjects`), unscaled and unplaced.
+//  D5-01: a dragged fixture snaps onto truss chords (`TrussSnapper` in the core), with the
+//  target span outlined and a guide line along the chord; it is reparented when the drag ends.
 //
 
 import CoreText
@@ -61,8 +63,14 @@ final class SpaceRig {
     private let labelPivot = Entity()
     private var labelText: String?
     private var labelledID: NodeID?
-    /// The selection last given to the renderer (which draws the outline even while hidden).
-    private var outlinedID: NodeID?
+    /// The outlines last given to the renderer (which draws them even while hidden): the
+    /// selection, plus the truss a dragged fixture is snapped to.
+    private var outlinedIDs: Set<NodeID> = []
+    /// The truss the dragged fixture is snapped to, outlined while the drag lasts (D5-01).
+    private var snapTargetID: NodeID?
+    /// The guide along the snapped chord: a thin bar and a dot at the fixture's mounting point,
+    /// in model space under the renderer's root. Built on first use; no collision or input.
+    private var snapGuide: (root: Entity, line: Entity, dot: Entity)?
 
     init() {
         presentation.name = "presentation"
@@ -93,8 +101,9 @@ final class SpaceRig {
         observers.removeAll()
         editor.onSelectionChange = nil
         self.editor = nil
+        showSnap(nil)
         renderer.setSelection([])
-        outlinedID = nil
+        outlinedIDs = []
         labelledID = nil
         labelPivot.removeFromParent()
     }
@@ -178,9 +187,10 @@ final class SpaceRig {
         guard let editor else { return }
         let doc = editor.store.document
         let id = editor.selectedID.flatMap { doc.isInScene($0) ? $0 : nil }
-        if id != outlinedID {
-            renderer.setSelection(id.map { [$0] } ?? [])
-            outlinedID = id
+        let outlined = Set([id, snapTargetID].compactMap { $0 })
+        if outlined != outlinedIDs {
+            renderer.setSelection(outlined)
+            outlinedIDs = outlined
         }
         guard let id, let node = doc.node(id), let entity = renderer.entity(for: id) else {
             labelPivot.removeFromParent()
@@ -235,7 +245,7 @@ final class SpaceRig {
         labelPivot.addChild(label)
     }
 
-    // MARK: Dragging (P0-09)
+    // MARK: Dragging (P0-09, D5-01)
 
     /// The node being dragged. Each sample is applied to the store under `key`, so the drag is one
     /// undo step; the panel only catches up when it ends (see `StageEditor`).
@@ -251,6 +261,20 @@ final class SpaceRig {
         let startPinch: SIMD3<Double>
         /// The transform last sent to the store.
         var last: StageTransform
+        /// The frame the local transform is relative to (`world = parentFrame * local`).
+        let parentFrame: StageTransform
+        /// The node's world transform when the drag started.
+        let startWorld: StageTransform
+        /// The truss spans a dragged fixture can snap to, built once (nil for other nodes).
+        let trussIndex: TrussSnapIndex?
+        let mounting: TrussMounting
+        /// Where the fixture is snapped now, if anywhere.
+        var snap: TrussSnapResult?
+        /// True once the fixture has been on a truss during this drag: only then does ending
+        /// free of any truss take it off its truss parent (unsnap).
+        var wasSnapped = false
+        /// True once a sample has been processed.
+        var hasSample = false
     }
     private(set) var drag: Drag?
 
@@ -261,23 +285,51 @@ final class SpaceRig {
 
     /// Starts a drag of `id` from `startPinch` (model space), cancelling any earlier one (a safety
     /// net: the view also cancels when the gesture resets). Refuses locked nodes. Returns false
-    /// when the node can't be dragged.
+    /// when the node can't be dragged. For a fixture, the truss spans it can snap to are indexed
+    /// here, once (D5-01).
     @discardableResult
     func beginDrag(_ id: NodeID, startPinch: SIMD3<Double>) -> Bool {
         cancelDrag()
-        guard let editor, !editor.isMoveLocked(id), let node = editor.store.document.node(id) else { return false }
-        let parentWorld = node.parent.nodeID.flatMap { editor.store.document.worldTransform(of: $0) }
+        guard let editor, !editor.isMoveLocked(id) else { return false }
+        let doc = editor.store.document
+        guard let node = doc.node(id), let frame = doc.parentFrame(of: id) else { return false }
+        let parentWorld = node.parent.nodeID.flatMap { doc.worldTransform(of: $0) }
+        let startWorld = frame * node.transform
+        var index: TrussSnapIndex?
+        if node.kind.fixture != nil {
+            let spans = TrussSnapIndex(document: doc, catalog: .bundled, excluding: Set(doc.subtreeIDs(of: id)))
+            if spans.count > 0 { index = spans }
+        }
         drag = Drag(id: id, startTransform: node.transform, parentWorld: parentWorld, startPinch: startPinch,
-                    last: node.transform)
+                    last: node.transform, parentFrame: frame, startWorld: startWorld, trussIndex: index,
+                    mounting: TrussMounting.of(node, world: startWorld, catalog: .bundled))
         return true
     }
 
     /// Moves the dragged node by the pinch's X/Y offset from where it started (model space),
-    /// snapped to 10 cm; the height is kept.
-    func updateDrag(pinch: SIMD3<Double>) {
+    /// snapped to 10 cm; the height is kept. A fixture near a truss chord snaps onto it instead:
+    /// `probe` is what looks for the truss (default: where the full 3D pinch offset would put the
+    /// fixture; at full size the view passes a ray from the head through the pinch), with
+    /// `settings` (default: the headset's, for the current display scale).
+    func updateDrag(pinch: SIMD3<Double>, probe: SnapProbe? = nil, settings: TrussSnapSettings? = nil) {
         guard var d = drag, let editor else { return }
-        let offset = TransformEditing.snappedDragOffset(from: d.startPinch, to: pinch)
-        let target = TransformEditing.moved(d.startTransform, by: offset, parentWorld: d.parentWorld)
+        d.hasSample = true
+        if let index = d.trussIndex {
+            let probe = probe ?? .point(d.startWorld.translation + (pinch - d.startPinch))
+            let settings = settings ?? .headset(displayScale: Double(displayScale))
+            d.snap = TrussSnapper.snap(probe, in: index, mounting: d.mounting, fixtureWorld: d.startWorld,
+                                       settings: settings, current: d.snap)
+            if d.snap != nil { d.wasSnapped = true }
+        }
+        let target: StageTransform
+        if let snap = d.snap {
+            target = d.parentFrame.inverse * snap.worldTransform
+        } else {
+            let offset = TransformEditing.snappedDragOffset(from: d.startPinch, to: pinch)
+            target = TransformEditing.moved(d.startTransform, by: offset, parentWorld: d.parentWorld)
+        }
+        drag = d
+        showSnap(d.snap)
         guard target != d.last else { return }
         if editor.update(SetTransformsCommand.setTransform(target, of: d.id, actionName: String(localized: "Move")), interaction: d.key) {
             d.last = target
@@ -285,10 +337,17 @@ final class SpaceRig {
         }
     }
 
-    /// Ends the drag: one undo step.
+    /// Ends the drag: one undo step. A fixture snapped to a truss becomes its child (so moving the
+    /// truss carries it); one dragged off its truss goes back to the top of the scene, where it is.
     func endDrag() {
         guard let d = drag else { return }
         drag = nil
+        showSnap(nil)
+        if let editor, d.hasSample, d.snap != nil || d.wasSnapped,
+           let settle = TrussSnapper.settleCommand(for: d.id, snap: d.snap, in: editor.store.document,
+                                                   actionName: String(localized: "Move")) {
+            editor.update(settle, interaction: d.key)
+        }
         editor?.endInteraction(d.key)
     }
 
@@ -296,6 +355,50 @@ final class SpaceRig {
     func cancelDrag() {
         guard let d = drag else { return }
         drag = nil
+        showSnap(nil)
         editor?.cancelInteraction(d.key)
+    }
+
+    // MARK: Snap feedback (D5-01)
+
+    /// Thickness of the guide line, in real-world metres.
+    private static let guideThickness: Float = 0.004
+
+    /// Outlines the snapped truss and draws the guide along its chord, or hides both.
+    private func showSnap(_ snap: TrussSnapResult?) {
+        if snap?.trussID != snapTargetID {
+            snapTargetID = snap?.trussID
+            refreshSelection()
+        }
+        guard let snap else {
+            snapGuide?.root.isEnabled = false
+            return
+        }
+        let guide = snapGuide ?? makeSnapGuide()
+        let a = SIMD3<Float>(snap.lineStart), b = SIMD3<Float>(snap.lineEnd)
+        let length = simd_distance(a, b)
+        guard length > 1e-4 else { guide.root.isEnabled = false; return }
+        let t = max(Self.guideThickness, Self.guideThickness / max(displayScale, 1e-6))
+        guide.line.position = (a + b) / 2
+        guide.line.orientation = simd_quatf(from: [1, 0, 0], to: (b - a) / length)
+        guide.line.scale = [length, t, t]
+        guide.dot.position = SIMD3<Float>(snap.point)
+        guide.dot.scale = SIMD3(repeating: 4 * t)
+        guide.root.isEnabled = true
+    }
+
+    private func makeSnapGuide() -> (root: Entity, line: Entity, dot: Entity) {
+        let root = Entity()
+        root.name = "truss snap guide"
+        let material = UnlitMaterial(color: Material.Color(red: 0.2, green: 0.85, blue: 1, alpha: 1))
+        let line = ModelEntity(mesh: .generateBox(size: 1), materials: [material])
+        let dot = ModelEntity(mesh: .generateSphere(radius: 0.5), materials: [material])
+        root.addChild(line)
+        root.addChild(dot)
+        // Model space (Z up): a child of the renderer's root, which survives rebuilds.
+        renderer.root.addChild(root)
+        let guide = (root: root, line: line as Entity, dot: dot as Entity)
+        snapGuide = guide
+        return guide
     }
 }
