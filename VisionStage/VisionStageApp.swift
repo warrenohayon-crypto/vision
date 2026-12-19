@@ -27,6 +27,7 @@ struct VisionStageApp: App {
         #endif
         .commands { ImportExportCommands() }
         .commands { PatchCommands() }
+        .commands { SheetsCommands() }
         .commands { LiveInputCommands() }
         .commands { LooksCuesCommands() }
         #if !os(visionOS)

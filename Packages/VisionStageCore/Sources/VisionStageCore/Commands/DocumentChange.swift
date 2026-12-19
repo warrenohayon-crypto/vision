@@ -29,9 +29,13 @@ public struct DocumentTables: OptionSet, Sendable, Hashable {
     /// depends on it while editing. (A high bit, so cards adding tables in parallel don't collide.)
     public static let presentation = DocumentTables(rawValue: 1 << 20)
 
+    /// Sheets, viewports and title blocks (`StageDocument.sheets`, D3-01). Nothing in the model
+    /// views depends on it. (A high bit, away from other cards' tables.)
+    public static let sheets = DocumentTables(rawValue: 1 << 24)
+
     public static let all: DocumentTables = [.info, .units, .layers, .classes, .materials, .meshes, .recordFormats,
                                              .hangingPositions, .fixtureTypes, .foreignData, .symbols, .sceneRoots,
-                                             .lighting, .presentation]
+                                             .lighting, .presentation, .sheets]
 }
 
 /// What one edit (or one undo step) did to a document, for incremental rendering and UI updates.

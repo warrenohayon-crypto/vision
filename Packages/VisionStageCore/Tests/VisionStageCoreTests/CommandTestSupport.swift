@@ -22,6 +22,7 @@ func referenceChange(from before: StageDocument, to after: StageDocument) -> Doc
     if before.sceneRootIDs != after.sceneRootIDs { change.tables.insert(.sceneRoots) }
     if before.lighting != after.lighting { change.tables.insert(.lighting) }
     if before.presentation != after.presentation { change.tables.insert(.presentation) }
+    if before.sheets != after.sheets { change.tables.insert(.sheets) }
     return change
 }
 

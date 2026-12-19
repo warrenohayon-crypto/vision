@@ -1266,6 +1266,16 @@
         }
       }
     },
+    "A sheet is a page of drawings: views of the model at a set scale, with a title block. Sheets are exported together as one PDF." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une planche est une page de dessins : des vues du modèle à une échelle donnée, avec un cartouche. Les planches sont exportées ensemble dans un seul PDF."
+          }
+        }
+      }
+    },
     "A view saves where the audience looks from, its scale and the layers and classes shown. On Vision Pro at full size it is where the viewer stands (FOH, a VIP seat); on the table it turns and zooms the model." : {
       "localizations" : {
         "fr" : {
@@ -1420,6 +1430,17 @@
         }
       }
     },
+    "Add Sheet" : {
+      "comment" : "Undo action name: a sheet (a page of drawings) was added.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une planche"
+          }
+        }
+      }
+    },
     "Add Stair Point" : {
       "localizations" : {
         "fr" : {
@@ -1459,6 +1480,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter une vue"
+          }
+        }
+      }
+    },
+    "Add Viewport" : {
+      "comment" : "Undo action name: a viewport was added to a sheet.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une fenêtre"
           }
         }
       }
@@ -1784,6 +1816,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Selon le fichier"
+          }
+        }
+      }
+    },
+    "As shown" : {
+      "comment" : "Sheet scale when its viewports have different scales.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selon vues"
           }
         }
       }
@@ -2465,6 +2508,16 @@
         }
       }
     },
+    "Choose…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir…"
+          }
+        }
+      }
+    },
     "Circle" : {
       "comment" : "Drafting tool.",
       "localizations" : {
@@ -2787,6 +2840,46 @@
         }
       }
     },
+    "Crop Centre X (m)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centre du cadrage X (m)"
+          }
+        }
+      }
+    },
+    "Crop Centre Y (m)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centre du cadrage Y (m)"
+          }
+        }
+      }
+    },
+    "Crop Height (m)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hauteur du cadrage (m)"
+          }
+        }
+      }
+    },
+    "Crop Width (m)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Largeur du cadrage (m)"
+          }
+        }
+      }
+    },
     "Cue List" : {
       "localizations" : {
         "fr" : {
@@ -2813,6 +2906,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En cours : %@"
+          }
+        }
+      }
+    },
+    "Custom" : {
+      "comment" : "Paper size: any width and height.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personnalisé"
           }
         }
       }
@@ -2981,6 +3085,17 @@
         }
       }
     },
+    "Delete Sheet" : {
+      "comment" : "Undo action name: a sheet was deleted.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la planche"
+          }
+        }
+      }
+    },
     "Delete Symbol" : {
       "comment" : "Undo action name: a symbol definition was deleted.",
       "localizations" : {
@@ -3009,6 +3124,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimer la vue"
+          }
+        }
+      }
+    },
+    "Delete Viewport" : {
+      "comment" : "Undo action name: a viewport was removed from a sheet.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la fenêtre"
           }
         }
       }
@@ -3206,6 +3332,16 @@
         }
       }
     },
+    "Drag to resize the viewport (the scale stays)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faire glisser pour redimensionner la fenêtre (l’échelle reste la même)"
+          }
+        }
+      }
+    },
     "Drag up or down to change the height" : {
       "localizations" : {
         "fr" : {
@@ -3271,6 +3407,16 @@
         }
       }
     },
+    "Drawn By" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dessiné par"
+          }
+        }
+      }
+    },
     "Drive fixtures from a lighting console (sACN, Art-Net)" : {
       "localizations" : {
         "fr" : {
@@ -3298,6 +3444,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Batteries"
+          }
+        }
+      }
+    },
+    "Duplicate Sheet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dupliquer la planche"
           }
         }
       }
@@ -3408,6 +3564,28 @@
         }
       }
     },
+    "Edit Sheet" : {
+      "comment" : "Undo action name: a sheet's paper or title was changed.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la planche"
+          }
+        }
+      }
+    },
+    "Edit Sheets" : {
+      "comment" : "Undo action name: the sheets were changed.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier les planches"
+          }
+        }
+      }
+    },
     "Edit Solid" : {
       "localizations" : {
         "fr" : {
@@ -3429,6 +3607,17 @@
         }
       }
     },
+    "Edit Title Block" : {
+      "comment" : "Undo action name: the sheets' title block was changed.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le cartouche"
+          }
+        }
+      }
+    },
     "Edit View" : {
       "comment" : "Undo action name: a saved presentation viewpoint was changed.",
       "localizations" : {
@@ -3436,6 +3625,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modifier la vue"
+          }
+        }
+      }
+    },
+    "Edit Viewport" : {
+      "comment" : "Undo action name: a viewport on a sheet was moved, cropped or rescaled.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la fenêtre"
           }
         }
       }
@@ -3471,6 +3671,16 @@
         }
       }
     },
+    "Empty fields use the event details. The scale comes from the sheet’s viewports." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les champs vides reprennent les infos de l’événement. L’échelle vient des fenêtres de la planche."
+          }
+        }
+      }
+    },
     "End Presentation" : {
       "localizations" : {
         "fr" : {
@@ -3498,6 +3708,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Extrémité"
+          }
+        }
+      }
+    },
+    "Equipment Table" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tableau du matériel"
           }
         }
       }
@@ -3741,6 +3961,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Premier numéro"
+          }
+        }
+      }
+    },
+    "Fit Crop to Model" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cadrer sur le modèle"
           }
         }
       }
@@ -4001,6 +4231,16 @@
         }
       }
     },
+    "Front Elevation" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élévation de face"
+          }
+        }
+      }
+    },
     "Front Left" : {
       "localizations" : {
         "fr" : {
@@ -4253,6 +4493,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hauteur"
+          }
+        }
+      }
+    },
+    "Height (mm)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hauteur (mm)"
           }
         }
       }
@@ -4755,6 +5005,16 @@
         }
       }
     },
+    "Landscape" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paysage"
+          }
+        }
+      }
+    },
     "Lasers & Atmospherics" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -4812,6 +5072,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Calques"
+          }
+        }
+      }
+    },
+    "Layers and Classes in This Viewport" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calques et classes dans cette fenêtre"
           }
         }
       }
@@ -4955,6 +5225,16 @@
         }
       }
     },
+    "Line Weight ×" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Épaisseur des traits ×"
+          }
+        }
+      }
+    },
     "Line: click the end, or type a length." : {
       "localizations" : {
         "fr" : {
@@ -5051,6 +5331,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verrouillé (sélection seule, pas de déplacement)"
+          }
+        }
+      }
+    },
+    "Logo" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logo"
           }
         }
       }
@@ -5152,6 +5442,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rendre le praticable paramétrique"
+          }
+        }
+      }
+    },
+    "Margins (mm)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marges (mm)"
           }
         }
       }
@@ -5474,6 +5774,16 @@
         }
       }
     },
+    "New Sheet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle planche"
+          }
+        }
+      }
+    },
     "New from Demo Rig" : {
       "localizations" : {
         "fr" : {
@@ -5550,6 +5860,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sans produit"
+          }
+        }
+      }
+    },
+    "No Sheets" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune planche"
           }
         }
       }
@@ -5636,6 +5956,16 @@
         }
       }
     },
+    "North Arrow" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flèche du nord"
+          }
+        }
+      }
+    },
     "Not Patched" : {
       "localizations" : {
         "fr" : {
@@ -5713,6 +6043,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rien à piloter dans le mode %@"
+          }
+        }
+      }
+    },
+    "Number" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Numéro"
           }
         }
       }
@@ -6077,6 +6417,16 @@
         }
       }
     },
+    "Paper" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Papier"
+          }
+        }
+      }
+    },
     "Patch" : {
       "localizations" : {
         "fr" : {
@@ -6339,6 +6689,36 @@
         }
       }
     },
+    "Portrait" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portrait"
+          }
+        }
+      }
+    },
+    "Position X (mm)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Position X (mm)"
+          }
+        }
+      }
+    },
+    "Position Y (mm)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Position Y (mm)"
+          }
+        }
+      }
+    },
     "Power" : {
       "localizations" : {
         "fr" : {
@@ -6442,6 +6822,27 @@
         }
       }
     },
+    "Print the current sheet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imprimer la planche courante"
+          }
+        }
+      }
+    },
+    "Print…" : {
+      "comment" : "Mac File menu: print the current sheet.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imprimer…"
+          }
+        }
+      }
+    },
     "Problems" : {
       "localizations" : {
         "fr" : {
@@ -6488,6 +6889,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Programmeur"
+          }
+        }
+      }
+    },
+    "Project" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projet"
           }
         }
       }
@@ -6667,6 +7078,16 @@
         }
       }
     },
+    "Remove" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer"
+          }
+        }
+      }
+    },
     "Remove Stair Point" : {
       "localizations" : {
         "fr" : {
@@ -6802,6 +7223,17 @@
         }
       }
     },
+    "Reorder Sheets" : {
+      "comment" : "Undo action name: sheets were reordered.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réordonner les planches"
+          }
+        }
+      }
+    },
     "Reorder Views" : {
       "comment" : "Undo action name: saved viewpoints were reordered.",
       "localizations" : {
@@ -6833,12 +7265,32 @@
         }
       }
     },
+    "Replace…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer…"
+          }
+        }
+      }
+    },
     "Resolution" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Résolution"
+          }
+        }
+      }
+    },
+    "Revision" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indice"
           }
         }
       }
@@ -6944,12 +7396,32 @@
         }
       }
     },
+    "Save PDF…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer le PDF…"
+          }
+        }
+      }
+    },
     "Save PNG…" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enregistrer en PNG…"
+          }
+        }
+      }
+    },
+    "Save every sheet as one PDF" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer toutes les planches dans un seul PDF"
           }
         }
       }
@@ -7000,6 +7472,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Échelle"
+          }
+        }
+      }
+    },
+    "Scale 1:" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échelle 1:"
+          }
+        }
+      }
+    },
+    "Scale Bar" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barre d’échelle"
           }
         }
       }
@@ -7217,6 +7709,47 @@
         }
       }
     },
+    "Sheet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planche"
+          }
+        }
+      }
+    },
+    "Sheets" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planches"
+          }
+        }
+      }
+    },
+    "Sheets: drawings on paper, plotted to PDF" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planches : dessins sur papier, tracés en PDF"
+          }
+        }
+      }
+    },
+    "Sheets…" : {
+      "comment" : "Menu command: opens the sheets editor (drawings on paper, PDF plots).",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planches…"
+          }
+        }
+      }
+    },
     "Show" : {
       "localizations" : {
         "fr" : {
@@ -7314,6 +7847,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Côté"
+          }
+        }
+      }
+    },
+    "Side Elevation" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élévation de côté"
           }
         }
       }
@@ -7904,6 +8447,16 @@
         }
       }
     },
+    "The logo must be 512 KB or smaller." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le logo ne doit pas dépasser 512 Ko."
+          }
+        }
+      }
+    },
     "The object no longer exists." : {
       "localizations" : {
         "fr" : {
@@ -8054,6 +8607,36 @@
         }
       }
     },
+    "Title" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titre"
+          }
+        }
+      }
+    },
+    "Title Block" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartouche"
+          }
+        }
+      }
+    },
+    "Title Block (All Sheets)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartouche (toutes les planches)"
+          }
+        }
+      }
+    },
     "To patch: %lld" : {
       "localizations" : {
         "fr" : {
@@ -8091,6 +8674,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hauteur du dessus"
+          }
+        }
+      }
+    },
+    "Top Plan" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan de dessus"
           }
         }
       }
@@ -8364,6 +8957,26 @@
         }
       }
     },
+    "Untitled Sheet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planche sans titre"
+          }
+        }
+      }
+    },
+    "Untitled Viewport" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fenêtre sans nom"
+          }
+        }
+      }
+    },
     "Up Axis" : {
       "localizations" : {
         "fr" : {
@@ -8567,6 +9180,26 @@
         }
       }
     },
+    "Viewport" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fenêtre"
+          }
+        }
+      }
+    },
+    "Viewports" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fenêtres"
+          }
+        }
+      }
+    },
     "Views" : {
       "localizations" : {
         "fr" : {
@@ -8716,6 +9349,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Largeur"
+          }
+        }
+      }
+    },
+    "Width (mm)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Largeur (mm)"
           }
         }
       }
@@ -9628,6 +10271,91 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "sACN (E1.31)"
+          }
+        }
+      }
+    },
+    "sheets.equipment" : {
+      "comment" : "Name of the equipment-table viewport on a sheet.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equipment"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matériel"
+          }
+        }
+      }
+    },
+    "sheets.frontElevation" : {
+      "comment" : "Name of a front-view viewport on a sheet.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Front elevation"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élévation de face"
+          }
+        }
+      }
+    },
+    "sheets.newTitle" : {
+      "comment" : "Title of a new sheet.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan"
+          }
+        }
+      }
+    },
+    "sheets.sideElevation" : {
+      "comment" : "Name of a side-view viewport on a sheet.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Side elevation"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élévation de côté"
+          }
+        }
+      }
+    },
+    "sheets.topPlan" : {
+      "comment" : "Name of a top-view viewport on a sheet.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top plan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan de dessus"
           }
         }
       }

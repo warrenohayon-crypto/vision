@@ -29,10 +29,8 @@ struct PatchCommands: Commands {
     @FocusedValue(\.patchModel) private var model
 
     var body: some Commands {
-        #if os(macOS)
-        // The app doesn't print yet: File › Page Setup… would take ⇧⌘P from Patch….
-        CommandGroup(replacing: .printItem) {}
-        #endif
+        // File › Print… ⌘P (sheets, D3-01) replaces the print group without Page Setup…, so ⇧⌘P
+        // stays Patch…: see `SheetsCommands`.
         CommandGroup(after: .importExport) {
             Button("Patch…") { model?.isSheetPresented = true }
                 .keyboardShortcut("p", modifiers: [.command, .shift])
