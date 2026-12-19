@@ -103,7 +103,10 @@ func expectMatchesFreshBuild(_ renderer: DocumentRenderer, _ doc: StageDocument,
     fresh.load(doc)
     let a = renderer.snapshot(), b = fresh.snapshot()
     #expect(Set(a.keys) == Set(b.keys), "\(context): node sets differ", sourceLocation: sourceLocation)
-    #expect(Set(a.keys) == Set(doc.sceneNodeIDs()), "\(context): not every scene node has an entity", sourceLocation: sourceLocation)
+    // Plain curve nodes are drawn merged and have no entity (PERF-02).
+    let batched = Set(renderer.curves.members.keys)
+    #expect(batched == Set(fresh.curves.members.keys), "\(context): batched curve sets differ", sourceLocation: sourceLocation)
+    #expect(Set(a.keys) == Set(doc.sceneNodeIDs()).subtracting(batched), "\(context): not every scene node has an entity", sourceLocation: sourceLocation)
     #expect(renderer.nodeEntitiesInTree() == a.count, "\(context): stale entities in the tree", sourceLocation: sourceLocation)
     var mismatches = 0
     for (id, x) in a {

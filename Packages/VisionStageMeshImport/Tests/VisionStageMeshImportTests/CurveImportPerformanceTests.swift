@@ -98,6 +98,7 @@ struct CurveImportPerformanceTests {
         var entities = 0
         func count(_ e: Entity) { entities += 1; for c in e.children { count(c) } }
         count(renderer.root)
+        print("Curve perf (\(n) lines): \(renderer.batchedCurveCount) curves merged into \(renderer.curveChunkCount) chunks, \(renderer.statistics.nodeEntities) node entities")
         print(String(format: "Curve perf (%d lines): import+finish %.3f s, merge+render build %.3f s, first frame %.3f s, frame median %.1f ms; single move %.2f ms (content builds %d); %d entities",
                      n, Self.seconds(importTime), Self.seconds(mergeTime), Self.seconds(first), steady[steady.count / 2],
                      Self.seconds(editTime) * 1000, stats.lastUpdateContentBuilds, entities))

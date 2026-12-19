@@ -281,9 +281,12 @@ extension DocumentRenderer {
         root.name = "symbol_\(id.uuidString)"
         var visited = Set<NodeID>()
         var specs = Set<ModelSpec>()
+        var merged = SymbolCurves()
         for rootID in definition.rootNodeIDs {
-            if let e = makeSymbolContentEntity(rootID, doc: doc, stack: stack, visited: &visited, specs: &specs) { root.addChild(e) }
+            if let e = makeSymbolContentEntity(rootID, doc: doc, stack: stack, visited: &visited, specs: &specs,
+                                               matrix: matrix_identity_float4x4, visible: true, curves: &merged) { root.addChild(e) }
         }
+        for e in merged.entities(curves) { root.addChild(e) }
         let parts = root.children.filter(\.isEnabled).map { $0.visualBounds(relativeTo: root) }.filter { !$0.isEmpty }
         let t = SymbolTemplate(version: version, entity: root, bounds: root.visualBounds(relativeTo: root), partBounds: parts,
                                specs: specs)
@@ -293,9 +296,19 @@ extension DocumentRenderer {
 
     /// Symbol content: transforms, class and own visibility, geometry; no collision or node component
     /// (taps on an instance select the instance).
+    /// Plain curve nodes are not given entities here: their curves are merged into a few meshes per
+    /// colour and line weight (`curves`, in symbol space; PERF-02), so a block of 150,000 DXF lines is
+    /// a handful of entities, not 150,000 cloned for every instance.
     private func makeSymbolContentEntity(_ id: NodeID, doc: StageDocument, stack: Set<SymbolID>, visited: inout Set<NodeID>,
-                                         specs: inout Set<ModelSpec>) -> Entity? {
+                                         specs: inout Set<ModelSpec>, matrix parent: simd_float4x4, visible parentVisible: Bool,
+                                         curves merged: inout SymbolCurves) -> Entity? {
         guard visited.insert(id).inserted, let node = doc.node(id) else { return nil }
+        let matrix = parent * simd_float4x4(node.transform)
+        let visible = parentVisible && node.isVisible && (doc.classes[node.classID]?.isVisible ?? true)
+        if let set = batchedCurveSet(node) {
+            if visible { merged.add(set, key: curveKey(node, set, in: doc), matrix: matrix) }
+            return nil
+        }
         let e = Entity()
         e.name = RenderEntityName.node(id)
         e.transform = Transform(matrix: simd_float4x4(node.transform))
@@ -307,9 +320,53 @@ extension DocumentRenderer {
             e.addChild(content)
         }
         for child in node.childIDs {
-            if let c = makeSymbolContentEntity(child, doc: doc, stack: stack, visited: &visited, specs: &specs) { e.addChild(c) }
+            if let c = makeSymbolContentEntity(child, doc: doc, stack: stack, visited: &visited, specs: &specs,
+                                               matrix: matrix, visible: visible, curves: &merged) { e.addChild(c) }
         }
         return e
+    }
+
+    /// Curves of a symbol's plain curve nodes, merged by colour and line weight (symbol space).
+    struct SymbolCurves {
+        var points: [CurveBucketKey: [SIMD3<Float>]] = [:]
+
+        mutating func add(_ set: CurveSet, key: CurveBucketKey, matrix m: simd_float4x4) {
+            var key = key
+            key.layer = nil
+            var out = points[key] ?? []
+            for curve in set.curves {
+                let line = curve.polyline()
+                guard line.count > 1 else { continue }
+                var prev = (m * SIMD4(line[0].x, line[0].y, 0, 1)).xyz
+                for p in line.dropFirst() {
+                    let q = (m * SIMD4(p.x, p.y, 0, 1)).xyz
+                    out.append(prev); out.append(q)
+                    prev = q
+                }
+            }
+            points[key] = out
+        }
+
+        /// One entity per chunk of at most ``CurveBatchLayer/maxSegmentsPerChunk`` segments.
+        @MainActor func entities(_ layer: CurveBatchLayer) -> [Entity] {
+            var out: [Entity] = []
+            let chunk = CurveBatchLayer.maxSegmentsPerChunk * 2
+            for key in points.keys.sorted(by: { ($0.weight, $0.color.red, $0.color.green, $0.color.blue) < ($1.weight, $1.color.red, $1.color.green, $1.color.blue) }) {
+                let all = points[key]!
+                var start = 0
+                while start < all.count {
+                    let slice = Array(all[start..<min(start + chunk, all.count)])
+                    start += chunk
+                    var lo = SIMD3<Float>(repeating: .infinity), hi = SIMD3<Float>(repeating: -.infinity)
+                    for p in slice { lo = simd_min(lo, p); hi = simd_max(hi, p) }
+                    guard let mesh = CurveBatchLayer.tubeMesh([slice], segments: slice.count / 2, weight: key.weight, lo: lo, hi: hi) else { continue }
+                    let e = ModelEntity(mesh: mesh, materials: [layer.material(key.color)])
+                    e.name = "symbol_curves"
+                    out.append(e)
+                }
+            }
+            return out
+        }
     }
 
     /// What a symbol's look depends on: its content nodes and everything their geometry keys use.
