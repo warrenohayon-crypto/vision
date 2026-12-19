@@ -1972,16 +1972,6 @@
         }
       }
     },
-    "Custom" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Personnalisée"
-          }
-        }
-      }
-    },
     "Custom Item" : {
       "localizations" : {
         "fr" : {
@@ -3325,16 +3315,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pieds"
-          }
-        }
-      }
-    },
-    "Level" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plat"
           }
         }
       }
@@ -5251,16 +5231,6 @@
         }
       }
     },
-    "Top" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dessus"
-          }
-        }
-      }
-    },
     "Top Height" : {
       "localizations" : {
         "fr" : {
@@ -5415,16 +5385,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Univers : %lld"
-          }
-        }
-      }
-    },
-    "Unknown" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inconnu"
           }
         }
       }
@@ -5878,6 +5838,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Droite"
+          }
+        }
+      }
+    },
+    "deck.height.level" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Level"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plat"
+          }
+        }
+      }
+    },
+    "deck.skirt.custom" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personnalisée"
+          }
+        }
+      }
+    },
+    "deck.top" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dessus"
+          }
+        }
+      }
+    },
+    "deck.weight.unknown" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inconnu"
           }
         }
       }

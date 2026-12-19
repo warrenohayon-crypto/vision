@@ -86,7 +86,7 @@ enum DeckText {
 
     static func name(_ m: DeckParameters.HeightMode) -> String {
         switch m {
-        case .level: String(localized: "Level", comment: "Deck height mode: flat.")
+        case .level: String(localized: "deck.height.level", defaultValue: "Level", comment: "Deck height mode: flat.")
         case .rake: String(localized: "Raked", comment: "Deck height mode: sloping at an angle.")
         case .corners: String(localized: "Per Corner", comment: "Deck height mode: one height per corner.")
         }

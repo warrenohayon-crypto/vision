@@ -34,7 +34,7 @@ struct StageDeckSheet: View {
                 Section {
                     LabeledContent("Platforms", value: summary.platformCount.formatted())
                     LabeledContent("Legs", value: summary.legCount.formatted())
-                    LabeledContent("Weight", value: DeckText.weight(summary) ?? String(localized: "Unknown"))
+                    LabeledContent("Weight", value: DeckText.weight(summary) ?? String(localized: "deck.weight.unknown", defaultValue: "Unknown", comment: "Deck weight when the catalog has no data."))
                 } header: {
                     Text("Summary")
                 } footer: {
@@ -77,7 +77,7 @@ struct DeckPlatformPickers: View {
         Picker("Legs", selection: $deck.legType) {
             ForEach(DeckParameters.LegType.allCases) { Text(verbatim: DeckText.name($0)).tag($0) }
         }
-        Picker("Top", selection: $deck.topMaterial) {
+        Picker(String(localized: "deck.top", defaultValue: "Top", comment: "Deck top surface material picker."), selection: $deck.topMaterial) {
             ForEach(DeckParameters.TopMaterial.allCases) { Text(verbatim: DeckText.name($0)).tag($0) }
         }
     }
@@ -182,7 +182,7 @@ private struct DeckParameterSections: View {
             EdgeToggles(title: String(localized: "Skirt"), edges: deck.skirtEdges) { edges in edit { $0.skirtEdges = edges } }
             Picker("Skirt Colour", selection: Binding(get: { SkirtColor.matching(deck.skirtColor) },
                                                       set: { c in if let c { edit { $0.skirtColor = c.color } } })) {
-                if SkirtColor.matching(deck.skirtColor) == nil { Text("Custom").tag(SkirtColor?.none) }
+                if SkirtColor.matching(deck.skirtColor) == nil { Text(String(localized: "deck.skirt.custom", defaultValue: "Custom", comment: "Skirt colour that is not one of the presets.")).tag(SkirtColor?.none) }
                 ForEach(SkirtColor.allCases) { Text(verbatim: $0.name).tag(Optional($0)) }
             }
             EdgeToggles(title: String(localized: "Handrails"), edges: deck.railEdges) { edges in edit { $0.railEdges = edges } }
@@ -224,7 +224,7 @@ private struct DeckParameterSections: View {
             LabeledContent("Legs", value: summary.legCount.formatted())
             ForEach(summary.legs, id: \.self) { Text(verbatim: DeckText.legLine($0)) }
             LabeledContent("Area", value: summary.area.formatted(.number.precision(.fractionLength(0...2))) + " m²")
-            LabeledContent("Weight", value: DeckText.weight(summary) ?? String(localized: "Unknown"))
+            LabeledContent("Weight", value: DeckText.weight(summary) ?? String(localized: "deck.weight.unknown", defaultValue: "Unknown", comment: "Deck weight when the catalog has no data."))
         } header: {
             Text("Deck Summary")
         } footer: {
