@@ -761,8 +761,8 @@
       }
     },
     "3D View" : {
-      "extractionState" : "manual",
       "comment" : "visionOS or iPad only, so a Mac build doesn't extract it.",
+      "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -1317,8 +1317,8 @@
       }
     },
     "Close 3D" : {
-      "extractionState" : "manual",
       "comment" : "visionOS or iPad only, so a Mac build doesn't extract it.",
+      "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -1415,8 +1415,8 @@
       }
     },
     "Couldn’t open the 3D view. Try again." : {
-      "extractionState" : "manual",
       "comment" : "visionOS or iPad only, so a Mac build doesn't extract it.",
+      "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -1661,8 +1661,8 @@
       }
     },
     "Exit" : {
-      "extractionState" : "manual",
       "comment" : "visionOS or iPad only, so a Mac build doesn't extract it.",
+      "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -1913,6 +1913,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "GDTF : %@"
+          }
+        }
+      }
+    },
+    "General" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informations"
           }
         }
       }
@@ -2189,6 +2199,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Valeurs indicatives pour l’implantation. Vérifiez toujours la fiche technique du fabricant avant toute charge ou accroche."
+          }
+        }
+      }
+    },
+    "Info" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Infos"
           }
         }
       }
@@ -2611,8 +2631,8 @@
       }
     },
     "New Document" : {
-      "extractionState" : "manual",
       "comment" : "visionOS or iPad only, so a Mac build doesn't extract it.",
+      "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -2931,8 +2951,8 @@
       }
     },
     "Recentre" : {
-      "extractionState" : "manual",
       "comment" : "visionOS or iPad only, so a Mac build doesn't extract it.",
+      "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -3214,8 +3234,8 @@
       }
     },
     "Stage Vision" : {
-      "extractionState" : "manual",
       "comment" : "visionOS or iPad only, so a Mac build doesn't extract it.",
+      "extractionState" : "manual",
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -3527,7 +3547,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lieu"
+            "value" : "Lieu / Venue"
           }
         }
       }
@@ -3706,7 +3726,6 @@
     },
     "class.none" : {
       "comment" : "The built-in class that stands for no class.",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3734,7 +3753,6 @@
     },
     "layer.import" : {
       "comment" : "Name of the layer an import goes to when none was typed.",
-      "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3746,6 +3764,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Import"
+          }
+        }
+      }
+    },
+    "overview.active" : {
+      "comment" : "Overview stat card: the number of active items (plural in French).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actifs"
           }
         }
       }

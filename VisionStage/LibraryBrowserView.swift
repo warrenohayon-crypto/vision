@@ -232,7 +232,7 @@ struct ProductDetailView: View {
                     LabeledContent("Power Draw", value: "\(product.power) W")
                 }
                 if !product.specs.isEmpty {
-                    LabeledContent("Notes", value: product.specs)
+                    LabeledContent("Info", value: product.specs)
                 }
             }
             if isStackable {

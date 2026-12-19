@@ -406,7 +406,7 @@ struct StageOverviewView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     LazyVGrid(columns: statColumns, spacing: 16) {
                         StatCard(title: String(localized: "Items"), value: totals.itemCount.formatted(), icon: "square.3.layers.3d", color: .blue)
-                        StatCard(title: String(localized: "Active"), value: totals.activeCount.formatted(), icon: "checkmark.circle.fill", color: .green)
+                        StatCard(title: String(localized: "overview.active", defaultValue: "Active", comment: "Overview stat card: the number of active items (plural in French)."), value: totals.activeCount.formatted(), icon: "checkmark.circle.fill", color: .green)
                         StatCard(title: String(localized: "Inactive"), value: totals.inactiveCount.formatted(), icon: "pause.circle.fill", color: .orange)
                         StatCard(title: String(localized: "Flown Weight"), value: Self.decimal(totals.flownWeight / 1000, 2) + " t", icon: "arrow.up.to.line", color: .red)
                         StatCard(title: String(localized: "Ground Weight"), value: Self.decimal(totals.groundWeight / 1000, 2) + " t", icon: "scalemass.fill", color: .gray)
@@ -553,7 +553,7 @@ struct NodeInspectorView: View {
                     }
                 }
             }
-            Section("Details") {
+            Section("General") {
                 LabeledContent("Name") {
                     CommitTextField(title: String(localized: "Name"), value: node.name) { text in
                         editor.rename(id, to: text)
