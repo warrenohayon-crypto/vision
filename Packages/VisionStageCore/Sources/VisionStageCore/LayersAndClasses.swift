@@ -28,9 +28,13 @@ public struct StageClass: Identifiable, Sendable, Equatable, Codable {
     public var color: StageColor?
     /// Default material for objects in this class.
     public var materialID: MaterialID?
+    /// Default pen width (millimetres) for 2D curves in this class; nil = thinnest (D2-01).
+    public var lineWeight: Double?
 
-    public init(id: ClassID = ClassID(), name: String, isVisible: Bool = true, color: StageColor? = nil, materialID: MaterialID? = nil) {
+    public init(id: ClassID = ClassID(), name: String, isVisible: Bool = true, color: StageColor? = nil, materialID: MaterialID? = nil,
+                lineWeight: Double? = nil) {
         self.id = id; self.name = name; self.isVisible = isVisible; self.color = color; self.materialID = materialID
+        self.lineWeight = lineWeight
     }
 
     /// The built-in "None" class, present in every document. Fixed UUID so it is the same in every file.

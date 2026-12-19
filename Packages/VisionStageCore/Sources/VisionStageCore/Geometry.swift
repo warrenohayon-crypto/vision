@@ -180,8 +180,11 @@ public struct CurveSet: Sendable, Equatable, Codable {
     public var curves: [Curve2D]
     public var strokeColor: StageColor?
     public var fillColor: StageColor?
+    /// Pen width in millimetres on paper (DXF lineweight / 100: 0.25, 0.5 …); nil = the class's,
+    /// else the thinnest. Optional so documents without it encode as before (D2-01).
+    public var lineWeight: Double?
 
-    public init(curves: [Curve2D], strokeColor: StageColor? = nil, fillColor: StageColor? = nil) {
-        self.curves = curves; self.strokeColor = strokeColor; self.fillColor = fillColor
+    public init(curves: [Curve2D], strokeColor: StageColor? = nil, fillColor: StageColor? = nil, lineWeight: Double? = nil) {
+        self.curves = curves; self.strokeColor = strokeColor; self.fillColor = fillColor; self.lineWeight = lineWeight
     }
 }

@@ -216,9 +216,14 @@ public struct Annotation: Sendable, Equatable, Codable {
     public var leader: [SIMD3<Double>]
     /// True if the annotation faces the viewer in 3D instead of lying in the local XY plane.
     public var isBillboard: Bool
+    /// Set when the annotation is a linear dimension (D2-01). `text` then holds the measured value
+    /// as last written, so code that doesn't know dimensions still shows a sensible label.
+    public var dimension: LinearDimension?
 
-    public init(text: String, textHeight: Double = 0.1, leader: [SIMD3<Double>] = [], isBillboard: Bool = false) {
+    public init(text: String, textHeight: Double = 0.1, leader: [SIMD3<Double>] = [], isBillboard: Bool = false,
+                dimension: LinearDimension? = nil) {
         self.text = text; self.textHeight = textHeight; self.leader = leader; self.isBillboard = isBillboard
+        self.dimension = dimension
     }
 }
 
