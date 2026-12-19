@@ -916,6 +916,16 @@
         }
       }
     },
+    "A length toward the cursor (3500, 3.5m, 12'6\"), length<angle, or dx;dy" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une longueur vers le curseur (3500, 3.5m, 12'6\"), longueur<angle, ou dx;dy"
+          }
+        }
+      }
+    },
     "About VisionStage" : {
       "localizations" : {
         "fr" : {
@@ -1007,6 +1017,17 @@
         }
       }
     },
+    "Add Dimension" : {
+      "comment" : "Undo action name.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une cote"
+          }
+        }
+      }
+    },
     "Add Item" : {
       "localizations" : {
         "fr" : {
@@ -1034,6 +1055,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter un symbole"
+          }
+        }
+      }
+    },
+    "Add Text" : {
+      "comment" : "Undo action name.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un texte"
           }
         }
       }
@@ -1094,6 +1126,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Après le dernier canal utilisé"
+          }
+        }
+      }
+    },
+    "Aligned" : {
+      "comment" : "Dimension orientation.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alignée"
           }
         }
       }
@@ -1196,6 +1239,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Approximé ou non importé"
+          }
+        }
+      }
+    },
+    "Arc" : {
+      "comment" : "Drafting tool.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arc"
+          }
+        }
+      }
+    },
+    "Arc: click the centre." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arc : cliquez sur le centre."
+          }
+        }
+      }
+    },
+    "Arc: click the end (counter-clockwise)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arc : cliquez sur la fin (sens anti-horaire)."
+          }
+        }
+      }
+    },
+    "Arc: click the start, or type the radius." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arc : cliquez sur le début, ou tapez le rayon."
           }
         }
       }
@@ -1642,6 +1726,17 @@
         }
       }
     },
+    "Centre" : {
+      "comment" : "Snap point kind.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centre"
+          }
+        }
+      }
+    },
     "Centre on the Origin" : {
       "localizations" : {
         "fr" : {
@@ -1802,6 +1897,37 @@
         }
       }
     },
+    "Circle" : {
+      "comment" : "Drafting tool.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cercle"
+          }
+        }
+      }
+    },
+    "Circle: click a point on it, or type the radius." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cercle : cliquez sur un point du cercle, ou tapez le rayon."
+          }
+        }
+      }
+    },
+    "Circle: click the centre." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cercle : cliquez sur le centre."
+          }
+        }
+      }
+    },
     "Class" : {
       "localizations" : {
         "fr" : {
@@ -1828,6 +1954,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Effacer la recherche"
+          }
+        }
+      }
+    },
+    "Click a first point, then type a length." : {
+      "comment" : "Drafting typed-input error.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur un premier point, puis tapez une longueur."
+          }
+        }
+      }
+    },
+    "Click to select; drag the selection to move it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez pour sélectionner ; faites glisser la sélection pour la déplacer."
           }
         }
       }
@@ -2134,6 +2281,47 @@
         }
       }
     },
+    "Dimension" : {
+      "comment" : "Drafting tool.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cote"
+          }
+        }
+      }
+    },
+    "Dimension: click the first point." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cote : cliquez sur le premier point."
+          }
+        }
+      }
+    },
+    "Dimension: click the second point." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cote : cliquez sur le deuxième point."
+          }
+        }
+      }
+    },
+    "Dimension: click where the dimension line goes." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cote : cliquez où placer la ligne de cote."
+          }
+        }
+      }
+    },
     "Dimensions" : {
       "localizations" : {
         "fr" : {
@@ -2211,6 +2399,61 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Télécharger Blender"
+          }
+        }
+      }
+    },
+    "Draw Arc" : {
+      "comment" : "Undo action name.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tracer un arc"
+          }
+        }
+      }
+    },
+    "Draw Circle" : {
+      "comment" : "Undo action name.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tracer un cercle"
+          }
+        }
+      }
+    },
+    "Draw Line" : {
+      "comment" : "Undo action name.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tracer une ligne"
+          }
+        }
+      }
+    },
+    "Draw Polyline" : {
+      "comment" : "Undo action name.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tracer une polyligne"
+          }
+        }
+      }
+    },
+    "Draw Rectangle" : {
+      "comment" : "Undo action name.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tracer un rectangle"
           }
         }
       }
@@ -2307,6 +2550,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Effets & Pixels"
+          }
+        }
+      }
+    },
+    "Elevations show the model; draw in the Top view." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les élévations montrent le modèle ; dessinez dans la vue de dessus."
+          }
+        }
+      }
+    },
+    "Endpoint" : {
+      "comment" : "Snap point kind.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrémité"
           }
         }
       }
@@ -2449,6 +2713,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Échelle supplémentaire : ×%@"
+          }
+        }
+      }
+    },
+    "Face" : {
+      "comment" : "Snap point kind.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face"
           }
         }
       }
@@ -2667,6 +2942,17 @@
         }
       }
     },
+    "Front" : {
+      "comment" : "Elevation seen from the audience.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face"
+          }
+        }
+      }
+    },
     "Front Left" : {
       "localizations" : {
         "fr" : {
@@ -2786,6 +3072,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gris antidérapant"
+          }
+        }
+      }
+    },
+    "Grid" : {
+      "comment" : "Snap point kind.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grille"
           }
         }
       }
@@ -2929,6 +3226,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Moteurs"
+          }
+        }
+      }
+    },
+    "Horizontal" : {
+      "comment" : "Dimension orientation.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Horizontale"
           }
         }
       }
@@ -3090,6 +3398,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inspecteur"
+          }
+        }
+      }
+    },
+    "Intersection" : {
+      "comment" : "Snap point kind.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intersection"
           }
         }
       }
@@ -3269,6 +3588,16 @@
         }
       }
     },
+    "Layer, class and text size for new drawing" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calque, classe et taille de texte du nouveau dessin"
+          }
+        }
+      }
+    },
     "Layers" : {
       "localizations" : {
         "fr" : {
@@ -3315,6 +3644,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pieds"
+          }
+        }
+      }
+    },
+    "Length" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Longueur"
           }
         }
       }
@@ -3386,6 +3725,17 @@
         }
       }
     },
+    "Line" : {
+      "comment" : "Drafting tool.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligne"
+          }
+        }
+      }
+    },
     "Line Array" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -3393,6 +3743,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Line array"
+          }
+        }
+      }
+    },
+    "Line: click the end, or type a length." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligne : cliquez sur la fin, ou tapez une longueur."
+          }
+        }
+      }
+    },
+    "Line: click the start." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligne : cliquez sur le début."
           }
         }
       }
@@ -3525,6 +3895,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Micros"
+          }
+        }
+      }
+    },
+    "Midpoint" : {
+      "comment" : "Snap point kind.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Milieu"
           }
         }
       }
@@ -3813,6 +4194,17 @@
         }
       }
     },
+    "Not a length: %@" : {
+      "comment" : "Drafting typed-input error; the argument is what was typed.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas une longueur : %@"
+          }
+        }
+      }
+    },
     "Not supported: %@" : {
       "localizations" : {
         "fr" : {
@@ -3919,6 +4311,17 @@
         }
       }
     },
+    "On Line" : {
+      "comment" : "Snap point kind.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur la ligne"
+          }
+        }
+      }
+    },
     "One after the other" : {
       "localizations" : {
         "fr" : {
@@ -3975,6 +4378,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Origine"
+          }
+        }
+      }
+    },
+    "Ortho" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ortho"
+          }
+        }
+      }
+    },
+    "Ortho: horizontal and vertical only (O)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ortho : horizontal et vertical seulement (O)"
           }
         }
       }
@@ -4109,6 +4532,16 @@
         }
       }
     },
+    "Plan from above, or the front or side elevation" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan vu de dessus, ou élévation de face ou de côté"
+          }
+        }
+      }
+    },
     "Plan of the scene" : {
       "localizations" : {
         "fr" : {
@@ -4156,6 +4589,37 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Point source"
+          }
+        }
+      }
+    },
+    "Polyline" : {
+      "comment" : "Drafting tool.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polyligne"
+          }
+        }
+      }
+    },
+    "Polyline: click the first point." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polyligne : cliquez sur le premier point."
+          }
+        }
+      }
+    },
+    "Polyline: click the next point; Return finishes, the first point closes." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Polyligne : cliquez sur le point suivant ; Retour termine, le premier point ferme."
           }
         }
       }
@@ -4299,6 +4763,37 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recentrer"
+          }
+        }
+      }
+    },
+    "Rectangle" : {
+      "comment" : "Drafting tool.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rectangle"
+          }
+        }
+      }
+    },
+    "Rectangle: click a corner." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rectangle : cliquez sur un coin."
+          }
+        }
+      }
+    },
+    "Rectangle: click the opposite corner, or type width;height." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rectangle : cliquez sur le coin opposé, ou tapez largeur;hauteur."
           }
         }
       }
@@ -4575,6 +5070,17 @@
         }
       }
     },
+    "Select" : {
+      "comment" : "Drafting tool: select and move objects.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélection"
+          }
+        }
+      }
+    },
     "Select All" : {
       "localizations" : {
         "fr" : {
@@ -4757,6 +5263,17 @@
         }
       }
     },
+    "Side" : {
+      "comment" : "Elevation seen from stage left.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Côté"
+          }
+        }
+      }
+    },
     "Size" : {
       "localizations" : {
         "fr" : {
@@ -4819,6 +5336,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jupes, garde-corps, pente et escaliers se règlent dans l’inspecteur une fois le praticable placé."
+          }
+        }
+      }
+    },
+    "Snap to Grid" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aimanter à la grille"
+          }
+        }
+      }
+    },
+    "Snap to Objects" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aimanter aux objets"
+          }
+        }
+      }
+    },
+    "Snap to ends, midpoints, centres and crossings" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aimanter aux extrémités, milieux, centres et intersections"
+          }
+        }
+      }
+    },
+    "Snap to the grid" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aimanter à la grille"
           }
         }
       }
@@ -5101,6 +5658,37 @@
         }
       }
     },
+    "Text" : {
+      "comment" : "Drafting tool.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texte"
+          }
+        }
+      }
+    },
+    "Text Size" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taille du texte"
+          }
+        }
+      }
+    },
+    "Text: click where the text goes." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texte : cliquez où placer le texte."
+          }
+        }
+      }
+    },
     "Textures" : {
       "localizations" : {
         "fr" : {
@@ -5227,6 +5815,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "À patcher : %lld"
+          }
+        }
+      }
+    },
+    "Top" : {
+      "comment" : "Plan view: seen from above.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dessus"
           }
         }
       }
@@ -5523,6 +6122,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Version"
+          }
+        }
+      }
+    },
+    "Vertical" : {
+      "comment" : "Dimension orientation.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verticale"
           }
         }
       }

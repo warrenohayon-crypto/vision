@@ -8,7 +8,7 @@
 //  Controls
 //  - 3D, Mac: drag to orbit; Shift- or Option-drag, or scroll on a trackpad, to pan; mouse wheel
 //    or pinch to zoom. iPad: one finger orbits, two fingers pan, pinch zooms.
-//  - Plan: drag (or scroll on a trackpad, or two fingers) to pan; mouse wheel or pinch to zoom.
+//  - Plan: the 2D view with drafting tools and elevations (D2-01, see DraftingPlanView).
 //  - Both: click or tap an object to select it (as in the scene list); tap empty space to clear.
 //  - 3D: drag the selected object to move it across the floor; a fixture pointed at a truss
 //    snaps onto it and is attached to it when released (D5-01).
@@ -45,7 +45,7 @@ struct StageWorkspaceView: View {
         Group {
             switch mode {
             case .model3D: Stage3DView(editor: editor, objects: objects, frameRequest: frameRequest)
-            case .plan: StagePlanView(editor: editor, objects: objects, frameRequest: frameRequest)
+            case .plan: DraftingPlanView(editor: editor, objects: objects, frameRequest: frameRequest)
             }
         }
         .onAppear { objects.attach(editor) }
@@ -212,157 +212,6 @@ struct Stage3DView: View {
         #else
         false
         #endif
-    }
-}
-
-// MARK: - Plan view
-
-/// The stage from above: each visible object's outline, coloured by class, on a 1 m grid.
-struct StagePlanView: View {
-    let editor: StageEditor
-    let objects: ViewportObjects
-    let frameRequest: Int
-
-    @State private var transform = PlanViewTransform()
-    /// Pan and pinch, combined (they can run at once on an iPad or a trackpad).
-    @State private var gestures = GestureComposer<PlanViewTransform>.plan
-    @State private var size = CGSize(width: 1, height: 1)
-    /// Bumped when the renderer finished pending work, so the outlines are redrawn.
-    @State private var geometryVersion = 0
-
-    var body: some View {
-        // Reading the panel's document and selection redraws the plan when they change.
-        let doc = editor.document
-        let selected = editor.selectedID
-        let _ = geometryVersion
-        let footprints = objects.planFootprints()
-        Canvas { context, size in
-            PlanDrawing(transform: transform, size: size, document: doc, footprints: footprints, selected: selected)
-                .draw(in: &context)
-        }
-        .background(Color(white: 0.09))
-        .contentShape(Rectangle())
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-        .gesture(SpatialTapGesture().onEnded { value in
-            let p = transform.modelPoint(value.location, in: size)
-            editor.selectedID = PlanGeometry.pick(footprints, at: p, tolerance: 12 / transform.scale)
-        })
-        .simultaneousGesture(DragGesture(minimumDistance: 3)
-            .onChanged { value in update(.dragPan, total: SIMD2(value.translation.width, value.translation.height)) }
-            .onEnded { _ in end(.dragPan) })
-        .simultaneousGesture(MagnifyGesture()
-            .onChanged { value in
-                update(.zoom, total: SIMD2(log(max(value.magnification, 0.001)), 0), anchor: value.startLocation)
-            }
-            .onEnded { _ in end(.zoom) })
-        #if os(macOS)
-        .onScrollWheel { delta, isTrackpad in
-            guard !gestures.isActive else { return }
-            var t = transform
-            if isTrackpad {
-                t.pan(by: delta)
-            } else {
-                t.zoom(by: exp(delta.height * 0.08), around: CGPoint(x: size.width / 2, y: size.height / 2), in: size)
-            }
-            transform = t
-            objects.plan = t
-        }
-        #endif
-        .task {
-            await objects.rig.renderer.waitForPendingWork()
-            objects.invalidateFootprints()
-            geometryVersion += 1
-            if let saved = objects.plan { transform = saved } else { fit() }
-        }
-        .onChange(of: frameRequest) { fit() }
-        .accessibilityLabel("Plan of the scene")
-    }
-
-    private func update(_ slot: GestureComposer<PlanViewTransform>.Slot, total: SIMD2<Double>, anchor: CGPoint = .zero) {
-        gestures.viewSize = size
-        if let t = gestures.update(slot, total: total, anchor: anchor, now: transform) { transform = t }
-    }
-
-    private func end(_ slot: GestureComposer<PlanViewTransform>.Slot) {
-        if let t = gestures.end(slot) { transform = t }
-        objects.plan = transform
-    }
-
-    private func fit() {
-        guard size.width > 1, let b = PlanGeometry.bounds(of: objects.planFootprints()) else { return }
-        transform = PlanViewTransform.fitting(min: b.min, max: b.max, in: size)
-        objects.plan = transform
-    }
-}
-
-/// Draws the plan into a Canvas context.
-struct PlanDrawing {
-    let transform: PlanViewTransform
-    let size: CGSize
-    let document: StageDocument
-    let footprints: [PlanFootprint]
-    let selected: NodeID?
-
-    func draw(in context: inout GraphicsContext) {
-        drawGrid(in: &context)
-        // Low objects first, so flown truss and fixtures are drawn over the deck.
-        for f in footprints.sorted(by: { ($0.top, -$0.area) < ($1.top, -$1.area) }) where f.id != selected {
-            drawFootprint(f, selected: false, in: &context)
-        }
-        if let selected, let f = footprints.first(where: { $0.id == selected }) {
-            drawFootprint(f, selected: true, in: &context)
-            if let node = document.node(selected) {
-                let name = node.name.isEmpty ? node.kind.tag.displayName : node.name
-                let top = f.outline.map { transform.viewPoint($0, in: size) }.min { $0.y < $1.y } ?? .zero
-                context.draw(Text(name).font(.caption.bold()).foregroundStyle(.white),
-                             at: CGPoint(x: transform.viewPoint(f.center, in: size).x, y: top.y - 10))
-            }
-        }
-    }
-
-    private func drawGrid(in context: inout GraphicsContext) {
-        let lo = transform.modelPoint(CGPoint(x: 0, y: size.height), in: size)
-        let hi = transform.modelPoint(CGPoint(x: size.width, y: 0), in: size)
-        // 1 m lines, or 5 m / 10 m when zoomed out far.
-        let step: Double = transform.scale >= 8 ? 1 : (transform.scale >= 2.5 ? 5 : 10)
-        var minor = Path()
-        var x = (lo.x / step).rounded(.down) * step
-        while x <= hi.x {
-            minor.move(to: transform.viewPoint([x, lo.y], in: size))
-            minor.addLine(to: transform.viewPoint([x, hi.y], in: size))
-            x += step
-        }
-        var y = (lo.y / step).rounded(.down) * step
-        while y <= hi.y {
-            minor.move(to: transform.viewPoint([lo.x, y], in: size))
-            minor.addLine(to: transform.viewPoint([hi.x, y], in: size))
-            y += step
-        }
-        context.stroke(minor, with: .color(.white.opacity(0.08)), lineWidth: 1)
-        var axes = Path()
-        axes.move(to: transform.viewPoint([lo.x, 0], in: size))
-        axes.addLine(to: transform.viewPoint([hi.x, 0], in: size))
-        axes.move(to: transform.viewPoint([0, lo.y], in: size))
-        axes.addLine(to: transform.viewPoint([0, hi.y], in: size))
-        context.stroke(axes, with: .color(.white.opacity(0.25)), lineWidth: 1)
-    }
-
-    private func drawFootprint(_ f: PlanFootprint, selected: Bool, in context: inout GraphicsContext) {
-        let color = document.node(f.id)
-            .flatMap { document.classes[$0.classID]?.color }
-            .map(Color.init(linear:)) ?? Color(red: 0.55, green: 0.65, blue: 0.8)
-        if f.isPoint {
-            let c = transform.viewPoint(f.outline.first ?? .zero, in: size)
-            let r: CGFloat = selected ? 6 : 4
-            let dot = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
-            context.fill(dot, with: .color(selected ? .accentColor : color))
-            return
-        }
-        var path = Path()
-        path.addLines(f.outline.map { transform.viewPoint($0, in: size) })
-        path.closeSubpath()
-        context.fill(path, with: .color(color.opacity(selected ? 0.45 : 0.22)))
-        context.stroke(path, with: .color(selected ? .accentColor : color.opacity(0.9)), lineWidth: selected ? 2.5 : 1)
     }
 }
 

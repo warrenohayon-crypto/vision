@@ -167,6 +167,8 @@ nonisolated enum ReportFrench {
         (#"Dimensions are imported as their drawn geometry \(lines, arrows, text\), not as editable dimensions"#,
          "Les cotes sont importées comme leur dessin (lignes, flèches, texte), pas comme des cotes modifiables"),
         (#"Leader drawn as its line; the arrowhead is not imported"#, "Ligne de repère dessinée sans sa flèche"),
+        (#"Dimensions are written as lines and text, not as DXF DIMENSION entities"#,
+         "Les cotes sont écrites en lignes et texte, pas en entités DIMENSION"),
         (#"Insert of block “(.+)”, which is not defined"#, "Insertion du bloc « $1 », qui n’est pas défini"),
         (#"External reference “(.+)” is not loaded; import the referenced drawing separately"#,
          "La référence externe « $1 » n’est pas chargée : importez le dessin référencé séparément"),

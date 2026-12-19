@@ -363,7 +363,10 @@ private final class DXFConverter {
         }
         let key = entityKey(v, type: type, in: c)
         let stroke = strokeColour(v, in: c)
-        let set = CurveSet(curves: curves, strokeColor: stroke, fillColor: fill ? (stroke ?? resolvedRGB(v, in: c).map(DXFColourTable.stageColor(rgb:)) ?? .gray) : nil)
+        // Lineweight 370 in hundredths of a millimetre; negative values are BYLAYER, BYBLOCK or default.
+        let weight = v.int(370).flatMap { $0 > 0 ? Double($0) / 100 : nil }
+        let set = CurveSet(curves: curves, strokeColor: stroke, fillColor: fill ? (stroke ?? resolvedRGB(v, in: c).map(DXFColourTable.stageColor(rgb:)) ?? .gray) : nil,
+                           lineWeight: weight)
         try addNode(v, key: key, name: name, kind: .geometry(FreeGeometry(curves: set)), transform: place(frame, in: c), in: c)
         if let t = v.double(39), t != 0 {
             report.approximated("thickness", message: "\(name): thickness \(t) ignored (drawn flat)", source: v.handle)

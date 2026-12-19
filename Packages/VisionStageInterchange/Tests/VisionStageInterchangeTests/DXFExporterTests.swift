@@ -737,3 +737,54 @@ struct DXFExportOptionTests {
         #expect(result.fragment.layers.map(\.name).contains("Stage"))
     }
 }
+
+// MARK: - Drafting (D2-01)
+
+@Suite("DXF export: dimensions and line weights")
+struct DXFExportDraftingTests {
+    /// A 4 m wall line, a horizontal dimension attached to its ends, and a weighted circle.
+    static func document() throws -> (StageDocument, wall: NodeID, dim: NodeID) {
+        var doc = StageDocument()
+        let layer = DesignLayer(name: "Drafting")
+        doc.layers = [layer]
+        let wall = try doc.add(StageNode(name: "Wall", kind: .geometry(FreeGeometry(curves: CurveSet(curves: [.line(start: .zero, end: SIMD2(4, 0))]))),
+                                         transform: StageTransform(translation: SIMD3(1, 2, 0)), layerID: layer.id))
+        let d = LinearDimension(orientation: .horizontal, start: .zero, end: SIMD2(4, 0), offset: 1,
+                                startAnchor: .init(nodeID: wall, curveIndex: 0, handle: .start),
+                                endAnchor: .init(nodeID: wall, curveIndex: 0, handle: .end))
+        let dim = try doc.add(StageNode(name: "Dim", kind: .annotation(Annotation(text: "4000 mm", textHeight: 0.2, dimension: d)),
+                                        transform: StageTransform(translation: SIMD3(1, 2, 0)), layerID: layer.id))
+        try doc.add(StageNode(name: "Circle", kind: .geometry(FreeGeometry(curves: CurveSet(curves: [.circle(center: .zero, radius: 1)], lineWeight: 0.5))),
+                              transform: StageTransform(translation: SIMD3(10, 0, 0)), layerID: layer.id))
+        return (doc, wall, dim)
+    }
+
+    @Test func dimensionIsWrittenAsLinesAndCentredText() throws {
+        var (doc, wall, _) = try Self.document()
+        // Stretch the wall after dimensioning: the file shows the live value.
+        try doc.updateNode(wall) { $0.kind = .geometry(FreeGeometry(curves: CurveSet(curves: [.line(start: .zero, end: SIMD2(5, 0))]))) }
+        let (data, report) = try DXFExportHelpers.export(doc, settings: ["dxf.unit": "mm"], name: "dimensions.dxf")
+        #expect(report.tally("node.dimension").converted == 1)
+        let entities = DXFPairs.section(DXFPairs.parse(data), "ENTITIES")
+        // Wall + dimension line, two extension lines, two ticks.
+        #expect(entities.filter { $0 == (0, "LINE") }.count == 6)
+        let texts = entities.filter { $0.0 == 1 }.map(\.1)
+        #expect(texts == ["5000 mm"])
+        #expect(entities.contains { $0 == (72, "1") })
+        let back = try DXFExportHelpers.reimport(data).fragment
+        let annotations = back.nodes.values.compactMap { n -> Annotation? in if case .annotation(let a) = n.kind { a } else { nil } }
+        #expect(annotations.map(\.text) == ["5000 mm"])
+        #expect(abs((annotations.first?.textHeight ?? 0) - 0.2) < 1e-9)
+    }
+
+    @Test func lineWeightsRoundTrip() throws {
+        let (doc, _, _) = try Self.document()
+        let (data, _) = try DXFExportHelpers.export(doc)
+        let pairs = DXFPairs.section(DXFPairs.parse(data), "ENTITIES")
+        #expect(pairs.filter { $0.0 == 370 }.map(\.1) == ["50"])
+        let back = try DXFExportHelpers.reimport(data).fragment
+        let weights = back.nodes.values.compactMap { $0.kind.geometry?.curves?.lineWeight }
+        #expect(weights == [0.5])
+        #expect(DXFLineWeight.nearest(0.33) == 35 && DXFLineWeight.nearest(nil) == nil && DXFLineWeight.nearest(0) == nil)
+    }
+}
