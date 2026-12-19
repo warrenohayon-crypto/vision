@@ -194,19 +194,28 @@ final class ViewportObjects: ObservableObject {
         if let cache = cornerCache, cache.revision == revision { return cache.corners }
         let doc = editor.store.document
         var result: [NodeID: [SIMD3<Double>]] = [:]
-        for id in doc.visibleSceneNodeIDs() {
-            guard let node = doc.node(id), !PlanDisplayList.isPurely2D(node, in: doc) else { continue }
-            if let entity = rig.renderer.entity(for: id), let b = rig.renderer.selectionBounds(for: id), !b.isEmpty {
-                result[id] = Self.corners(of: b).map { SIMD3<Double>(entity.convert(position: $0, to: rig.renderer.root)) }
-            } else if node.childIDs.isEmpty, let p = doc.worldTransform(of: id)?.translation {
-                switch node.kind {
-                case .geometry, .group: continue
-                default: result[id] = [p]
-                }
-            }
-        }
+        for id in doc.visibleSceneNodeIDs() { result[id] = corners(of: id, in: doc) }
         cornerCache = (revision, result)
         return result
+    }
+
+    /// One node's entry of ``objectCorners()``, for an in-place plan update (PERF-02); the caller
+    /// knows the node is visible.
+    func objectCorners(of id: NodeID) -> [SIMD3<Double>]? {
+        guard let editor else { return nil }
+        return corners(of: id, in: editor.store.document)
+    }
+
+    private func corners(of id: NodeID, in doc: StageDocument) -> [SIMD3<Double>]? {
+        guard let node = doc.node(id), !PlanDisplayList.isPurely2D(node, in: doc) else { return nil }
+        if let entity = rig.renderer.entity(for: id), let b = rig.renderer.selectionBounds(for: id), !b.isEmpty {
+            return Self.corners(of: b).map { SIMD3<Double>(entity.convert(position: $0, to: rig.renderer.root)) }
+        }
+        guard node.childIDs.isEmpty, let p = doc.worldTransform(of: id)?.translation else { return nil }
+        switch node.kind {
+        case .geometry, .group: return nil
+        default: return [p]
+        }
     }
 
     /// Forgets the cached footprints and corners (after the renderer finished pending work).

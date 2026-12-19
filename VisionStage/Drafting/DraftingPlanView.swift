@@ -72,22 +72,25 @@ struct DraftingPlanView: View {
     var body: some View {
         let doc = editor.document
         let selected = editor.selectedID
-        let list = scene.list
-        let selectedItems = selected.map { list.items(of: $0) } ?? []
+        // The list is read through the model (not captured), so edits update it in place without
+        // copying it (PERF-02); `version` is what makes this body run again.
+        let _ = scene.version
+        let scene = scene
+        let selectedItems = selected.map { scene.list.items(of: $0) } ?? []
         let overlay = PlanOverlay(transform: transform, size: size)
         ZStack {
             Canvas { context, _ in
                 overlay.drawGrid(in: &context, projection: projection)
-                if renderer == nil { overlay.drawStrokesFallback(list, in: &context) }
+                if renderer == nil { overlay.drawStrokesFallback(scene.list, in: &context) }
             }
             if let renderer {
-                PlanMetalView(renderer: renderer, list: list, listVersion: scene.version, center: transform.center,
+                PlanMetalView(renderer: renderer, scene: scene, listVersion: scene.version, center: transform.center,
                               scale: transform.scale, selectedItems: selectedItems, draggedItems: drag?.items ?? [],
                               dragOffset: drag?.offset ?? .zero)
                     .allowsHitTesting(false)
             }
             Canvas { context, _ in
-                overlay.drawAnnotations(list, in: &context, selected: Set(selectedItems), dragged: Set(drag?.items ?? []),
+                overlay.drawAnnotations(scene.list, in: &context, selected: Set(selectedItems), dragged: Set(drag?.items ?? []),
                                         dragOffset: drag?.offset ?? .zero)
                 overlay.drawPreview(session.preview(textHeight: currentTarget(doc).textHeight), in: &context)
                 if let snap { overlay.drawSnap(snap, in: &context) }
@@ -188,7 +191,9 @@ struct DraftingPlanView: View {
 
     private func requestScene() {
         let key = PlanSceneModel.Key(revision: editor.store.revision, projection: projection, cornersVersion: cornersVersion)
-        scene.request(editor.store.document, key: key, corners: objects.objectCorners())
+        scene.follow(editor.store)
+        let objects = objects
+        scene.request(editor.store.document, key: key, corners: objects.objectCorners(), cornersOf: { objects.objectCorners(of: $0) })
     }
 
     private func fit() {

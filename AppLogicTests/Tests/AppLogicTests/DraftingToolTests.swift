@@ -234,6 +234,59 @@ struct PlanRendererTests {
         #expect(model.list.segments.count == 1)
     }
 
+    /// PERF-02: an edit updates the model's list in place (no rebuild), and the renderer copies
+    /// only the ranges that changed, drawing the same pixels as a full upload.
+    @Test func editsUpdateTheListInPlaceAndUploadOnlyWhatChanged() async throws {
+        var doc = StageDocument()
+        doc.layers = [DesignLayer(name: "L")]
+        for i in 0..<2_000 {
+            let x = Double(i % 50) * 0.2 - 5, y = Double(i / 50) * 0.2 - 4
+            try doc.insert(StageNode(name: "Line", kind: .geometry(FreeGeometry(curves: CurveSet(curves: [.line(start: SIMD2(x, y), end: SIMD2(x + 0.1, y))], strokeColor: .white))),
+                                     layerID: doc.layers[0].id))
+        }
+        let store = DocumentStore(document: doc)
+        let model = PlanSceneModel()
+        model.follow(store)
+        func request() { model.request(store.document, key: .init(revision: store.revision, projection: .top, cornersVersion: 0), corners: [:]) }
+        request()
+        await model.settle()
+        #expect(model.buildCount == 1)
+        let renderer = PlanRenderer()
+        renderer?.setDisplayList(model.list)
+        let uploaded = model.version
+
+        let id = store.document.sceneRootIDs[1234]
+        _ = try store.apply(try #require(Drafting.translateCommand([id], by: SIMD3(0.05, 0.1, 0), in: store.document)))
+        request()   // in place, synchronously
+        #expect(model.buildCount == 1 && model.updateCount == 1 && model.list.lastUpdate.nodes == 1)
+        #expect(model.builtKey?.revision == store.revision)
+        let item = model.list.items[model.list.items(of: id)[0]]
+        let fresh = PlanDisplayList.build(store.document, projection: .top)
+        let freshItem = fresh.items[fresh.items(of: id)[0]]
+        #expect(simd_distance(model.list.segment(item.segments.lowerBound).0, fresh.segment(freshItem.segments.lowerBound).0) < 1e-5)
+
+        if let renderer, let other = PlanRenderer() {
+            renderer.update(model.list, delta: try #require(model.delta(since: uploaded)))
+            #expect(renderer.fullUploads == 1 && renderer.lastUploadBytes == MemoryLayout<PlanDisplayList.Segment>.stride)
+            other.setDisplayList(model.list)
+            let a = try render(model.list, renderer: renderer, center: .zero, scale: 40, width: 200, height: 200)
+            let b = try render(model.list, renderer: other, center: .zero, scale: 40, width: 200, height: 200)
+            #expect(a.pixels == b.pixels)
+        }
+
+        // A class edit rebuilds (off the main thread).
+        var classes = store.document.classes
+        classes[StageClass.noneID]?.color = StageColor(red: 1, green: 0, blue: 0)
+        _ = try store.apply(SetDocumentTablesCommand(DocumentTablesEdit(classes: classes), actionName: "Class"))
+        request()
+        await model.settle()
+        #expect(model.buildCount == 2 && model.delta(since: uploaded) == nil)
+        // And edits after it are in place again.
+        _ = try store.apply(DeleteNodesCommand([id]))
+        request()
+        #expect(model.buildCount == 2 && model.updateCount == 2 && model.list.items(of: id).isEmpty)
+    }
+
     /// Renders `list` into a texture and returns the pixels (BGRA) and GPU time.
     func render(_ list: PlanDisplayList, renderer: PlanRenderer, center: SIMD2<Double>, scale: Double,
                 width: Int, height: Int, selected: [Int] = []) throws -> (pixels: [UInt8], gpu: Double, cpu: Double) {

@@ -9,6 +9,12 @@ import simd
 ///
 /// Coordinates are page coordinates of ``projection`` (metres). Segment and fill positions are
 /// single precision relative to ``origin`` so a GPU can use them directly.
+///
+/// After an edit, ``update(_:change:objectCorners:maxNodes:)`` (PERF-02) redraws only the nodes
+/// the change touched: items keep their indices, content that still fits is overwritten in
+/// place and the rest is appended, leaving holes (degenerate strokes and fills, empty texts)
+/// that ``isHole(text:)`` and the renderer's level of detail skip. Removed items stay as empty
+/// slots (``Item/isRemoved``).
 public struct PlanDisplayList: Sendable {
     /// Pen colour and weight.
     public struct Style: Sendable, Hashable {
@@ -59,6 +65,8 @@ public struct PlanDisplayList: Sendable {
         public var outline: [SIMD2<Double>]
         /// Objects: how near the viewer their nearest part is (for drawing order and picking).
         public var depth: Double
+        /// An empty slot left by an incremental update (its node was removed or draws nothing now).
+        public var isRemoved: Bool { min.x.isNaN }
     }
 
     public struct Options: Sendable {
@@ -86,6 +94,26 @@ public struct PlanDisplayList: Sendable {
     public var index: PlanSpatialIndex
     /// Items of each node (a node with both a mesh and curves has two).
     public var itemsByNode: [NodeID: [Int]] = [:]
+
+    // Incremental updates (PERF-02).
+    var options = Options()
+    var styleLookup: [Style: Int] = [:]
+    /// Dimension nodes drawn with an anchor on a node, and the anchors each one was drawn with.
+    var dimensionsByAnchor: [NodeID: Set<NodeID>] = [:]
+    var anchorsByDimension: [NodeID: [NodeID]] = [:]
+    /// Removed item slots, reused first.
+    var freeItems: [Int] = []
+    /// Segments, fill vertices and texts no item uses any more.
+    public internal(set) var holes = Holes()
+    /// What the last ``update(_:change:objectCorners:maxNodes:)`` redrew (work counters).
+    public internal(set) var lastUpdate = UpdateStatistics()
+
+    public struct Holes: Sendable, Equatable {
+        public var segments = 0, fills = 0, texts = 0
+    }
+
+    /// True for a text slot no item uses (an incremental update emptied it).
+    public static func isHole(text: Text) -> Bool { text.string.isEmpty }
 
     public var isEmpty: Bool { items.isEmpty }
 
@@ -115,7 +143,11 @@ extension PlanDisplayList {
                              objectCorners: [NodeID: [SIMD3<Double>]] = [:], options: Options = Options()) -> PlanDisplayList {
         var b = Builder(document: document, projection: projection, options: options)
         b.run(objectCorners: objectCorners)
-        return b.finish()
+        var list = b.finish()
+        list.options = options
+        list.styleLookup = b.styleIndex
+        for (dimension, anchors) in b.anchors { list.recordAnchors(anchors, of: dimension) }
+        return list
     }
 
     /// True when the node draws only 2D content (curves, text, dimensions), so a plan must not add
@@ -143,7 +175,7 @@ extension PlanDisplayList {
         return check(node)
     }
 
-    private struct Builder {
+    struct Builder {
         let document: StageDocument
         let projection: PlanProjection
         let options: Options
@@ -157,6 +189,10 @@ extension PlanDisplayList {
         var itemLo = SIMD2<Double>(repeating: .infinity), itemHi = SIMD2<Double>(repeating: -.infinity)
         var worldCache: [NodeID: StageTransform]?
         var symbolStack: [SymbolID] = []
+        /// Incremental updates read anchor transforms one by one instead of all at once.
+        var readsAllWorldTransforms = true
+        /// Anchor nodes of each scene dimension drawn.
+        var anchors: [NodeID: [NodeID]] = [:]
 
         init(document: StageDocument, projection: PlanProjection, options: Options) {
             self.document = document; self.projection = projection; self.options = options
@@ -231,20 +267,7 @@ extension PlanDisplayList {
                 objects.append((n, hull.isEmpty ? [projection.project(corners[0])] : hull, depth, abs(CurveMath.signedArea(hull))))
             }
             objects.sort { ($0.depth, -$0.area) < ($1.depth, -$1.area) }
-            for o in objects {
-                let s0 = segA.count, f0 = fillP.count, t0 = list.texts.count
-                let color = document.classes[o.node.classID]?.color ?? options.defaultObject
-                if o.hull.count >= 3 {
-                    var fill = color; fill.alpha = 0.22
-                    var line = color; line.alpha = 0.9
-                    let fs = style(fill, weight: 0), ls = style(line, weight: 0)
-                    for i in 1..<(o.hull.count - 1) { addTriangle(o.hull[0], o.hull[i], o.hull[i + 1], style: fs) }
-                    for i in o.hull.indices { addSegment(o.hull[i], o.hull[(i + 1) % o.hull.count], style: ls) }
-                } else {
-                    for p in o.hull { include(p) }
-                }
-                endItem(o.node.id, kind: .object, segmentsFrom: s0, fillsFrom: f0, textsFrom: t0, outline: o.hull, depth: o.depth)
-            }
+            for o in objects { drawObject(o.node, hull: o.hull, depth: o.depth) }
 
             // Pass 3: 2D content in document order.
             for (n, world) in visible {
@@ -252,6 +275,28 @@ extension PlanDisplayList {
                 let kind = drawContent(of: n, world: world, styleNode: n)
                 if let kind { endItem(n.id, kind: kind, segmentsFrom: s0, fillsFrom: f0, textsFrom: t0) }
             }
+        }
+
+        /// The outline of a node's 3D object, from its world corners.
+        static func objectHull(_ corners: [SIMD3<Double>], projection: PlanProjection) -> (hull: [SIMD2<Double>], depth: Double) {
+            let hull = ConvexHull2D.hull(corners.map(projection.project))
+            let depth = corners.map(projection.depth).max() ?? 0
+            return (hull.isEmpty ? [projection.project(corners[0])] : hull, depth)
+        }
+
+        mutating func drawObject(_ node: StageNode, hull: [SIMD2<Double>], depth: Double) {
+            let s0 = segA.count, f0 = fillP.count, t0 = list.texts.count
+            let color = document.classes[node.classID]?.color ?? options.defaultObject
+            if hull.count >= 3 {
+                var fill = color; fill.alpha = 0.22
+                var line = color; line.alpha = 0.9
+                let fs = style(fill, weight: 0), ls = style(line, weight: 0)
+                for i in 1..<(hull.count - 1) { addTriangle(hull[0], hull[i], hull[i + 1], style: fs) }
+                for i in hull.indices { addSegment(hull[i], hull[(i + 1) % hull.count], style: ls) }
+            } else {
+                for p in hull { include(p) }
+            }
+            endItem(node.id, kind: .object, segmentsFrom: s0, fillsFrom: f0, textsFrom: t0, outline: hull, depth: depth)
         }
 
         /// Draws a node's own 2D content (and a symbol instance's content); returns the item kind,
@@ -351,7 +396,9 @@ extension PlanDisplayList {
         mutating func drawDimension(_ a: Annotation, node: StageNode, world: StageTransform) {
             let map = projection.pageMap(of: world)
             guard abs(map.facing) > 0.3 else { return }
-            if worldCache == nil, a.dimension?.startAnchor != nil || a.dimension?.endAnchor != nil {
+            let anchorIDs = [a.dimension?.startAnchor?.nodeID, a.dimension?.endAnchor?.nodeID].compactMap { $0 }
+            if symbolStack.isEmpty, !anchorIDs.isEmpty { anchors[node.id] = anchorIDs }
+            if worldCache == nil, readsAllWorldTransforms, !anchorIDs.isEmpty {
                 worldCache = document.worldTransforms()
             }
             guard let resolved = document.resolvedDimension(node.id, worldTransforms: worldCache) else { return }
@@ -423,7 +470,7 @@ public struct PlanSpatialIndex: Sendable {
     let columns: Int, rows: Int
     var cells: [[Int32]]
     var large: [Int32]
-    let bounds: [(SIMD2<Double>, SIMD2<Double>)]
+    var bounds: [(SIMD2<Double>, SIMD2<Double>)]
 
     public init(items: [(SIMD2<Double>, SIMD2<Double>)], min lo: SIMD2<Double>, max hi: SIMD2<Double>) {
         bounds = items
@@ -442,6 +489,31 @@ public struct PlanSpatialIndex: Sendable {
             if (c1 - c0 + 1) * (r1 - r0 + 1) > 64 { large.append(Int32(i)); continue }
             for r in r0...r1 { for c in c0...c1 { cells[r * columns + c].append(Int32(i)) } }
         }
+    }
+
+    /// Puts item `i` at new bounds (NaN bounds take it out), in place: the grid keeps its cells,
+    /// so items outside the original extent land in the edge cells (PERF-02).
+    mutating func set(_ i: Int, min lo: SIMD2<Double>, max hi: SIMD2<Double>) {
+        let id = Int32(i)
+        if i < bounds.count {
+            let old = bounds[i]
+            if !old.0.x.isNaN {
+                let (c0, r0) = cell(old.0), (c1, r1) = cell(old.1)
+                if (c1 - c0 + 1) * (r1 - r0 + 1) > 64 {
+                    if let k = large.firstIndex(of: id) { large.remove(at: k) }
+                } else {
+                    for r in r0...r1 { for c in c0...c1 { if let k = cells[r * columns + c].firstIndex(of: id) { cells[r * columns + c].remove(at: k) } } }
+                }
+            }
+            bounds[i] = (lo, hi)
+        } else {
+            precondition(i == bounds.count, "items are added one after another")
+            bounds.append((lo, hi))
+        }
+        guard !lo.x.isNaN else { return }
+        let (c0, r0) = cell(lo), (c1, r1) = cell(hi)
+        if (c1 - c0 + 1) * (r1 - r0 + 1) > 64 { large.append(id); return }
+        for r in r0...r1 { for c in c0...c1 { cells[r * columns + c].append(id) } }
     }
 
     func cell(_ p: SIMD2<Double>) -> (Int, Int) {

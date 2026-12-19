@@ -14,8 +14,9 @@ import VisionStageCore
 
 struct PlanMetalView {
     let renderer: PlanRenderer
-    let list: PlanDisplayList
-    /// Changes whenever `list` is a new display list (so it is uploaded once).
+    /// Where the list comes from (read when uploading, so the view holds no copy of it).
+    let scene: PlanSceneModel
+    /// Changes whenever the scene's list changes (so it is uploaded once).
     let listVersion: Int
     var center: SIMD2<Double>
     var scale: Double
@@ -70,9 +71,14 @@ struct PlanMetalView {
         }
 
         func update(_ view: MTKView, with spec: PlanMetalView) {
-            if uploadedVersion != spec.listVersion {
-                renderer.setDisplayList(spec.list)
-                uploadedVersion = spec.listVersion
+            if uploadedVersion != spec.scene.version {
+                // PERF-02: after in-place edits copy only what changed.
+                if uploadedVersion >= 0, let delta = spec.scene.delta(since: uploadedVersion) {
+                    renderer.update(spec.scene.list, delta: delta)
+                } else {
+                    renderer.setDisplayList(spec.scene.list)
+                }
+                uploadedVersion = spec.scene.version
             }
             frame.center = spec.center
             frame.scale = spec.scale

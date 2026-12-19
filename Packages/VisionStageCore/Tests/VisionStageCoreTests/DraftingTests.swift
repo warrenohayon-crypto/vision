@@ -422,6 +422,7 @@ struct DraftingModelTests {
 
 /// Timing for the report: `DRAFTING_PERF=1 swift test -c release --filter DraftingPerformance`.
 @Suite("Drafting: performance", .enabled(if: ProcessInfo.processInfo.environment["DRAFTING_PERF"] != nil))
+@MainActor
 struct DraftingPerformanceTests {
     /// 150,000 line nodes as a DXF import makes them (one node per LINE, 20 layers), plus 1,000 texts.
     @Test func displayListFor150kLines() throws {
@@ -448,6 +449,30 @@ struct DraftingPerformanceTests {
         let settings = SnapSettings(tolerance: 0.05, grid: SnapGrid(spacing: 0.5), ranking: .priorityThenDistance)
         let snap = clock.measure { for k in 0..<100 { snapped = list.snap(SIMD2(Double(k) * 0.3 + 0.01, 10.02), document: doc, settings: settings) } }
         print("Drafting perf (150k lines + 1k texts): display list top \(build), front \(front); 100 picks \(pick); 100 snaps \(snap); \(list.styles.count) styles")
+
+        // PERF-02: one edit updates the list in place instead of rebuilding it.
+        let store = DocumentStore(document: doc)
+        let ids = Array(store.document.sceneRootIDs.prefix(20))
+        var updates: [Duration] = []
+        for (k, id) in ids.enumerated() {
+            let move = try #require(Drafting.translateCommand([id], by: SIMD3(0.05 * Double(k + 1), 0, 0), in: store.document))
+            let change = try store.apply(move)
+            let document = store.document
+            updates.append(clock.measure { _ = list.update(document, change: change, objectCorners: { _ in nil }) })
+            #expect(list.lastUpdate.nodes == 1 && list.lastUpdate.segments == 1)
+        }
+        // The same with a copy of the list alive (as a view would hold it): copy-on-write copies the arrays.
+        var shared: [Duration] = []
+        for (k, id) in ids.enumerated() {
+            let held = list
+            let move = try #require(Drafting.translateCommand([id], by: SIMD3(0, 0.05 * Double(k + 1), 0), in: store.document))
+            let change = try store.apply(move)
+            let document = store.document
+            shared.append(clock.measure { _ = list.update(document, change: change, objectCorners: { _ in nil }) })
+            _ = held.segments.count
+        }
+        let median = { (d: [Duration]) in d.sorted()[d.count / 2] }
+        print("Drafting perf (150k lines): single-edit update median \(median(updates)) (rebuild \(build)); with a copy held \(median(shared))")
         _ = (picked, snapped)
     }
 }
