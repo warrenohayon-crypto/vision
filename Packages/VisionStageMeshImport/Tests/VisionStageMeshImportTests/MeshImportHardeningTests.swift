@@ -190,4 +190,24 @@ struct MeshImportHardeningTests {
             #expect((0..<4).allSatisfy { c in (0..<4).allSatisfy { t.matrix[c][$0].isFinite } }, "\(name): non-finite transform")
         }
     }
+
+    /// Fuzzing found non-finite coordinates passing through Model I/O and Assimp into the document.
+    @Test(arguments: [
+        ("bad.obj", "v 0 0 0\nv 1 0 0\nv 0 1 0\nv nan 0 0\nv 1e999 0 0\nf 1 2 3\nf 1 2 4\nf 5 2 3\n"),
+        ("bad.stl", "solid s\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\n"
+            + "facet normal 0 0 1\nouter loop\nvertex nan 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid s\n"),
+    ])
+    func nonFiniteCoordinatesNeverReachTheDocument(_ file: (String, String)) async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("fixb-\(UUID().uuidString)-\(file.0)")
+        try Data(file.1.utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let result: ImportResult
+        do { result = try await Fixture.registry.importFile(at: url, options: ImportOptions()) } catch is InterchangeError { return }
+        for mesh in result.fragment.meshes.sortedByID {
+            #expect(mesh.positions.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite }, "\(file.0)")
+        }
+        if let bounds = result.report.bounds {
+            #expect(bounds.min.x.isFinite && bounds.max.x.isFinite)
+        }
+    }
 }

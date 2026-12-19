@@ -31,6 +31,7 @@ public enum MeshSceneBuilder {
     ///   - idKey: the stable key for this file's IDs; defaults to `["mesh3d", fileName]`.
     public static func build(_ scene: ImportedScene, fileName: String, format: InterchangeFormat,
                              options: ImportOptions, idKey: [String]? = nil) throws -> Output {
+        let scene = scene.withUsableNumbers()
         let key = idKey ?? ["mesh3d", fileName]
         var report = ImportReport(formatID: format.id, sourceName: fileName)
         let resolved = options.resolveSourceSpace(fileUnit: scene.fileUnit, fileUpAxis: scene.fileUpAxis, fallback: scene.fallbackSpace)
@@ -74,6 +75,7 @@ public enum MeshSceneBuilder {
     /// the same file referenced twice gets the same mesh IDs and is stored once.
     public static func geometryItems(of scene: ImportedScene, into document: inout StageDocument,
                                      conversion: CoordinateConversion, idKey: [String]) -> [GeometryItem] {
+        let scene = scene.withUsableNumbers()
         var tables = Tables(scene: scene, key: idKey, fileName: idKey.last ?? "")
         var items: [GeometryItem] = []
         func walk(_ node: ImportedScene.Node, _ parent: simd_double4x4) {
