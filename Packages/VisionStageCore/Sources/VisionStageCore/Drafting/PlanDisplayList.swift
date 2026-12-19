@@ -246,16 +246,19 @@ extension PlanDisplayList {
             var visible: [(StageNode, StageTransform)] = []
             visible.reserveCapacity(document.nodeCount)
             var visited = Set<NodeID>()
-            func visit(_ id: NodeID, parent: StageTransform) {
-                guard visited.insert(id).inserted, let n = document.node(id), n.isVisible, classVisible(n) else { return }
-                if let l = n.layerID, let layer = document.layer(l), !layer.isVisible { return }
-                let world = parent * n.transform
-                visible.append((n, world))
-                for c in n.childIDs { visit(c, parent: world) }
-            }
+            // Pre-order with an explicit stack: plans are built on background threads with small
+            // stacks, and a file may nest very deep (review-01).
+            var stack: [(NodeID, StageTransform)] = []
             for root in document.sceneRootIDs {
                 let elevation = document.node(root)?.layerID.flatMap { document.layer($0)?.elevation } ?? 0
-                visit(root, parent: StageTransform(translation: SIMD3(0, 0, elevation)))
+                stack.append((root, StageTransform(translation: SIMD3(0, 0, elevation))))
+                while let (id, parent) = stack.popLast() {
+                    guard visited.insert(id).inserted, let n = document.node(id), n.isVisible, classVisible(n) else { continue }
+                    if let l = n.layerID, let layer = document.layer(l), !layer.isVisible { continue }
+                    let world = parent * n.transform
+                    visible.append((n, world))
+                    for c in n.childIDs.reversed() { stack.append((c, world)) }
+                }
             }
 
             // Pass 2: 3D objects first, low (far) ones first, so flown truss is drawn over the deck.
@@ -487,14 +490,20 @@ public struct PlanSpatialIndex: Sendable {
     public init(items: [(SIMD2<Double>, SIMD2<Double>)], min lo: SIMD2<Double>, max hi: SIMD2<Double>) {
         bounds = items
         builtCount = items.count
-        self.lo = lo
-        let extent = simd_max(hi - lo, SIMD2(1e-3, 1e-3))
+        var extent = simd_max(hi - lo, SIMD2(1e-3, 1e-3))
+        // Bounds from damaged geometry can be infinite or NaN: one cell then (cell(_:) clamps).
+        if extent.x.isFinite && extent.y.isFinite && lo.x.isFinite && lo.y.isFinite {
+            self.lo = lo
+        } else {
+            extent = SIMD2(1e-3, 1e-3)
+            self.lo = .zero
+        }
         // About four items per cell, at most 512 × 512 cells.
         let target = Double(Swift.max(items.count, 1)) / 4
         let side = Swift.max((extent.x * extent.y / target).squareRoot(), Swift.max(extent.x, extent.y) / 512)
-        cellSize = Swift.max(side, 1e-3)
-        columns = Swift.max(1, Int((extent.x / cellSize).rounded(.up)) + 1)
-        rows = Swift.max(1, Int((extent.y / cellSize).rounded(.up)) + 1)
+        cellSize = side.isFinite ? Swift.max(side, 1e-3) : 1
+        columns = Swift.min(Swift.max(1, Int(Swift.min((extent.x / cellSize).rounded(.up), 1_024)) + 1), 1_025)
+        rows = Swift.min(Swift.max(1, Int(Swift.min((extent.y / cellSize).rounded(.up), 1_024)) + 1), 1_025)
         cells = Array(repeating: [], count: columns * rows)
         large = []
         for (i, b) in items.enumerated() {

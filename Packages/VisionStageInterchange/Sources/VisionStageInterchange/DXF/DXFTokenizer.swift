@@ -18,6 +18,9 @@ final class DXFTokens {
     /// Why reading stopped before the end, if it did (a damaged or truncated file).
     let stopReason: String?
     let isBinary: Bool
+    /// Values that were not usable numbers ("nan", "inf", "1e400", or an integer past the Int32
+    /// range), by their start offset: read as 0 (or clamped) so the importer can report them.
+    private(set) var unusableNumbers = Set<Int32>()
 
     private init(buffer: UnsafeMutableBufferPointer<UInt8>, pairs: [DXFPair], stopReason: String?, isBinary: Bool) {
         self.buffer = buffer; self.pairs = pairs; self.stopReason = stopReason; self.isBinary = isBinary
@@ -95,7 +98,12 @@ final class DXFTokens {
 
     @inline(__always) func double(_ p: DXFPair) -> Double {
         let v = DXFTokens.parseDouble(buffer.baseAddress!, Int(p.start), Int(p.end))
-        return v.isFinite ? v : 0
+        if v.isFinite {
+            if v == 0, Self.startsWithLetter(buffer.baseAddress!, Int(p.start), Int(p.end)) { unusableNumbers.insert(p.start) }
+            return v
+        }
+        unusableNumbers.insert(p.start)
+        return 0
     }
 
     private static let powersOfTen: [Double] = (0...22).map { pow(10, Double($0)) }
@@ -103,6 +111,14 @@ final class DXFTokens {
     /// Parses a decimal number without the C locale (a decimal-comma locale cannot change it).
     /// Exact fast path when the digits fit in 2^53 and the power of ten is at most 22 (both
     /// operands exact, one correctly rounded operation); otherwise Swift's `Double(String)`.
+    /// "nan", "inf", "-infinity" or other text where a number belongs (parsed as 0).
+    static func startsWithLetter(_ b: UnsafeMutablePointer<UInt8>, _ start: Int, _ end: Int) -> Bool {
+        var j = start
+        while j < end, b[j] == 32 || b[j] == 9 { j += 1 }
+        if j < end, b[j] == 45 || b[j] == 43 { j += 1 }
+        return j < end && (b[j] | 0x20) >= 97 && (b[j] | 0x20) <= 122
+    }
+
     static func parseDouble(_ b: UnsafeMutablePointer<UInt8>, _ start: Int, _ end: Int) -> Double {
         var j = start
         while j < end, b[j] == 32 || b[j] == 9 { j += 1 }
@@ -172,9 +188,19 @@ final class DXFTokens {
             v = v &* 10 &+ Int(b[j] - 48); j += 1; any = true
             if v > Int(Int32.max) { break }
         }
-        if j < e, b[j] == 46 || b[j] == 101 || b[j] == 69 { return Int(double(p).rounded()) }
-        guard any else { return 0 }
-        return negative ? -v : v
+        // Values are clamped to the Int32 range DXF integers have: "1e19" or a 20-digit number from
+        // a damaged file trapped Int(Double), and Int.min broke `abs(i) - 1` (review-01 #2).
+        if j < e, b[j] == 46 || b[j] == 101 || b[j] == 69 {
+            let d = double(p).rounded()
+            if abs(d) > Double(Int32.max) { unusableNumbers.insert(p.start) }
+            return Int(min(max(d, Double(Int32.min)), Double(Int32.max)))
+        }
+        guard any else {
+            if j < e, b[j] != 13, b[j] != 9 { unusableNumbers.insert(p.start) }   // "nan", "inf", text
+            return 0
+        }
+        if v > Int(Int32.max) { unusableNumbers.insert(p.start) }
+        return negative ? max(-v, Int(Int32.min)) : min(v, Int(Int32.max))
     }
 
     /// The value's bytes, without trailing spaces.

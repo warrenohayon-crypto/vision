@@ -31,6 +31,8 @@ import VisionStageCore
 /// - `dxf.sourceKey`: the key for IDs instead of the file name (keeps IDs stable when the
 ///   file is renamed; must differ between different drawings).
 /// - `dxf.importPaperSpace`: `true` to import paper-space entities too (default: skipped).
+/// - `dxf.expansionLimit`: the most objects block inserts may create (default 2,000,000; ten
+///   times that counting symbol instances). Lower it to fail fast on hostile files.
 public struct DXFImporter: Importer {
     public init() {}
 
@@ -38,6 +40,7 @@ public struct DXFImporter: Importer {
 
     public static let sourceKeySetting = "dxf.sourceKey"
     public static let importPaperSpaceSetting = "dxf.importPaperSpace"
+    public static let expansionLimitSetting = "dxf.expansionLimit"
 
     public func importFile(at url: URL, format: InterchangeFormat, options: ImportOptions,
                            progress: ProgressReporter) async throws -> ImportResult {
@@ -121,6 +124,23 @@ private struct DXFContainer {
     var stack: [String] = []
     /// Content of a dimension block (its definition POINTs are not drawn).
     var isDimension = false
+    /// Inside an expansion whose cost was already charged to the expansion budget.
+    var isCharged = false
+}
+
+/// What expanding a block costs: nodes created inline, and objects drawn counting each symbol
+/// instance's content (see ``DXFConverter/inlineBudget``). Sums saturate.
+private struct ExpansionCost {
+    var inline = 0
+    var expanded = 0
+
+    /// The cost of `cells` inserts of a block with this content cost: an anonymous block is
+    /// expanded inline (a group plus its content per cell); a named one is one instance per cell.
+    func inline(of cells: Int, anonymous: Bool) -> ExpansionCost {
+        let perCell = anonymous ? DXFConverter.saturatingSum(inline, 1) : 1
+        return ExpansionCost(inline: DXFConverter.saturatingProduct(cells, perCell),
+                             expanded: DXFConverter.saturatingProduct(cells, max(expanded, 1)))
+    }
 }
 
 private struct FaceBatch {
@@ -162,6 +182,18 @@ private final class DXFConverter {
     var totalEntities = 1
     var progress: ProgressReporter = .none
 
+    /// Nodes not inserted (out-of-range numbers, or under a node that was not inserted).
+    var droppedIDs = Set<NodeID>()
+    /// Expansion budget (review-01 #2): nested anonymous blocks and MINSERT arrays multiply, so a
+    /// few hundred bytes can ask for billions of objects. `inline` counts nodes created here;
+    /// `expanded` also counts symbol content once per instance (what the plan and 3D view draw).
+    static let defaultInlineBudget = 2_000_000
+    let inlineBudget: Int
+    var expandedBudget: Int { inlineBudget * 10 }
+    var inlineUsed = 0, expandedUsed = 0
+    var budgetSkippedInserts = 0, budgetSkippedObjects = 0
+    var blockCosts: [String: ExpansionCost] = [:]
+
     init(file: DXFFile, fileName: String, format: InterchangeFormat, options: ImportOptions) {
         self.file = file
         self.fileName = fileName
@@ -169,6 +201,8 @@ private final class DXFConverter {
         self.report = ImportReport(formatID: format.id, sourceName: fileName)
         self.fileKey = options.formatSettings[DXFImporter.sourceKeySetting] ?? fileName
         self.importPaperSpace = options.boolSetting(DXFImporter.importPaperSpaceSetting) ?? false
+        let limit = options.formatSettings[DXFImporter.expansionLimitSetting].flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+        self.inlineBudget = min(max(limit ?? Self.defaultInlineBudget, 0), Self.defaultInlineBudget)
 
         let fileUnit = file.insUnits.flatMap(DXFImporter.unit(forINSUNITS:))
         let fallbackUnit: LinearUnit = file.measurement == 0 ? .inch : .millimetre
@@ -219,6 +253,12 @@ private final class DXFConverter {
         }
         if duplicateHandles > 0 {
             report.note("\(duplicateHandles) entities repeat a handle already used; they were given new IDs.", severity: .warning)
+        }
+        if budgetSkippedInserts > 0 {
+            report.note("\(budgetSkippedInserts) block insert(s) were skipped: expanding them would have created more than \(inlineBudget) objects (\(expandedBudget) counting symbol instances); about \(budgetSkippedObjects) objects were dropped.", severity: .warning)
+        }
+        if !file.tokens.unusableNumbers.isEmpty {
+            report.note("\(file.tokens.unusableNumbers.count) value(s) in the file are not usable numbers (NaN, infinity or out of range); they were read as 0 or the nearest usable value.", severity: .warning)
         }
         report.note("Linetypes, lineweights, text styles and plot settings are not imported.")
         try progress.report(1, phase: "Converting entities")
@@ -343,15 +383,33 @@ private final class DXFConverter {
 
     // MARK: Nodes
 
+    /// Inserts a node unless its numbers break ``ModelLimits`` (NaN, infinite or absurdly large
+    /// coordinates, scales, angles: a damaged file) or its parent was not inserted. Every node
+    /// the importer makes goes through here, so nothing it adds can trap the plan or the renderer.
+    @discardableResult
+    func insertChecked(_ node: StageNode, into parent: NodeParent, type: String, source: String?) throws -> Bool {
+        if case .node(let p) = parent, droppedIDs.contains(p) {
+            droppedIDs.insert(node.id)
+            return false
+        }
+        guard StageDocument.numberRepairs(for: node).isEmpty else {
+            droppedIDs.insert(node.id)
+            report.lost("entity.\(type)", message: "\(node.name) has coordinates, sizes or angles that are not finite numbers or are far too large; not imported", source: source)
+            return false
+        }
+        try fragment.insert(node, into: parent)
+        return true
+    }
+
     @discardableResult
     func addNode(_ v: DXFView, key: String, name: String, kind: NodeKind, transform: StageTransform,
-                 in c: DXFContainer, layer: LayerID?? = nil) throws -> NodeID {
+                 in c: DXFContainer, layer: LayerID?? = nil, type: String) throws -> NodeID {
         let id = nodeID(key, in: c)
         var foreign: [String: String] = [:]
         if let handle = v.handle { foreign["dxf.handle"] = handle }
         let node = StageNode(id: id, name: name, kind: kind, transform: transform,
                              layerID: layer ?? resolveLayer(v, in: c), isVisible: !v.isInvisible, foreignData: foreign)
-        try fragment.insert(node, into: c.parent)
+        try insertChecked(node, into: c.parent, type: type, source: v.handle)
         return id
     }
 
@@ -367,7 +425,7 @@ private final class DXFConverter {
         let weight = v.int(370).flatMap { $0 > 0 ? Double($0) / 100 : nil }
         let set = CurveSet(curves: curves, strokeColor: stroke, fillColor: fill ? (stroke ?? resolvedRGB(v, in: c).map(DXFColourTable.stageColor(rgb:)) ?? .gray) : nil,
                            lineWeight: weight)
-        try addNode(v, key: key, name: name, kind: .geometry(FreeGeometry(curves: set)), transform: place(frame, in: c), in: c)
+        try addNode(v, key: key, name: name, kind: .geometry(FreeGeometry(curves: set)), transform: place(frame, in: c), in: c, type: type)
         if let t = v.double(39), t != 0 {
             report.approximated("thickness", message: "\(name): thickness \(t) ignored (drawn flat)", source: v.handle)
         }
@@ -402,8 +460,8 @@ private final class DXFConverter {
         case "ARC":
             let centre = v.point(10)
             try addCurves(v, type: type, name: "Arc",
-                          curves: [.arc(center: SIMD2(centre.x, centre.y) * s, radius: v.double(40, default: 0) * s,
-                                        startAngle: v.double(50, default: 0), endAngle: v.double(51, default: 360))],
+                          curves: [Curve2D.arc(center: SIMD2(centre.x, centre.y) * s, radius: v.double(40, default: 0) * s,
+                                               startAngle: v.double(50, default: 0), endAngle: v.double(51, default: 360)).withReducedAngles],
                           frame: DXFGeometry.ocsFrame(extrusion: v.extrusion, elevation: centre.z), in: c)
             report.converted("entity.ARC")
         case "ELLIPSE": try ellipse(v, in: c)
@@ -543,7 +601,7 @@ private final class DXFConverter {
         let key = entityKey(v, type: type, in: c)
         // The group carries the block-base offset; segments are placed in container coordinates.
         let group = try addNode(v, key: key, name: "3D polyline", kind: .group,
-                                transform: placeInstance(matrix_identity_double4x4, in: c), in: c)
+                                transform: placeInstance(matrix_identity_double4x4, in: c), in: c, type: type)
         let layer = resolveLayer(v, in: c)
         let local = DXFContainer(parent: .node(group), key: c.key)
         let stroke = strokeColour(v, in: c)
@@ -555,7 +613,7 @@ private final class DXFConverter {
             let node = StageNode(id: id, name: "Segment \(i + 1)",
                                  kind: .geometry(FreeGeometry(curves: CurveSet(curves: [.line(start: .zero, end: SIMD2(simd_distance(a, b) * s, 0))], strokeColor: stroke))),
                                  transform: place(lineFrame(a, b), in: local), layerID: layer)
-            try fragment.insert(node, into: local.parent)
+            try insertChecked(node, into: local.parent, type: type, source: v.handle)
         }
     }
 
@@ -641,7 +699,7 @@ private final class DXFConverter {
         if type == "ATTRIB", let tag = v.name(2) { foreign["dxf.attributeTag"] = tag }
         let node = StageNode(id: id, name: string.isEmpty ? "Text" : String(string.prefix(40)), kind: .annotation(annotation),
                              transform: transform, layerID: resolveLayer(v, in: c), isVisible: !v.isInvisible, foreignData: foreign)
-        try fragment.insert(node, into: target.parent)
+        try insertChecked(node, into: target.parent, type: type, source: v.handle)
         report.converted("entity.\(type)")
     }
 
@@ -666,8 +724,70 @@ private final class DXFConverter {
         let frame = DXFGeometry.matrix(simd_double3x3(columns: (x, simd_cross(z, x), z)), v.point(10))
         let key = entityKey(v, type: "MTEXT", in: c)
         try addNode(v, key: key, name: string.isEmpty ? "Text" : String(string.prefix(40)),
-                    kind: .annotation(Annotation(text: string, textHeight: v.double(40, default: 1) * s)), transform: place(frame, in: c), in: c)
+                    kind: .annotation(Annotation(text: string, textHeight: v.double(40, default: 1) * s)), transform: place(frame, in: c), in: c,
+                    type: "MTEXT")
         report.converted("entity.MTEXT")
+    }
+
+    // MARK: Expansion budget
+
+    static func saturatingSum(_ a: Int, _ b: Int) -> Int {
+        let (r, o) = a.addingReportingOverflow(b)
+        return o ? Int.max : r
+    }
+
+    static func saturatingProduct(_ a: Int, _ b: Int) -> Int {
+        let (r, o) = max(a, 0).multipliedReportingOverflow(by: max(b, 0))
+        return o ? Int.max : r
+    }
+
+    /// The cost of expanding one copy of `block`'s content, memoised per block. Nesting past the
+    /// importer's depth limit and self-references count nothing (they are skipped when converted).
+    func blockCost(_ block: DXFBlockDef, depth: Int, visiting: Set<String> = []) -> ExpansionCost {
+        let upper = block.name.uppercased()
+        if let cost = blockCosts[upper] { return cost }
+        guard depth < 32, !visiting.contains(upper) else { return ExpansionCost() }
+        let visiting = visiting.union([upper])
+        var total = ExpansionCost()
+        // Named blocks inserted here become symbols, built once (inside a symbol definition nothing
+        // is charged, so their content must be counted here, once per distinct block).
+        var namedChildren: [String: DXFBlockDef] = [:]
+        for record in block.entities {
+            var cost = ExpansionCost(inline: 1, expanded: 1)
+            if record.type == "INSERT" || record.type == "DIMENSION" {
+                let v = file.view(record)
+                if let child = v.name(2).flatMap({ blocks[$0.uppercased()] }), !child.isXref {
+                    let isInsert = record.type == "INSERT"
+                    let anonymous = child.isAnonymous || !isInsert
+                    let cells = isInsert ? Self.saturatingProduct(max(1, v.int(70) ?? 1), max(1, v.int(71) ?? 1)) : 1
+                    cost = blockCost(child, depth: depth + 1, visiting: visiting).inline(of: cells, anonymous: anonymous)
+                    if cells > 1 { cost.inline = Self.saturatingSum(cost.inline, 1) }
+                    if !anonymous { namedChildren[child.name.uppercased()] = child }
+                }
+            }
+            total.inline = Self.saturatingSum(total.inline, cost.inline)
+            total.expanded = Self.saturatingSum(total.expanded, cost.expanded)
+            if total.inline == .max && total.expanded == .max { break }
+        }
+        for (_, child) in namedChildren.sorted(by: { $0.key < $1.key }) {
+            total.inline = Self.saturatingSum(total.inline, blockCost(child, depth: depth + 1, visiting: visiting).inline)
+        }
+        blockCosts[upper] = total
+        return total
+    }
+
+    /// Charges an expansion to the budget; false (and reported) when it would exceed it.
+    func chargeBudget(_ cost: ExpansionCost, name: String, source: String?, type: String) -> Bool {
+        let inline = Self.saturatingSum(inlineUsed, cost.inline), expanded = Self.saturatingSum(expandedUsed, cost.expanded)
+        guard inline <= inlineBudget, expanded <= expandedBudget else {
+            budgetSkippedInserts += 1
+            budgetSkippedObjects = Self.saturatingSum(budgetSkippedObjects, cost.expanded)
+            report.lost("entity.\(type)", message: "Insert of “\(name)” skipped: expanding it would create about \(cost.expanded) objects, over the import limit", source: source)
+            return false
+        }
+        inlineUsed = inline
+        expandedUsed = expanded
+        return true
     }
 
     // MARK: Blocks
@@ -710,9 +830,26 @@ private final class DXFConverter {
             report.approximated("entity.INSERT", count: 0, message: "Insert of “\(name)” has a zero scale; 1 was used instead", source: v.handle)
             scale = SIMD3(scale.x == 0 ? 1 : scale.x, scale.y == 0 ? 1 : scale.y, scale.z == 0 ? 1 : scale.z)
         }
+        // NaN, infinite, absurdly large or vanishing scales (1.7e308, 4.9e-324) would poison every
+        // transform below them: skip the insert and say why (review-01 #1).
+        let scaleLimit = ModelLimits.maxLinearFactor
+        guard [scale.x, scale.y, scale.z].allSatisfy({ $0.isFinite && abs($0) <= scaleLimit && abs($0) >= 1 / scaleLimit }) else {
+            report.lost("entity.INSERT", message: "Insert of “\(name)” has a scale that is not a usable number (\(scale.x), \(scale.y), \(scale.z)); not imported", source: v.handle)
+            return
+        }
         let placement = DXFGeometry.ocsFrame(extrusion: v.extrusion, elevation: 0) * DXFGeometry.translation(ins)
             * DXFGeometry.rotationZ(degrees: v.double(50, default: 0))
         let columns = max(1, v.int(70) ?? 1), rows = max(1, v.int(71) ?? 1)
+        // Charge the whole expansion (MINSERT cells × nested content) before building any of it.
+        if !c.inSymbol, !c.isCharged {
+            let cells = Self.saturatingProduct(rows, columns)
+            var cost = blockCost(block, depth: c.stack.count + 1).inline(of: cells, anonymous: block.isAnonymous)
+            if cells > 1 { cost.inline = Self.saturatingSum(cost.inline, 1) }
+            if !block.isAnonymous, !builtSymbols.contains(upper) {
+                cost.inline = Self.saturatingSum(cost.inline, blockCost(block, depth: c.stack.count + 1).inline)
+            }
+            guard chargeBudget(cost, name: name, source: v.handle, type: "INSERT") else { return }
+        }
         let key = entityKey(v, type: "INSERT", in: c)
         let layer = resolveLayer(v, in: c)
 
@@ -731,10 +868,11 @@ private final class DXFConverter {
                 // Anonymous blocks (dimensions, dynamic-block states …) are expanded inline.
                 let node = StageNode(id: id, name: block.name, kind: .group, transform: transform, layerID: layer,
                                      isVisible: !v.isInvisible, foreignData: foreign)
-                try fragment.insert(node, into: parent.parent)
-                let inner = DXFContainer(parent: .node(id), base: block.base, idPath: c.idPath + [key] + (cellKey.map { ["cell", $0] } ?? []),
+                guard try insertChecked(node, into: parent.parent, type: "INSERT", source: v.handle) else { return id }
+                var inner = DXFContainer(parent: .node(id), base: block.base, idPath: c.idPath + [key] + (cellKey.map { ["cell", $0] } ?? []),
                                          inSymbol: c.inSymbol, layerZero: layer, byBlockColour: resolvedBlockColour(v, in: c),
                                          key: "inline:\(id)", stack: c.stack + [upper])
+                inner.isCharged = true
                 for r in block.entities { try convert(r, in: inner) }
             } else {
                 guard let symbolID = try symbol(for: block, stack: c.stack) else {
@@ -743,7 +881,7 @@ private final class DXFConverter {
                 }
                 let node = StageNode(id: id, name: block.name, kind: .symbolInstance(SymbolInstance(symbolID: symbolID)),
                                      transform: transform, layerID: layer, isVisible: !v.isInvisible, foreignData: foreign)
-                try fragment.insert(node, into: parent.parent)
+                try insertChecked(node, into: parent.parent, type: "INSERT", source: v.handle)
             }
             return id
         }
@@ -751,17 +889,20 @@ private final class DXFConverter {
         let instanceID: NodeID
         if columns == 1 && rows == 1 {
             instanceID = try instanceKind(placement * DXFGeometry.scale(scale), cellKey: nil, parent: c)
+            guard !droppedIDs.contains(instanceID) else { return }
             report.converted("entity.INSERT")
         } else {
             // MINSERT: a group at the insertion point holding one instance per cell.
             let groupID = nodeID(key, in: c)
             var foreign = attributes
             if let h = v.handle { foreign["dxf.handle"] = h }
-            try fragment.insert(StageNode(id: groupID, name: "\(block.name) array", kind: .group, transform: placeInstance(placement, in: c),
-                                          layerID: layer, isVisible: !v.isInvisible, foreignData: foreign), into: c.parent)
+            guard try insertChecked(StageNode(id: groupID, name: "\(block.name) array", kind: .group, transform: placeInstance(placement, in: c),
+                                              layerID: layer, isVisible: !v.isInvisible, foreignData: foreign),
+                                    into: c.parent, type: "INSERT", source: v.handle) else { return }
             let dx = v.double(44, default: 0), dy = v.double(45, default: 0)
-            let cells = DXFContainer(parent: .node(groupID), base: .zero, idPath: c.idPath, inSymbol: c.inSymbol, layerZero: c.layerZero,
+            var cells = DXFContainer(parent: .node(groupID), base: .zero, idPath: c.idPath, inSymbol: c.inSymbol, layerZero: c.layerZero,
                                      byBlockColour: c.byBlockColour, key: c.key, stack: c.stack)
+            cells.isCharged = true
             for r in 0..<rows {
                 for col in 0..<columns {
                     _ = try instanceKind(DXFGeometry.translation(SIMD3(Double(col) * dx, Double(r) * dy, 0)) * DXFGeometry.scale(scale),
@@ -809,10 +950,16 @@ private final class DXFConverter {
         if v.hasCode(12) {
             frame = DXFGeometry.translation(DXFGeometry.ocsBasis(extrusion) * v.point(12)) * frame
         }
-        let id = try addNode(v, key: key, name: "Dimension", kind: .group, transform: placeInstance(frame, in: c), in: c)
+        if !c.inSymbol, !c.isCharged {
+            let cost = blockCost(block, depth: c.stack.count + 1).inline(of: 1, anonymous: true)
+            guard chargeBudget(cost, name: name, source: v.handle, type: type) else { return }
+        }
+        let id = try addNode(v, key: key, name: "Dimension", kind: .group, transform: placeInstance(frame, in: c), in: c, type: type)
+        guard !droppedIDs.contains(id) else { return }
         var inner = DXFContainer(parent: .node(id), base: block.base, idPath: c.idPath + [key], inSymbol: c.inSymbol, layerZero: layer,
                                  byBlockColour: resolvedBlockColour(v, in: c), key: "inline:\(id)", stack: c.stack + [name.uppercased()])
         inner.isDimension = true
+        inner.isCharged = true
         for r in block.entities { try convert(r, in: inner) }
         report.approximated("entity.\(type)", message: "Dimensions are imported as their drawn geometry (lines, arrows, text), not as editable dimensions", source: v.handle)
     }
@@ -843,6 +990,9 @@ private final class DXFConverter {
             while k < pairs.count, pairs[k].code != code { k += 1 }
             return k < pairs.count
         }
+        /// A count read from the file, kept to what the remaining pairs can hold: a negative count
+        /// trapped `0..<n`, a huge one looped for ever (review-01 #2).
+        func count(_ n: Int?) -> Int { min(max(0, n ?? 0), pairs.count - k) }
         // Header up to the path count.
         var pathCount = 0
         var sawElevation = false
@@ -850,7 +1000,7 @@ private final class DXFConverter {
             let p = pairs[k]
             if p.code == 30, !sawElevation { elevation = t.double(p); sawElevation = true }
             if p.code == 70 { solid = t.int(p) == 1 }
-            if p.code == 91 { pathCount = t.int(p); k += 1; break }
+            if p.code == 91 { k += 1; pathCount = count(t.int(p)); break }
             k += 1
         }
         for _ in 0..<pathCount {
@@ -860,7 +1010,7 @@ private final class DXFConverter {
                 // Polyline path: 72 has-bulge, 73 closed, 93 count, then 10/20(/42) per vertex.
                 let hasBulge = (takeInt(72) ?? 0) != 0
                 let closed = (takeInt(73) ?? 1) != 0
-                let n = takeInt(93) ?? 0
+                let n = count(takeInt(93))
                 var pts: [SIMD2<Double>] = [], bulges: [Double] = []
                 for _ in 0..<n {
                     guard let x = take(10), let y = take(20) else { break }
@@ -869,7 +1019,7 @@ private final class DXFConverter {
                 }
                 curves += DXFGeometry.bulgeCurves(points: pts, bulges: bulges, closed: closed, scale: s)
             } else {
-                let edges = takeInt(93) ?? 0
+                let edges = count(takeInt(93))
                 var run: [SIMD2<Double>] = []
                 func flush() { if run.count >= 2 { curves.append(.polyline(points: run, isClosed: false)) }; run = [] }
                 for _ in 0..<edges {
@@ -889,7 +1039,7 @@ private final class DXFConverter {
                         if abs(abs(end - start) - 360) < 1e-9 {
                             curves.append(.circle(center: SIMD2(cx, cy) * s, radius: r * s))
                         } else {
-                            curves.append(.arc(center: SIMD2(cx, cy) * s, radius: r * s, startAngle: start, endAngle: end))
+                            curves.append(Curve2D.arc(center: SIMD2(cx, cy) * s, radius: r * s, startAngle: start, endAngle: end).withReducedAngles)
                         }
                     case 3:
                         flush()
@@ -911,15 +1061,15 @@ private final class DXFConverter {
                         flush()
                         var data = DXFGeometry.SplineData(degree: takeInt(94) ?? 3, knots: [], controlPoints: [], weights: [], fitPoints: [], isClosed: false)
                         _ = takeInt(73); _ = takeInt(74)
-                        let nk = takeInt(95) ?? 0, nc = takeInt(96) ?? 0
-                        for _ in 0..<nk { if let u = take(40) { data.knots.append(u) } }
+                        let nk = count(takeInt(95)), nc = count(takeInt(96))
+                        for _ in 0..<nk { guard let u = take(40) else { break }; data.knots.append(u) }
                         for _ in 0..<nc {
                             guard let x = take(10), let y = take(20) else { break }
                             data.controlPoints.append(SIMD3(x, y, 0))
                             if let w = take(42) { data.weights.append(w) }
                         }
                         if let nf = takeInt(97) {
-                            for _ in 0..<nf { if let x = take(11), let y = take(21) { data.fitPoints.append(SIMD3(x, y, 0)) } }
+                            for _ in 0..<count(nf) { guard let x = take(11), let y = take(21) else { break }; data.fitPoints.append(SIMD3(x, y, 0)) }
                         }
                         if let (pts, exact) = DXFGeometry.splineToBezier(data) {
                             let flat = pts.map { SIMD2($0.x, $0.y) * s }
@@ -934,7 +1084,7 @@ private final class DXFConverter {
                 flush()
             }
             // Source boundary objects: 97 count then 330 handles.
-            if let n = takeInt(97) { for _ in 0..<n where next()?.code == 330 { k += 1 } }
+            if let n = takeInt(97) { for _ in 0..<count(n) { guard next()?.code == 330 else { break }; k += 1 } }
         }
         let fill = solid
         try addCurves(v, type: "HATCH", name: solid ? "Solid fill" : "Hatch", curves: curves,
@@ -970,6 +1120,10 @@ private final class DXFConverter {
     func face(_ v: DXFView, in c: DXFContainer) throws {
         var corners = [v.point(10), v.point(11), v.point(12), v.point(13)]
         if corners[3] == corners[2] { corners.removeLast() }
+        guard corners.allSatisfy({ ModelLimits.isCoordinate(conversion.point($0 - c.base)) }) else {
+            report.lost("entity.3DFACE", message: "3D face with corners that are not finite numbers or are far too large; not imported", source: v.handle)
+            return
+        }
         let layer = resolveLayer(v, in: c)
         let rgb = resolvedRGB(v, in: c)
         let batchKey = "\(c.key)|\(layer?.uuidString ?? "-")|\(rgb.map { String($0) } ?? "-")"
@@ -978,10 +1132,12 @@ private final class DXFConverter {
             let id = NodeID(DeterministicID.uuid(name: ["dxf", fileKey, "3dface", c.key, layerName.uppercased(), rgb.map { String($0) } ?? "-"].joined(separator: "\u{1F}")))
             let meshID = MeshID(id.rawValue)
             // Placeholder geometry now (keeps file order); the mesh is filled in at the end.
-            try fragment.insert(StageNode(id: id, name: "3D faces (\(layerName))", kind: .group, layerID: layer), into: c.parent)
+            guard try insertChecked(StageNode(id: id, name: "3D faces (\(layerName))", kind: .group, layerID: layer),
+                                    into: c.parent, type: "3DFACE", source: v.handle) else { return }
             faceBatches[batchKey] = FaceBatch(nodeID: id, meshID: meshID, name: "3D faces (\(layerName))", rgb: rgb)
             faceBatchOrder.append(batchKey)
         }
+        guard faceBatches[batchKey] != nil else { return }   // its group was not inserted
         let base = UInt32(faceBatches[batchKey]!.positions.count)
         faceBatches[batchKey]!.positions += corners.map { $0 - c.base }
         faceBatches[batchKey]!.indices += [base, base + 1, base + 2]
@@ -1012,11 +1168,18 @@ private final class DXFConverter {
         guard !positions.isEmpty, !indices.isEmpty else {
             report.lost("entity.\(type)", message: "\(name) without faces", source: v.handle); return false
         }
+        guard positions.allSatisfy({ ModelLimits.isCoordinate(conversion.point($0 - c.base)) }) else {
+            report.lost("entity.\(type)", message: "\(name) has vertices that are not finite numbers or are far too large; not imported", source: v.handle)
+            return false
+        }
         let key = entityKey(v, type: type, in: c)
         let id = nodeID(key, in: c)
         let item = makeMesh(id: MeshID(id.rawValue), name: name, positions: positions.map { $0 - c.base }, indices: indices, rgb: resolvedRGB(v, in: c))
-        try addNode(v, key: key, name: name, kind: .geometry(FreeGeometry(items: [item])), transform: .identity, in: c)
-        return true
+        let inserted = try insertChecked(StageNode(id: id, name: name, kind: .geometry(FreeGeometry(items: [item])), layerID: resolveLayer(v, in: c),
+                                                   isVisible: !v.isInvisible, foreignData: v.handle.map { ["dxf.handle": $0] } ?? [:]),
+                                         into: c.parent, type: type, source: v.handle)
+        if !inserted { _ = fragment.meshes.remove(MeshID(id.rawValue)) }
+        return inserted
     }
 
     func polyface(_ v: DXFView, vertices: [DXFView], in c: DXFContainer) throws {
@@ -1048,15 +1211,18 @@ private final class DXFConverter {
         let m = v.int(71) ?? 0, n = v.int(72) ?? 0
         let smoothed = (v.int(75) ?? 0) != 0
         var pts = vertices.map { $0.point(10) }
+        // m × n from a damaged file can overflow Int (review-01 #2).
+        let (cells, overflow) = m.multipliedReportingOverflow(by: n)
+        let gridCount = overflow ? Int.max : cells
         if smoothed {
             // Smoothed surfaces store the control frame (flag 16) plus the fitted surface; use the frame.
             let frame = vertices.filter { (($0.int(70) ?? 0) & 16) != 0 }.map { $0.point(10) }
-            if frame.count == m * n { pts = frame }
+            if frame.count == gridCount { pts = frame }
         }
-        guard m >= 2, n >= 2, pts.count >= m * n else {
+        guard m >= 2, n >= 2, pts.count >= gridCount else {
             report.lost("entity.POLYGONMESH", message: "Polygon mesh with \(pts.count) vertices for a \(m)×\(n) grid", source: v.handle); return
         }
-        pts = Array(pts.prefix(m * n))
+        pts = Array(pts.prefix(gridCount))
         let closedM = flags & 1 != 0, closedN = flags & 32 != 0
         var indices: [UInt32] = []
         for i in 0..<(closedM ? m : m - 1) {
@@ -1085,7 +1251,7 @@ private final class DXFConverter {
             switch p.code {
             case 91: level = t.int(p); k += 1
             case 92:
-                let n = t.int(p); k += 1
+                let n = min(max(0, t.int(p)), pairs.count); k += 1
                 while positions.count < n, k < pairs.count, pairs[k].code == 10 {
                     var q = SIMD3(t.double(pairs[k]), 0.0, 0.0); k += 1
                     if k < pairs.count, pairs[k].code == 20 { q.y = t.double(pairs[k]); k += 1 }
@@ -1093,12 +1259,13 @@ private final class DXFConverter {
                     positions.append(q)
                 }
             case 93:
-                let size = t.int(p); k += 1
+                let size = min(max(0, t.int(p)), pairs.count); k += 1
                 var read = 0
                 while read < size, k < pairs.count, pairs[k].code == 90 {
-                    let count = t.int(pairs[k]); k += 1; read += 1
+                    // A face count from a damaged file can be negative or 2³¹: read only what is there.
+                    let count = max(0, t.int(pairs[k])); k += 1; read += 1
                     var face: [Int] = []
-                    for _ in 0..<count where k < pairs.count && pairs[k].code == 90 { face.append(t.int(pairs[k])); k += 1; read += 1 }
+                    while face.count < count, k < pairs.count, pairs[k].code == 90 { face.append(t.int(pairs[k])); k += 1; read += 1 }
                     faces.append(face)
                 }
                 k = pairs.count   // edges, creases and overrides are not needed

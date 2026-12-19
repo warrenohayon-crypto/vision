@@ -52,14 +52,22 @@ extension StageDocument {
         // also records each node's container (what `rootContainer(of:)` would return).
         var reached: [NodeID: NodeParent] = [:]
         reached.reserveCapacity(nodes.count)
+        // Depth-first with an explicit stack (pre-order, as a recursive walk would report), so a
+        // file with very deep nesting can't overflow the call stack (review-01).
+        struct Frame { var list: [NodeID]; var index = 0; var parent: NodeParent; var seen = Set<NodeID>() }
         func checkChildren(_ list: [NodeID], of parent: NodeParent, container: NodeParent) {
-            var seen = Set<NodeID>()
-            for child in list {
-                guard seen.insert(child).inserted else { issues.append(.duplicateChildEntry(parent: parent, child: child)); continue }
+            var stack = [Frame(list: list, parent: parent)]
+            while !stack.isEmpty {
+                let top = stack.count - 1
+                guard stack[top].index < stack[top].list.count else { stack.removeLast(); continue }
+                let child = stack[top].list[stack[top].index]
+                stack[top].index += 1
+                let parent = stack[top].parent
+                guard stack[top].seen.insert(child).inserted else { issues.append(.duplicateChildEntry(parent: parent, child: child)); continue }
                 guard let n = nodes[child] else { issues.append(.missingChild(parent: parent, child: child)); continue }
                 guard n.parent == parent else { issues.append(.brokenParentLink(child)); continue }
                 guard reached.updateValue(container, forKey: child) == nil else { continue }
-                checkChildren(n.childIDs, of: .node(child), container: container)
+                if !n.childIDs.isEmpty { stack.append(Frame(list: n.childIDs, parent: .node(child))) }
             }
         }
         checkChildren(sceneRootIDs, of: .scene, container: .scene)

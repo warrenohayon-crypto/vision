@@ -220,6 +220,9 @@ public enum VStageReadProblem: Sendable, Equatable, Hashable {
     case missingResource(String)
     /// A manifest entry with an unsafe name (path separators, `..`); it is skipped.
     case invalidResourceName(String)
+    /// A value outside ``ModelLimits`` (not finite, absurdly large, nested too deep) that was
+    /// repaired so the document can be drawn (review-01).
+    case repaired(NumberRepair)
 }
 
 /// The result of ``VStageReader/read(_:)``.

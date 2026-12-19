@@ -4,9 +4,10 @@ import Foundation
 ///
 /// It throws only when nothing sensible can be returned: no or unreadable manifest, an unknown
 /// or newer format, a failed migration, or an undecodable `document.json`. Everything else
-/// (missing or corrupt mesh files, checksum mismatches, missing textures or GDTF files, and every
-/// ``StageDocument/validate()`` issue) comes back as ``VStageReadResult/problems`` alongside the
-/// document, which holds whatever could be loaded.
+/// (missing or corrupt mesh files, checksum mismatches, missing textures or GDTF files, values
+/// repaired by ``StageDocument/sanitizeNumbers()``, and every ``StageDocument/validate()`` issue)
+/// comes back as ``VStageReadResult/problems`` alongside the document, which holds whatever could
+/// be loaded.
 public struct VStageReader: Sendable {
     public var migrations: VStageMigrations
 
@@ -122,6 +123,9 @@ public struct VStageReader: Sendable {
         var seenMissing = Set<String>()
         for path in missing where seenMissing.insert(path).inserted { problems.append(.missingResource(path)) }
 
+        // Values that would trap the plan or the renderer (a file saved with NaN or 1e308 by an
+        // older build) are repaired here and reported, so the document still opens.
+        problems += document.sanitizeNumbers().map(VStageReadProblem.repaired)
         problems += document.validate().map(VStageReadProblem.validation)
 
         return VStageReadResult(package: VStagePackage(document: document, textures: textures, gdtfFiles: gdtfFiles),

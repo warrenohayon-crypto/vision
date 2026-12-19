@@ -43,8 +43,16 @@ enum ProductShapes {
     // MARK: Entry point
 
     /// Builds the primitives for one product shape, in the builder's frame (Y up, front +z).
+    /// The largest size, in metres, a procedural shape is built at.
+    static let maxShapeSize: Float = 1_000
+
     static func build(_ shape: CatalogShape?, _ b: ModelBuilder, w: Float, h: Float, d: Float,
                       accent: RenderColor, quantity: Int, elevated: Bool) {
+        // Sizes from a damaged document (1e308, NaN) would overflow the Int counts below (seams,
+        // slats, boxes) or loop for ever; keep them finite and within a stage-sized range.
+        func safe(_ x: Float) -> Float { x.isFinite ? min(max(x, -maxShapeSize), maxShapeSize) : 1 }
+        let w = safe(w), h = safe(h), d = safe(d)
+        let quantity = min(max(quantity, 0), 1_000)
         guard let shape else {
             // A product without a known shape: a plain box of its size.
             b.box(w, h, d, bodyGrey, at: [0, h / 2, 0], corner: 0.01)

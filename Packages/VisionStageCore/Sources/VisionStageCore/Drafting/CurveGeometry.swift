@@ -22,10 +22,19 @@ public struct CurveHandle: Sendable, Hashable, Codable {
 
 extension Curve2D {
     /// Counter-clockwise sweep of an arc in degrees, in (0, 360]; equal angles mean a full circle.
-    static func sweepDegrees(start: Double, end: Double) -> Double {
-        var sweep = (end - start).truncatingRemainder(dividingBy: 360)
+    /// Each angle is reduced on its own first, so huge angles (±1e308 from a damaged file) can't
+    /// overflow the difference; a non-finite angle gives a full circle.
+    public static func sweepDegrees(start: Double, end: Double) -> Double {
+        guard start.isFinite, end.isFinite else { return 360 }
+        var sweep = (end.truncatingRemainder(dividingBy: 360) - start.truncatingRemainder(dividingBy: 360))
+            .truncatingRemainder(dividingBy: 360)
         if sweep <= 1e-12 { sweep += 360 }
         return sweep
+    }
+
+    /// `degrees` reduced into (−360, 360), so `degrees * π / 180` keeps its precision; 0 if not finite.
+    public static func reducedDegrees(_ degrees: Double) -> Double {
+        degrees.isFinite ? degrees.truncatingRemainder(dividingBy: 360) : 0
     }
 
     /// The curve as a polyline whose chords stay within `tolerance` metres of the true curve
@@ -55,7 +64,8 @@ extension Curve2D {
                 let p0 = pts[i], c1 = pts[i + 1], c2 = pts[i + 2], p1 = pts[i + 3]
                 // Control-polygon length bounds the flattening error; 8–64 pieces per span.
                 let hull = simd_distance(p0, c1) + simd_distance(c1, c2) + simd_distance(c2, p1)
-                let n = Int(min(64, max(8, (hull / max(tolerance, 1e-6)).squareRoot().rounded(.up))))
+                let pieces = (hull / max(tolerance, 1e-6)).squareRoot().rounded(.up)
+                let n = pieces.isFinite ? Int(min(64, max(8, pieces))) : 64
                 for k in 1...n {
                     let t = Double(k) / Double(n), u = 1 - t
                     out.append(u * u * u * p0 + 3 * u * u * t * c1 + 3 * u * t * t * c2 + t * t * t * p1)
@@ -68,13 +78,19 @@ extension Curve2D {
 
     static func arcPoints(center: SIMD2<Double>, radius: Double, startDegrees: Double, sweepDegrees: Double,
                           tolerance: Double, maxSegments: Int) -> [SIMD2<Double>] {
-        guard radius > 0, radius.isFinite else { return [center] }
-        let sweep = min(sweepDegrees, 360) * .pi / 180
+        guard radius > 0, radius.isFinite, center.x.isFinite, center.y.isFinite else { return [center] }
+        // Damaged values (NaN tolerance, huge angles) fall back to safe ones: this runs for every
+        // curve the plan and the renderer draw, so it must never trap.
+        let sweepDegrees = sweepDegrees.isFinite && sweepDegrees > 0 ? min(sweepDegrees, 360) : 360
+        let sweep = sweepDegrees * .pi / 180
+        let tolerance = tolerance.isFinite && tolerance > 0 ? tolerance : 0.002
+        let maxSegments = min(max(maxSegments, 8), 65_536)
         // Chord error r(1 − cos(θ/2)) ≤ tolerance.
         let ratio = min(max(1 - tolerance / radius, -1), 1)
-        let step = max(2 * acos(ratio), 2 * .pi / Double(max(maxSegments, 8)))
-        let n = max(2, Int((sweep / step).rounded(.up)))
-        let s = startDegrees * .pi / 180
+        let byTolerance = 2 * acos(ratio)
+        let step = max(byTolerance.isFinite ? byTolerance : 0, 2 * .pi / Double(maxSegments))
+        let n = min(max(2, Int((sweep / step).rounded(.up))), maxSegments + 1)
+        let s = Self.reducedDegrees(startDegrees) * .pi / 180
         return (0...n).map { k in
             let a = s + sweep * Double(k) / Double(n)
             return center + radius * SIMD2(cos(a), sin(a))
@@ -125,7 +141,7 @@ extension Curve2D {
         case let (.arc(c, r, s, _), .start): return c + r * SIMD2(cos(s * .pi / 180), sin(s * .pi / 180))
         case let (.arc(c, r, _, e), .end): return c + r * SIMD2(cos(e * .pi / 180), sin(e * .pi / 180))
         case let (.arc(c, r, s, e), .mid):
-            let m = (s + Self.sweepDegrees(start: s, end: e) / 2) * .pi / 180
+            let m = (Self.reducedDegrees(s) + Self.sweepDegrees(start: s, end: e) / 2) * .pi / 180
             return c + r * SIMD2(cos(m), sin(m))
         case let (.arc(c, _, _, _), .center), let (.circle(c, _), .center): return c
         case let (.polyline(p, _), .vertex), let (.cubicBezier(p, _), .vertex):

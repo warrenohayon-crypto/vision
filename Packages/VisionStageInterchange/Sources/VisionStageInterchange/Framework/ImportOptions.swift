@@ -91,6 +91,8 @@ public struct ResolvedSourceSpace: Sendable, Hashable, Codable {
     public var upAxisOrigin: DecisionOrigin
     /// The user's extra uniform scale (1 = none).
     public var additionalScale: Double
+    /// A unit or scale that could not be used (out of range or not a number), replaced by the fallback.
+    public var rejectedUnit: String?
 
     public init(space: SourceSpace, unitOrigin: DecisionOrigin, upAxisOrigin: DecisionOrigin, additionalScale: Double = 1) {
         self.space = space; self.unitOrigin = unitOrigin; self.upAxisOrigin = upAxisOrigin
@@ -103,6 +105,9 @@ public struct ResolvedSourceSpace: Sendable, Hashable, Codable {
     /// Report notes describing the decision (a warning for each assumed half).
     public var notes: [InterchangeReport.Note] {
         var notes: [InterchangeReport.Note] = []
+        if let rejectedUnit {
+            notes.append(.init(.warning, "The unit \(rejectedUnit) is not usable; the import uses \(space.unit.name) instead."))
+        }
         func describe(_ origin: DecisionOrigin) -> String {
             switch origin {
             case .file: "from the file"
@@ -193,12 +198,26 @@ public struct ImportOptions: Sendable, Hashable {
     ///   - fileUpAxis: the up-axis stated by the file or fixed by the format spec, if any.
     ///   - fallback: what to assume when the file says nothing.
     public func resolveSourceSpace(fileUnit: LinearUnit?, fileUpAxis: UpAxis?, fallback: SourceSpace) -> ResolvedSourceSpace {
-        let unit: (LinearUnit, DecisionOrigin) =
+        var unit: (LinearUnit, DecisionOrigin) =
             if let u = unitOverride { (u, .override) } else if let u = fileUnit { (u, .file) } else { (fallback.unit, .assumed) }
+        // A unit from a damaged file (0, NaN, 1e-320 metres per unit) can't be converted: use the
+        // fallback and say so, instead of trapping later (review-01).
+        var rejectedUnit: String?
+        if !CoordinateConversion.isUsableScale(unit.0.metresPerUnit) {
+            rejectedUnit = "\(unit.0.name) (\(unit.0.metresPerUnit) m)"
+            unit = (fallback.unit, .assumed)
+        }
         let axis: (UpAxis, DecisionOrigin) =
             if let a = upAxisOverride { (a, .override) } else if let a = fileUpAxis { (a, .file) } else { (fallback.upAxis, .assumed) }
-        return ResolvedSourceSpace(space: SourceSpace(unit: unit.0, upAxis: axis.0), unitOrigin: unit.1, upAxisOrigin: axis.1,
-                                   additionalScale: additionalScale)
+        var scale = additionalScale
+        if !(scale.isFinite && scale > 0 && CoordinateConversion.isUsableScale(unit.0.metresPerUnit * scale)) {
+            rejectedUnit = rejectedUnit ?? "extra scale ×\(scale)"
+            scale = 1
+        }
+        var resolved = ResolvedSourceSpace(space: SourceSpace(unit: unit.0, upAxis: axis.0), unitOrigin: unit.1, upAxisOrigin: axis.1,
+                                           additionalScale: scale)
+        resolved.rejectedUnit = rejectedUnit
+        return resolved
     }
 
     /// A format setting as a Boolean (`true`/`false`/`1`/`0`/`yes`/`no`), or nil if absent or unparsable.

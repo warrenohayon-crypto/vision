@@ -244,6 +244,17 @@ public struct StageDocument: Sendable, Equatable, Codable {
         }
     }
 
+    /// Moves `id` to the end of `ancestor`'s children with a new local transform, without
+    /// ``moveNode(_:to:at:)``'s checks: the caller (``flattenDeepNesting()``) guarantees `ancestor`
+    /// is an ancestor of `id`, so no cycle or symbol loop can result. O(1) for a node that is the
+    /// last child of its parent.
+    mutating func reparentForRepair(_ id: NodeID, under ancestor: NodeID, transform: StageTransform) {
+        guard let node = nodes[id], nodes.contains(ancestor) else { return }
+        modifyChildIDs(of: node.parent) { _ = Self.removeChild(id, from: &$0) }
+        modifyChildIDs(of: .node(ancestor)) { $0.append(id) }
+        nodes.modify(id) { $0.parent = .node(ancestor); $0.transform = transform }
+    }
+
     /// Takes `id` out of a child list and returns its index, or nil if it is not listed.
     ///
     /// The structural methods list each child exactly once, so the search runs from the end and
