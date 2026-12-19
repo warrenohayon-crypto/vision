@@ -70,19 +70,18 @@ extension StageEditor {
     /// Changes the box model: the frame follows (the box's own frame, or the generic bumper)
     /// unless the array has none.
     func setLineArrayBox(_ id: NodeID, _ box: LineArrayParameters.Box) {
-        editLineArray(id) { array in
-            array.box = box
-            if array.frame != nil { array.frame = LineArrayCatalog.defaultFrame(for: box) }
-        }
+        editLineArray(id) { $0 = $0.withBox(box) }
     }
 
-    /// Turns an older hang into an array of the same box and count. Its height above its parent
-    /// becomes the trim height (the node drops to the floor), so it stays where it was; one undo
-    /// step. A hang at floor level gets a 9 m trim.
+    /// Turns an older hang into an array of the same box and count. An older flown hang hangs
+    /// from its origin (under its bumper), so the node's height becomes the trim height and the
+    /// node drops to its parent's floor: the array stays where it was. A ground stack becomes an
+    /// array trimmed 9 m above it. One undo step.
     func convertToLineArray(_ id: NodeID) {
         guard canConvertToLineArray(id), let node = document.node(id), let p = node.kind.parametric else { return }
         let actionName = String(localized: "Make Line Array")
-        let z = node.transform.translation.z
+        let hung = p.parameters["hung"]?.boolValue ?? false
+        let z = hung ? node.transform.translation.z : 0
         let trim = z >= LineArrayParameters.trimRange.lowerBound ? min(z, LineArrayParameters.trimRange.upperBound) : 9
         let array = LineArrayParameters(converting: p, trimHeight: trim)
         var commands: [any DocumentCommand] = []
@@ -95,6 +94,17 @@ extension StageEditor {
         if let first = commands.first { _ = try? first.apply(to: &moved) }
         commands.append(SetNodeValuesCommand.setLineArray(array, of: [id], in: moved, actionName: actionName))
         perform(commands.count == 1 ? commands[0] : CompositeCommand(actionName, commands))
+    }
+}
+
+extension LineArrayParameters {
+    /// This array with another box model: the frame follows (the box's own frame, or the generic
+    /// bumper) unless the array has none.
+    func withBox(_ box: Box) -> LineArrayParameters {
+        var a = self
+        a.box = box
+        if a.frame != nil { a.frame = LineArrayCatalog.defaultFrame(for: box) }
+        return a
     }
 }
 

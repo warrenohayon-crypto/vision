@@ -1792,7 +1792,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Longueur de la ligne"
+            "value" : "Longueur du line array"
           }
         }
       }
@@ -1802,7 +1802,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Résumé de la ligne"
+            "value" : "Résumé du line array"
           }
         }
       }
@@ -2261,7 +2261,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reconstruit ce montage en ligne des mêmes enceintes, avec un bumper, des angles, une hauteur d’accroche et un aperçu de couverture modifiables."
+            "value" : "Reconstruit ce montage en line array des mêmes enceintes, avec un bumper, des angles, une hauteur d’accroche et un aperçu de couverture modifiables."
           }
         }
       }
@@ -3641,7 +3641,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modifier la ligne source"
+            "value" : "Modifier le line array"
           }
         }
       }
@@ -5310,7 +5310,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ligne source…"
+            "value" : "Line array…"
           }
         }
       }
@@ -5531,7 +5531,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Convertir en ligne source"
+            "value" : "Convertir en line array"
           }
         }
       }
@@ -8409,7 +8409,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La ligne de visée va du haut de la ligne jusqu’au point visé par l’enceinte du haut sur le plan d’écoute."
+            "value" : "La ligne de visée va du haut du line array jusqu’au point visé par l’enceinte du haut sur le plan d’écoute."
           }
         }
       }
@@ -9244,7 +9244,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Approximation visuelle tirée de la dispersion verticale nominale de chaque enceinte, pas une prédiction acoustique. Utilisez le logiciel du fabricant pour concevoir la ligne."
+            "value" : "Approximation visuelle tirée de la dispersion verticale nominale de chaque enceinte, pas une prédiction acoustique. Utilisez le logiciel du fabricant pour concevoir le line array."
           }
         }
       }

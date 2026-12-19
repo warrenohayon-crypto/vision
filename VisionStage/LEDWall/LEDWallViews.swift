@@ -70,8 +70,7 @@ struct LEDCabinetFields: View {
             NumberField(title: String(localized: "Pixel Pitch (mm)"), value: wall.cabinet.pitch, range: LEDWallParameters.pitchRange) { wall.cabinet.pitch = $0 }
             NumberField(title: String(localized: "Weight (kg)"), value: wall.cabinet.weight, range: 0...200) { wall.cabinet.weight = $0 }
             NumberField(title: String(localized: "Max Power (W)"), value: wall.cabinet.maxPower, range: 0...5000) { w in
-                wall.cabinet.maxPower = w
-                wall.cabinet.typicalPower = (w * LEDCabinets.typicalPowerRatio).rounded()
+                wall = wall.withMaxPower(w)   // one write: the inspector's binding reads a stale value
             }
             NumberField(title: String(localized: "Typical Power (W)"), value: wall.cabinet.typicalPower, range: 0...5000) { wall.cabinet.typicalPower = $0 }
         }
@@ -213,6 +212,24 @@ private struct LEDWallParameterSections: View {
             } label: {
                 Label(wall.content == nil ? "Choose Image or Video…" : "Replace…", systemImage: "photo.on.rectangle")
             }
+            .fileImporter(isPresented: $isPickingContent, allowedContentTypes: [.image, .movie]) { result in
+                switch result {
+                case .success(let url):
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    do {
+                        let data = try Data(contentsOf: url)
+                        contentError = nil
+                        editor.setLEDWallContent(id, data: data, fileName: url.lastPathComponent)
+                    } catch {
+                        contentError = String(localized: "Could not read the file: \(error.localizedDescription)",
+                                              comment: "LED wall content could not be loaded.")
+                    }
+                case .failure(let error):
+                    contentError = String(localized: "Could not read the file: \(error.localizedDescription)",
+                                          comment: "LED wall content could not be loaded.")
+                }
+            }
             if let contentError {
                 Text(verbatim: contentError).foregroundStyle(.red)
             }
@@ -220,24 +237,6 @@ private struct LEDWallParameterSections: View {
             Text(String(localized: "ledwall.content", defaultValue: "Content", comment: "LED wall section: the image or video shown on the wall."))
         } footer: {
             Text("Shown on the wall’s face in 3D and saved inside the document. Videos loop without sound.")
-        }
-        .fileImporter(isPresented: $isPickingContent, allowedContentTypes: [.image, .movie]) { result in
-            switch result {
-            case .success(let url):
-                let access = url.startAccessingSecurityScopedResource()
-                defer { if access { url.stopAccessingSecurityScopedResource() } }
-                do {
-                    let data = try Data(contentsOf: url)
-                    contentError = nil
-                    editor.setLEDWallContent(id, data: data, fileName: url.lastPathComponent)
-                } catch {
-                    contentError = String(localized: "Could not read the file: \(error.localizedDescription)",
-                                          comment: "LED wall content could not be loaded.")
-                }
-            case .failure(let error):
-                contentError = String(localized: "Could not read the file: \(error.localizedDescription)",
-                                      comment: "LED wall content could not be loaded.")
-            }
         }
         LEDWallSummarySection(summary: wall.summary, units: units)
     }

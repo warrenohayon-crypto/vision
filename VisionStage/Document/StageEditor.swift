@@ -69,7 +69,7 @@ final class StageEditor {
     /// The package's resource files (`textures/`) by name: those of the opened package, then
     /// every image or video given to an LED wall (card D1-02). Additive and outside the undo
     /// history, like ``gdtfLibrary``; ``resourceFiles(for:)`` chooses what is saved.
-    @ObservationIgnored private(set) var resourceLibrary: [String: Data]
+    @ObservationIgnored var resourceLibrary: [String: Data]
     /// The resource files of the opened package, written back whether or not a wall names them.
     @ObservationIgnored let openedResourceNames: Set<String>
     /// Where ``resourceURL(_:)`` writes resource files for the renderer, made on first use.
@@ -88,11 +88,6 @@ final class StageEditor {
 
     convenience init(document: StageDocument, gdtfFiles: [String: Data] = [:], resources: [String: Data] = [:]) {
         self.init(store: DocumentStore(document: document), gdtfFiles: gdtfFiles, resources: resources)
-    }
-
-    /// Keeps a resource file's bytes under `name` (a new name: see ``uniqueResourceName(for:)``).
-    func storeResource(_ data: Data, as name: String) {
-        resourceLibrary[name] = data
     }
 
     // MARK: GDTF files

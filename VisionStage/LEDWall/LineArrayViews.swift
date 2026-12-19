@@ -56,15 +56,15 @@ struct LineArrayHangFields: View {
     var body: some View {
         Picker(String(localized: "linearray.box", defaultValue: "Box", comment: "Line array box model picker."), selection: Binding(get: { array.box.id }, set: { id in
             guard let box = LineArrayCatalog.box(id: id) else { return }
-            array.box = box
-            if array.frame != nil { array.frame = LineArrayCatalog.defaultFrame(for: box) }
+            array = array.withBox(box)   // one write: the inspector's binding reads a stale value
         })) {
             if LineArrayCatalog.box(id: array.box.id) == nil { Text(verbatim: LineArrayText.name(array.box)).tag(array.box.id) }
             ForEach(LineArrayCatalog.boxes()) { Text(verbatim: $0.displayName).tag($0.id) }
         }
         Stepper(value: Binding(get: { array.count }, set: { n in
-            array.count = n
-            array = array.clamped   // pads or trims the splays
+            var a = array
+            a.count = n
+            array = a.clamped   // pads or trims the splays; one write
         }), in: LineArrayParameters.countRange) {
             LabeledContent("Boxes", value: array.count.formatted())
         }

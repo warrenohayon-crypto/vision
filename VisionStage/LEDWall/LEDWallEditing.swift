@@ -56,17 +56,20 @@ extension StageEditor {
         setLEDWall(id, wall, actionName: actionName)
     }
 
-    /// Turns an older screen into a wall of about the same size. A flown screen's height above its
-    /// parent becomes the wall's bottom height (the node drops to the floor), so it stays where it
-    /// was; one undo step.
+    /// Turns an older screen into a wall of about the same size, where it was: an older hung
+    /// screen hangs below its origin (it is drawn upside down, F-07), so its cabinets' top stays
+    /// at the node's height; a standing one stands on it. The node drops to its parent's floor
+    /// and the height goes into the wall's bottom height; one undo step.
     func convertToLEDWall(_ id: NodeID) {
         guard canConvertToLEDWall(id), let node = document.node(id), let p = node.kind.parametric else { return }
         var wall = LEDWallParameters(converting: p)
         let actionName = String(localized: "Make LED Wall")
-        var commands: [any DocumentCommand] = []
         let z = node.transform.translation.z
-        if z > 0.0005 {
-            wall.bottomHeight = min(z, LEDWallParameters.bottomRange.upperBound)
+        let hung = p.parameters["hung"]?.boolValue ?? false
+        let bottom = hung ? z - Double(wall.rows) * wall.cabinet.height : z
+        wall.bottomHeight = min(max(bottom, 0), LEDWallParameters.bottomRange.upperBound)
+        var commands: [any DocumentCommand] = []
+        if abs(z) > 0.0005 {
             var t = node.transform
             t.translation.z = 0
             commands.append(SetNodeValuesCommand(.transform, values: [id: t], actionName: actionName))
@@ -96,69 +99,16 @@ extension StageEditor {
     func clearLEDWallContent(_ id: NodeID) {
         editLEDWall(id, actionName: String(localized: "Remove LED Content")) { $0.content = nil }
     }
+}
 
-    /// A resource name for a new file: `led-<name>` with a safe file name (resource names have no
-    /// folders), numbered when a different file already has that name. The same bytes under the
-    /// same name reuse it.
-    func uniqueResourceName(for fileName: String, data: Data) -> String {
-        let safe = LEDWallText.safeFileName(fileName)
-        let ext = (safe as NSString).pathExtension
-        let stem = (safe as NSString).deletingPathExtension
-        var n = 1
-        while true {
-            let candidate = "led-" + (n == 1 ? safe : "\(stem) \(n)" + (ext.isEmpty ? "" : ".\(ext)"))
-            guard let existing = resourceLibrary[candidate] else { return candidate }
-            if existing == data { return candidate }
-            n += 1
-        }
-    }
-
-    /// The resource files that belong in `document`'s package: every file of the opened package,
-    /// plus each held file a wall of `document` (or of one of its symbols) shows. Content only an
-    /// undone edit referenced is left out.
-    func resourceFiles(for document: StageDocument) -> [String: Data] {
-        var names = openedResourceNames
-        names.formUnion(Self.ledContentNames(in: document))
-        var files: [String: Data] = [:]
-        for name in names { if let data = resourceLibrary[name] { files[name] = data } }
-        return files
-    }
-
-    /// The content names walls of `document` show, scene and symbol nodes alike.
-    nonisolated static func ledContentNames(in document: StageDocument) -> Set<String> {
-        var names = Set<String>()
-        for node in document.nodes {
-            if let p = node.kind.parametric, LEDWallParameters.isParametricWall(p),
-               let name = p.parameters[LEDWallParameters.Key.content]?.stringValue {
-                names.insert(name)
-            }
-        }
-        return names
-    }
-
-    /// A file URL for the renderer to read a resource from (a copy in the caches folder, written
-    /// on first use), nil when the library has no such file.
-    func resourceURL(_ name: String) -> URL? {
-        guard let data = resourceLibrary[name] else { return nil }
-        let folder: URL
-        if let resourceCacheFolder {
-            folder = resourceCacheFolder
-        } else {
-            folder = FileManager.default.temporaryDirectory
-                .appendingPathComponent("VisionStageResources", isDirectory: true)
-                .appendingPathComponent(UUID().uuidString, isDirectory: true)
-            resourceCacheFolder = folder
-        }
-        let url = folder.appendingPathComponent(name)
-        if !FileManager.default.fileExists(atPath: url.path) {
-            do {
-                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try data.write(to: url, options: .atomic)
-            } catch {
-                return nil
-            }
-        }
-        return url
+extension LEDWallParameters {
+    /// This wall with another maximum power per cabinet; the typical power follows (a third,
+    /// rounded: an estimate the inspector lets you overwrite).
+    func withMaxPower(_ watts: Double) -> LEDWallParameters {
+        var w = self
+        w.cabinet.maxPower = watts
+        w.cabinet.typicalPower = (watts * LEDCabinets.typicalPowerRatio).rounded()
+        return w
     }
 }
 
@@ -237,15 +187,8 @@ enum LEDWallText {
         name.hasPrefix("led-") ? String(name.dropFirst(4)) : name
     }
 
-    /// A file name safe inside the package: the last path component, without control or path
-    /// characters, never empty.
-    static func safeFileName(_ name: String) -> String {
-        let last = (name as NSString).lastPathComponent
-        let banned = CharacterSet(charactersIn: "/\\:*?\"<>|").union(.controlCharacters)
-        let cleaned = String(last.unicodeScalars.filter { !banned.contains($0) }).trimmingCharacters(in: .whitespaces)
-        if cleaned.isEmpty || cleaned.hasPrefix(".") { return "content" + cleaned }
-        return cleaned
-    }
+    /// A file name safe inside the package (see ``StageEditor/safeResourceFileName(_:)``).
+    static func safeFileName(_ name: String) -> String { StageEditor.safeResourceFileName(name) }
 
     /// An angle typed in degrees (see ``DeckText/parseAngle(_:)``).
     static func parseAngle(_ text: String) -> Double? { DeckText.parseAngle(text) }

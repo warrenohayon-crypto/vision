@@ -66,7 +66,9 @@ struct LEDWallLineArrayEditingTests {
         grouped(undo) { editor.convertToLEDWall(panel.id) }
         let wall = try #require(editor.ledWall(of: panel.id))
         #expect(wall.columns == 6 && wall.rows == 1 && wall.mounting == .flown)
-        #expect(wall.bottomHeight == 5)
+        // The older hung panel hung below its origin (drawn upside down): the cabinets' top stays at 5 m.
+        #expect(abs(wall.layout.cabinetTop - 5) < 1e-9)
+        #expect(abs(wall.bottomHeight - (5 - wall.cabinet.height)) < 1e-9)
         #expect(editor.document.node(panel.id)?.transform.translation == SIMD3(2, 6, 0))
         #expect(!editor.canConvertToLEDWall(panel.id))
         undo.undo()
@@ -203,7 +205,8 @@ struct LEDWallLineArrayEditingTests {
         let layer = DesignLayer(name: "Sound")
         doc.layers = [layer]
         let hang = StageNode(name: "PA L",
-                             kind: .parametric(ParametricObject(typeID: .product, parameters: ["quantity": .int(10)], catalogProductID: "l-acoustics-k2")),
+                             kind: .parametric(ParametricObject(typeID: .product, parameters: ["quantity": .int(10), "hung": .bool(true)],
+                                                                catalogProductID: "l-acoustics-k2")),
                              transform: StageTransform(translation: SIMD3(-9, 1, 11)), layerID: layer.id)
         let bumper = StageNode(name: "Bumper",
                                kind: .parametric(ParametricObject(typeID: .product, catalogProductID: "l-acoustics-k2-bump")), layerID: layer.id)
@@ -218,6 +221,35 @@ struct LEDWallLineArrayEditingTests {
         #expect(editor.document.node(hang.id)?.transform.translation == SIMD3(-9, 1, 0))
         undo.undo()
         #expect(editor.document.node(hang.id) == hang)
+
+        // A ground stack becomes an array trimmed 9 m above where it stood.
+        let stack = StageNode(name: "Sub stack",
+                              kind: .parametric(ParametricObject(typeID: .product, parameters: ["quantity": .int(4)], catalogProductID: "l-acoustics-k2")),
+                              transform: StageTransform(translation: SIMD3(4, 2, 1)), layerID: editor.document.layers[0].id)
+        grouped(undo) { editor.insertOnFirstLayer(actionName: "Add") { _ in stack } }
+        grouped(undo) { editor.convertToLineArray(stack.id) }
+        #expect(editor.lineArray(of: stack.id)?.trimHeight == 9)
+        #expect(editor.document.node(stack.id)?.transform.translation == SIMD3(4, 2, 1))
+    }
+
+    @Test func multiValueEditsAreOneWrite() throws {
+        // The inspector's bindings read the view's last value, so a control that changes two
+        // values must hand over one new parameter set (box + frame, max + typical power).
+        let k2 = try #require(LineArrayCatalog.box(id: "l-acoustics-k2"))
+        let generic = LineArrayParameters(box: LineArrayCatalog.fallbackBox, frame: LineArrayCatalog.genericFrame)
+        let swapped = generic.withBox(k2)
+        #expect(swapped.box == k2 && swapped.frame?.id == LineArrayCatalog.defaultFrame(for: k2).id)
+        var unframed = generic
+        unframed.frame = nil
+        #expect(unframed.withBox(k2).frame == nil)
+        let wall = LEDWallParameters().withMaxPower(300)
+        #expect(wall.cabinet.maxPower == 300 && wall.cabinet.typicalPower == 100)
+        // Through the editor: the whole set lands as one undo step.
+        let (editor, undo) = makeEditor()
+        grouped(undo) { editor.addLEDWall(LEDWallParameters()) }
+        let id = try #require(editor.selectedID)
+        grouped(undo) { editor.setLEDWall(id, editor.ledWall(of: id)!.withMaxPower(450)) }
+        #expect(editor.ledWall(of: id)?.cabinet.maxPower == 450 && editor.ledWall(of: id)?.cabinet.typicalPower == 150)
     }
 
     @Test func overviewTotalsCountTheArrayAndItsFrame() throws {
