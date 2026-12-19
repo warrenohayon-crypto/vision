@@ -24,16 +24,28 @@ public struct CoordinateConversion: Sendable, Equatable {
     public static let yUpToZUp = simd_double3x3(columns: (SIMD3(1, 0, 0), SIMD3(0, 0, 1), SIMD3(0, -1, 0)))
 
     public init(from space: SourceSpace, additionalScale: Double = 1) {
-        precondition(additionalScale > 0 && additionalScale.isFinite, "scale must be positive")
-        self.scale = space.unit.metresPerUnit * additionalScale
+        self.scale = Self.usableScale(space.unit.metresPerUnit * Self.usableScale(additionalScale))
         self.rotation = space.upAxis == .y ? Self.yUpToZUp : matrix_identity_double3x3
     }
 
     /// A conversion from a rotation (must be orthonormal with determinant +1) and a uniform scale.
+    /// A scale outside ``usableScaleRange`` (a unit from a damaged file: 0, NaN, 1e-320) is brought
+    /// into it rather than trapping; importers check ``isUsableScale(_:)`` first and report it.
     public init(rotation: simd_double3x3, scale: Double) {
-        precondition(scale > 0 && scale.isFinite, "scale must be positive")
         precondition(abs(rotation.determinant - 1) < 1e-9, "rotation must be proper (det = +1)")
-        self.rotation = rotation; self.scale = scale
+        self.rotation = rotation; self.scale = Self.usableScale(scale)
+    }
+
+    /// Unit scales (metres per source unit) a conversion and its inverse can both represent.
+    public static let usableScaleRange: ClosedRange<Double> = 1e-12...1e12
+
+    /// True for a finite scale within ``usableScaleRange``.
+    public static func isUsableScale(_ scale: Double) -> Bool { scale.isFinite && usableScaleRange.contains(scale) }
+
+    /// `scale` clamped into ``usableScaleRange``; 1 when it is not a positive finite number.
+    static func usableScale(_ scale: Double) -> Double {
+        guard scale.isFinite, scale > 0 else { return 1 }
+        return min(max(scale, usableScaleRange.lowerBound), usableScaleRange.upperBound)
     }
 
     public static let identity = CoordinateConversion(from: .model)

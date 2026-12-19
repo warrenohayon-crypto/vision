@@ -32,7 +32,9 @@ enum DXFGeometry {
     static func translation(_ t: SIMD3<Double>) -> simd_double4x4 { matrix(matrix_identity_double3x3, t) }
 
     static func rotationZ(degrees: Double) -> simd_double4x4 {
-        let r = degrees * .pi / 180
+        // Reduced first: 1e308° times π/180 is infinite (cos = NaN). A NaN angle stays NaN, so the
+        // importer's limit check drops the entity.
+        let r = (degrees.isFinite ? degrees.truncatingRemainder(dividingBy: 360) : degrees) * .pi / 180
         let c = cos(r), s = sin(r)
         return matrix(simd_double3x3(columns: (SIMD3(c, s, 0), SIMD3(-s, c, 0), SIMD3(0, 0, 1))), .zero)
     }
@@ -143,9 +145,20 @@ enum DXFGeometry {
     /// parameter `t0` to `t1` (radians, counter-clockwise). At most 90° per segment, so the
     /// error is below 0.03 % of the radius.
     static func ellipseBezier(centre: SIMD2<Double>, major: SIMD2<Double>, ratio: Double, t0: Double, t1: Double) -> [SIMD2<Double>] {
-        var end = t1
-        while end <= t0 + 1e-12 { end += 2 * .pi }
-        if end - t0 > 2 * .pi + 1e-9 { end = t0 + 2 * .pi }
+        // Parameters from a damaged file (1e17, 1e300) made `end += 2π` loop for ever; reduce them
+        // into one turn first (review-01 #2). Not finite: nothing to draw.
+        guard t0.isFinite, t1.isFinite, ratio.isFinite else { return [] }
+        let turn = 2 * Double.pi
+        // The counter-clockwise span in (0, 2π], as `end += 2π` until past t0 used to give.
+        var span = t1 - t0
+        if !span.isFinite { span = t1.truncatingRemainder(dividingBy: turn) - t0.truncatingRemainder(dividingBy: turn) }
+        if span <= 1e-12 {
+            span = span.truncatingRemainder(dividingBy: turn)
+            while span <= 1e-12 { span += turn }   // at most twice: span is now within one turn
+        }
+        span = min(span, turn)
+        let t0 = t0.truncatingRemainder(dividingBy: turn)
+        let end = t0 + span
         let minor = SIMD2(-major.y, major.x) * ratio
         func point(_ t: Double) -> SIMD2<Double> { centre + major * cos(t) + minor * sin(t) }
         func derivative(_ t: Double) -> SIMD2<Double> { -major * sin(t) + minor * cos(t) }

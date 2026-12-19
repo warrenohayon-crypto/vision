@@ -172,9 +172,15 @@ final class DXFTokens {
             v = v &* 10 &+ Int(b[j] - 48); j += 1; any = true
             if v > Int(Int32.max) { break }
         }
-        if j < e, b[j] == 46 || b[j] == 101 || b[j] == 69 { return Int(double(p).rounded()) }
+        // Values are clamped to the Int32 range DXF integers have: "1e19" or a 20-digit number from
+        // a damaged file trapped Int(Double), and Int.min broke `abs(i) - 1` (review-01 #2).
+        if j < e, b[j] == 46 || b[j] == 101 || b[j] == 69 {
+            let d = double(p).rounded()
+            guard d.isFinite else { return 0 }
+            return Int(min(max(d, Double(Int32.min)), Double(Int32.max)))
+        }
         guard any else { return 0 }
-        return negative ? -v : v
+        return negative ? max(-v, Int(Int32.min)) : min(v, Int(Int32.max))
     }
 
     /// The value's bytes, without trailing spaces.

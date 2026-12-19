@@ -20,9 +20,10 @@ public enum ModelLimits {
     /// plan, renderer and exporters would run out of stack).
     public static let maxNestingDepth = 256
 
-    @inlinable static func isCoordinate(_ x: Double) -> Bool { x.isFinite && abs(x) <= maxCoordinate }
-    @inlinable static func isCoordinate(_ p: SIMD2<Double>) -> Bool { isCoordinate(p.x) && isCoordinate(p.y) }
-    @inlinable static func isCoordinate(_ p: SIMD3<Double>) -> Bool { isCoordinate(p.x) && isCoordinate(p.y) && isCoordinate(p.z) }
+    /// True for a finite value within ``maxCoordinate`` (also for points, per component).
+    @inlinable public static func isCoordinate(_ x: Double) -> Bool { x.isFinite && abs(x) <= maxCoordinate }
+    @inlinable public static func isCoordinate(_ p: SIMD2<Double>) -> Bool { isCoordinate(p.x) && isCoordinate(p.y) }
+    @inlinable public static func isCoordinate(_ p: SIMD3<Double>) -> Bool { isCoordinate(p.x) && isCoordinate(p.y) && isCoordinate(p.z) }
 }
 
 extension StageTransform {

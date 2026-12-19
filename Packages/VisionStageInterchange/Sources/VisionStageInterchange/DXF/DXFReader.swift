@@ -283,7 +283,12 @@ struct DXFView {
     /// The extrusion direction (210/220/230), default +Z.
     var extrusion: SIMD3<Double> {
         guard hasCode(210) || hasCode(220) || hasCode(230) else { return SIMD3(0, 0, 1) }
-        let e = point(210)
+        // Scale by the largest component first, so 1.7e308 components don't overflow the length
+        // to infinity (which normalised the direction to zero, then NaN). Not finite: default.
+        var e = point(210)
+        let largest = max(abs(e.x), abs(e.y), abs(e.z))
+        guard largest.isFinite, largest > 0 else { return SIMD3(0, 0, 1) }
+        e /= largest
         let l = simd_length(e)
         return l > 1e-12 ? e / l : SIMD3(0, 0, 1)
     }
