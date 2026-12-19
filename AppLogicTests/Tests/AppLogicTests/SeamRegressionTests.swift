@@ -74,3 +74,31 @@ struct SheetsSeamTests {
         #expect(abs(front.cropCenter.x - (frontOld.min.x + frontOld.max.x) / 2) > 1)
     }
 }
+
+@MainActor
+@Suite("LED wall content size (FIX-C)")
+struct LEDWallContentSizeTests {
+    /// Review #4: a picked video is size-checked before it is read, and read off the main actor.
+    @Test func oversizedContentIsRefusedWithoutReadingIt() async throws {
+        let small = try Paths.temporaryFile("pattern.png", contents: Data(repeating: 7, count: 1_000))
+        let data = try await StageEditor.readLEDWallContent(at: small, limit: 1_000)
+        #expect(data.count == 1_000)
+        await #expect(throws: StageEditor.LEDWallContentError.tooLarge(bytes: 1_000, limit: 999)) {
+            _ = try await StageEditor.readLEDWallContent(at: small, limit: 999)
+        }
+
+        // A sparse 600 MB file (no disk space used): refused at the default limit from its size alone.
+        let huge = try Paths.temporaryFile("show.mov", contents: Data())
+        let handle = try FileHandle(forWritingTo: huge)
+        try handle.truncate(atOffset: 600_000_000)
+        try handle.close()
+        defer { try? FileManager.default.removeItem(at: huge) }
+        do {
+            _ = try await StageEditor.readLEDWallContent(at: huge)
+            Issue.record("a 600 MB file was accepted")
+        } catch let error as StageEditor.LEDWallContentError {
+            #expect(error == .tooLarge(bytes: 600_000_000, limit: StageEditor.maxLEDWallContentBytes))
+            #expect(error.localizedDescription.contains("500"))
+        }
+    }
+}
