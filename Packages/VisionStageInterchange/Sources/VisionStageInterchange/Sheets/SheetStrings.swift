@@ -25,6 +25,8 @@ public struct SheetStrings: Sendable, Equatable {
     public var equipmentTotal: String
     /// Under a table whose weights are incomplete.
     public var weightEstimate: String
+    /// The row standing for rows that don't fit: "… and %d more".
+    public var moreRows: String
     /// A sheet made for a document without sheets.
     public var automaticSheetTitle: String
     public var automaticViewportName: String
@@ -34,14 +36,14 @@ public struct SheetStrings: Sendable, Equatable {
         sheet: "Sheet", title: "Title", asShown: "As shown", north: "N", metres: "m",
         equipmentQuantity: "Qty", equipmentItem: "Item", equipmentBrand: "Brand", equipmentWeight: "Weight (kg)",
         equipmentTotal: "Total", weightEstimate: "Weights are estimates: some items have no weight data.",
-        automaticSheetTitle: "Plan", automaticViewportName: "Top plan")
+        moreRows: "… and %d more", automaticSheetTitle: "Plan", automaticViewportName: "Top plan")
 
     public static let french = SheetStrings(
         project: "Projet", venue: "Lieu", date: "Date", drawnBy: "Dessiné par", revision: "Indice", scale: "Échelle",
         sheet: "Planche", title: "Titre", asShown: "Selon vues", north: "N", metres: "m",
         equipmentQuantity: "Qté", equipmentItem: "Matériel", equipmentBrand: "Marque", equipmentWeight: "Poids (kg)",
         equipmentTotal: "Total", weightEstimate: "Poids estimés : certains éléments n’ont pas de poids.",
-        automaticSheetTitle: "Plan", automaticViewportName: "Plan de dessus")
+        moreRows: "… et %d de plus", automaticSheetTitle: "Plan", automaticViewportName: "Plan de dessus")
 
     /// French for a French language code ("fr", "fr-CA"), English otherwise.
     public static func forLanguage(_ code: String?) -> SheetStrings {

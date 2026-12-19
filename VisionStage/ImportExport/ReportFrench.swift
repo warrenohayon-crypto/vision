@@ -246,6 +246,13 @@ nonisolated enum ReportFrench {
          "$1 élément(s) sans poids connu : les totaux de poids sont des estimations."),
         (#"The schedule is empty: no fixtures in the exported scope\."#, "Le tableau est vide : aucun appareil dans la sélection exportée."),
         (#"(\d+) fixture\(s\) are not patched\."#, "$1 appareil(s) non patché(s)."),
+
+        // PDF sheets (D3-01).
+        (#"The document has no sheets: the whole top plan was plotted on one A3 sheet\."#,
+         "Le document n’a pas de planche : tout le plan de dessus a été tracé sur une planche A3."),
+        (#"(\d+) sheet\(s\) have no viewports\."#, "$1 planche(s) sans fenêtre."),
+        (#"The equipment table on (\d+) sheet\(s\) is cut short: (\d+) row\(s\) do not fit\."#,
+         "Le tableau du matériel est tronqué sur $1 planche(s) : $2 ligne(s) ne tiennent pas."),
     ]
 
     private static let rules: [Rule] = table.map { pattern, template in

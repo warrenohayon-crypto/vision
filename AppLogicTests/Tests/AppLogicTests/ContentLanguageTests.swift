@@ -29,6 +29,20 @@ struct ContentLanguageTests {
         #expect(ImportReportSummary.label(forCategory: "fixtures") == "Fixtures")
     }
 
+    /// Every note the PDF Sheets export (D3-01) can write has a French translation.
+    @Test func pdfSheetNotesHaveFrench() throws {
+        var doc = try SampleDocuments.festivalDemo()
+        let empty = try PDFSheetExporter().exportData(doc).1.notes.map(\.text)
+        // A sheet without viewports, and one whose equipment table is far too small.
+        doc.sheets = SheetSet(sheets: [Sheet(), Sheet(viewports: [SheetViewport(content: .equipmentTable, tableSize: [100, 30])])])
+        let notes = Set(empty + (try PDFSheetExporter().exportData(doc)).1.notes.map(\.text))
+        #expect(notes.count == 3, "\(notes.sorted())")
+        for note in notes { #expect(ReportFrench.isKnown(note), "\(note)") }
+        #expect(ReportText.localized("2 sheet(s) have no viewports.", language: "fr") == "2 planche(s) sans fenêtre.")
+        #expect(ImportReportSummary.label(forCategory: "sheets") == "Sheets")
+        #expect(ImportReportSummary.label(forCategory: "viewports") == "Viewports")
+    }
+
     /// Every English default action name of a core command goes through `CommandNames`, and each
     /// has a French translation in the string catalog.
     @Test func coreActionNamesAreLocalized() throws {

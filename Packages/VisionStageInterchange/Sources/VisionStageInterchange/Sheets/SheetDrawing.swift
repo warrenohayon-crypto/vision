@@ -246,10 +246,9 @@ struct Drawer {
 
     mutating func drawTable(_ table: EquipmentTable, in vp: SheetViewport) {
         let r = vp.paperRect
-        let rowHeight = 5.0, capHeight = 2.0
+        let rowHeight = EquipmentTable.rowHeight, capHeight = 2.0
         let widths: [Double] = [0.12, 0.48, 0.24, 0.16].map { $0 * r.size.x }
-        let maxRows = max(Int((r.size.y - (table.note.isEmpty ? 0 : rowHeight)) / rowHeight) - 1, 0)
-        let rows = Array(table.rows.prefix(maxRows))
+        let rows = table.rows(fitting: r.size.y).rows
         var y = r.origin.y + r.size.y
         ctx.setStrokeColor(Self.black)
         func line(_ cells: [String], bold: Bool) {

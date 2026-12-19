@@ -74,10 +74,17 @@ private struct SheetsEditorModifier: ViewModifier {
                 }
             }
             .focusedSceneValue(\.sheetsModel, model)
+            #if os(iOS)
+            // iPad: the page needs the whole screen next to the list and the inspector.
+            .fullScreenCover(isPresented: $model.isSheetPresented) {
+                SheetsEditorView(model: model)
+            }
+            #else
             .sheet(isPresented: $model.isSheetPresented) {
                 SheetsEditorView(model: model)
                     .sheetsEditorFrame()
             }
+            #endif
     }
 }
 
@@ -88,7 +95,7 @@ extension View {
         #elseif os(visionOS)
         frame(minWidth: 1100, idealWidth: 1300, minHeight: 680, idealHeight: 800)
         #else
-        self
+        presentationSizing(.page)
         #endif
     }
 }
@@ -106,7 +113,10 @@ enum SheetPrinting {
             let info = (NSPrintInfo.shared.copy() as? NSPrintInfo) ?? NSPrintInfo()
             info.topMargin = 0; info.bottomMargin = 0; info.leftMargin = 0; info.rightMargin = 0
             if let page = pdf.page(at: 0) {
+                // The sheet's own paper (A3 must not print cropped on the default A4): portrait
+                // size plus orientation.
                 let box = page.bounds(for: .mediaBox)
+                info.paperSize = NSSize(width: min(box.width, box.height), height: max(box.width, box.height))
                 info.orientation = box.width > box.height ? .landscape : .portrait
             }
             guard let operation = pdf.printOperation(for: info, scalingMode: .pageScaleNone, autoRotate: true) else { return }
@@ -205,6 +215,15 @@ struct SheetsEditorView: View {
 private struct SheetListColumn: View {
     let model: SheetsModel
 
+    static func paperName(_ paper: PaperSize) -> String {
+        if case .custom = paper { return String(localized: "Custom", comment: "Paper size: any width and height.") }
+        return paper.name
+    }
+
+    static func scaleText(_ sheet: Sheet) -> String {
+        sheet.scaleText == "As shown" ? String(localized: "As shown", comment: "Sheet scale when its viewports have different scales.") : sheet.scaleText
+    }
+
     var body: some View {
         let sheets = model.sheets
         let selection = Binding<SheetID?>(get: { model.currentSheet?.id }, set: { model.selectedSheetID = $0 })
@@ -214,7 +233,7 @@ private struct SheetListColumn: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: sheet.title.isEmpty ? String(localized: "Untitled Sheet") : sheet.title)
                             .lineLimit(1)
-                        Text(verbatim: "\(sheet.number.isEmpty ? String(index + 1) : sheet.number) · \(sheet.paper.name) · \(sheet.scaleText)")
+                        Text(verbatim: "\(sheet.number.isEmpty ? String(index + 1) : sheet.number) · \(Self.paperName(sheet.paper)) · \(Self.scaleText(sheet))")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)

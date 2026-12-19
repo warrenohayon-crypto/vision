@@ -199,6 +199,23 @@ public struct EquipmentTable: Sendable, Equatable {
     public var rows: [Row]
     /// A note under the table (weights incomplete), or empty.
     public var note: String
+    /// "… and %d more".
+    var moreRows: String
+
+    /// Height of one row on paper, millimetres.
+    public static let rowHeight = 5.0
+
+    /// The rows that fit in `height` millimetres (the header included): the first rows, then a
+    /// "… and N more" row when some don't fit, and always the total. `hidden` counts the rows left out.
+    public func rows(fitting height: Double) -> (rows: [Row], hidden: Int) {
+        let capacity = Int((height - (note.isEmpty ? 0 : Self.rowHeight)) / Self.rowHeight) - 1   // less the header
+        guard capacity < rows.count else { return (rows, 0) }
+        guard capacity >= 2, let total = rows.last else { return (Array(rows.suffix(max(capacity, 0))), rows.count - max(capacity, 0)) }
+        let shown = capacity - 2
+        let hidden = rows.count - 1 - shown
+        let more = Row(quantity: "", item: String(format: moreRows, hidden), brand: "", weight: "")
+        return (Array(rows.prefix(shown)) + [more, total], hidden)
+    }
 
     public init(document: StageDocument, catalog: ProductCatalog, strings: SheetStrings) {
         let list = EquipmentList(document: document, catalog: catalog)
@@ -223,5 +240,6 @@ public struct EquipmentTable: Sendable, Equatable {
         self.headers = [strings.equipmentQuantity, strings.equipmentItem, strings.equipmentBrand, strings.equipmentWeight]
         self.rows = rows
         self.note = list.weightsAreEstimates ? strings.weightEstimate : ""
+        self.moreRows = strings.moreRows
     }
 }

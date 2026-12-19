@@ -56,6 +56,15 @@ public struct PDFSheetExporter: Exporter {
         report.converted("viewports", count: viewports)
         let empty = prepared.filter { $0.viewports.isEmpty }.count
         if empty > 0 { report.note("\(empty) sheet(s) have no viewports.", severity: .warning) }
+        var cut = 0, cutRows = 0
+        for sheet in prepared {
+            let hidden = sheet.viewports.compactMap { vp in vp.table.map { $0.rows(fitting: vp.viewport.paperSize.y).hidden } }
+                .reduce(0, +)
+            if hidden > 0 { cut += 1; cutRows += hidden }
+        }
+        if cut > 0 {
+            report.note("The equipment table on \(cut) sheet(s) is cut short: \(cutRows) row(s) do not fit.", severity: .warning)
+        }
         return (data, report)
     }
 

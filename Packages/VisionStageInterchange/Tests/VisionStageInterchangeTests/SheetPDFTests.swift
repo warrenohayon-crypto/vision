@@ -134,6 +134,23 @@ struct SheetPDFTests {
         #expect(!page.segments.isEmpty)
     }
 
+    @Test func aShortEquipmentTableKeepsItsTotal() throws {
+        var doc = try SampleDocuments.festivalDemo()
+        let table = EquipmentTable(document: doc, catalog: .bundled, strings: .english)
+        #expect(table.rows.count > 10)
+        let fit = table.rows(fitting: 40)   // header + 7 rows
+        #expect(fit.rows.count == 7)
+        #expect(fit.rows.last?.isTotal == true)
+        #expect(fit.rows[fit.rows.count - 2].item == "… and \(fit.hidden) more")
+        #expect(fit.hidden == table.rows.count - 1 - 5)
+        #expect(table.rows(fitting: 1000).hidden == 0)
+        doc.sheets = SheetSet(sheets: [Sheet(viewports: [SheetViewport(content: .equipmentTable, tableSize: [120, 40])])])
+        let (data, report) = try PDFSheetExporter().exportData(doc)
+        #expect(report.notes.contains { $0.text.contains("cut short") })
+        let text = try #require(PDFDocument(data: data)?.page(at: 0)?.string)
+        #expect(text.contains("Total") && text.contains("more"))
+    }
+
     // MARK: Festival demo
 
     @Test func festivalDemoPlotsOutlinesTextAndTheEquipmentTable() throws {

@@ -1820,6 +1820,17 @@
         }
       }
     },
+    "As shown" : {
+      "comment" : "Sheet scale when its viewports have different scales.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selon vues"
+          }
+        }
+      }
+    },
     "Assembled Stages" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -9175,6 +9186,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fenêtre"
+          }
+        }
+      }
+    },
+    "Viewports" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fenêtres"
           }
         }
       }
