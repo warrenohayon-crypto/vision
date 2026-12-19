@@ -5,7 +5,7 @@
 #
 # - Downloads Assimp v6.0.6 (BSD-3) and checks its sha256, so every build starts from the same source.
 # - Builds static libraries with only the FBX, 3DS and COLLADA importers, no exporters, system zlib.
-# - Slices: macOS (arm64), visionOS device, visionOS simulator, iOS device, iOS simulator (arm64).
+# - Slices: macOS (arm64 + x86_64: a Release Mac archive is universal), visionOS device, visionOS simulator, iOS device, iOS simulator (arm64).
 # - Writes Vendor/Assimp.xcframework (git-ignored) with a `CAssimp` module map in its headers.
 #
 # Needs Xcode 26 with the visionOS SDK (the simulator runtime is not needed) plus cmake and ninja on
@@ -27,17 +27,17 @@ SRC=$WORK/assimp-${TAG#v}
 
 TRIM=(-DASSIMP_BUILD_ALL_IMPORTERS_BY_DEFAULT=OFF -DASSIMP_BUILD_FBX_IMPORTER=ON -DASSIMP_BUILD_3DS_IMPORTER=ON
       -DASSIMP_BUILD_COLLADA_IMPORTER=ON -DASSIMP_NO_EXPORT=ON -DASSIMP_BUILD_ZLIB=OFF)
-build() { # <slice> <system name> <sysroot> <deployment target>
-  local dir=$WORK/build/$1 sys=()
+build() { # <slice> <system name> <sysroot> <deployment target> [architectures, default arm64]
+  local dir=$WORK/build/$1 sys=() archs=${5:-arm64}
   [[ $2 != macOS ]] && sys=(-DCMAKE_SYSTEM_NAME=$2 -DCMAKE_OSX_SYSROOT=$3)
   echo "building $1"
   cmake -G Ninja -S $SRC -B $dir -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=$4 $sys \
-    -DCMAKE_OSX_ARCHITECTURES=arm64 -DBUILD_SHARED_LIBS=OFF -DASSIMP_BUILD_TESTS=OFF -DASSIMP_BUILD_ASSIMP_TOOLS=OFF \
+    "-DCMAKE_OSX_ARCHITECTURES=$archs" -DBUILD_SHARED_LIBS=OFF -DASSIMP_BUILD_TESTS=OFF -DASSIMP_BUILD_ASSIMP_TOOLS=OFF \
     -DASSIMP_INSTALL=OFF -DASSIMP_WARNINGS_AS_ERRORS=OFF -DASSIMP_IGNORE_GIT_HASH=ON \
     -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY $TRIM > $WORK/$1-configure.log
   cmake --build $dir -j$JOBS > $WORK/$1-build.log
 }
-build mac macOS macosx 14.0
+build mac macOS macosx 14.0 'arm64;x86_64'
 build xros visionOS xros 2.0
 build xrsim visionOS xrsimulator 2.0
 build ios iOS iphoneos 17.0

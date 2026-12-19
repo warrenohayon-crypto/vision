@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  VisionStage privacy manifest (card C1-01). No tracking, no tracking domains, no data collected:
+  the app has no network code, analytics or accounts; documents stay in files the user picks.
+
+  Required-reason APIs, checked on the archived binaries with
+  `nm -u <binary> | grep -E '_(f|l)?stat$|getattrlist|statv?fs|mach_absolute_time'` plus a source grep
+  for UserDefaults, file dates, systemUptime and disk space (see RELEASE.md, "Privacy manifest"):
+  - File timestamp APIs: `stat` and `fstat`, called by Assimp (statically linked; FBX, 3DS and
+    COLLADA import) to size and probe the model file being imported, and `fstat` in GLTFKit2. These
+    are files the user picked (3B52.1) or copies the app makes in its own container (C617.1).
+    Nothing is shown to the user or sent off the device.
+  Not used: UserDefaults, system boot time, disk space, active keyboards.
+  GLTFKit2.framework ships its own PrivacyInfo.xcprivacy (no tracking, no data collected).
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>3B52.1</string>
+				<string>C617.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
