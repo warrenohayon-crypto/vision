@@ -229,7 +229,6 @@ public final class DocumentRenderer {
             beamsAllDirty = true
         }
         let classDiff = change.tables.contains(.classes) ? Self.changedIDs(old.classes, new.classes) : []
-        refreshCurves(afterLayers: change.tables.contains(.layers), classes: classDiff, synced: synced, in: new)
         let visibilityClasses = classDiff.filter { old.classes[$0]?.isVisible != new.classes[$0]?.isVisible }
         if change.tables.contains(.layers) || !visibilityClasses.isEmpty {
             let all = change.tables.contains(.layers)
@@ -238,6 +237,8 @@ public final class DocumentRenderer {
             }
             beamsAllDirty = true
         }
+        // After the entities above: a nested curve's visibility reads its parent entity's.
+        refreshCurves(afterLayers: change.tables.contains(.layers), classes: classDiff, synced: synced, in: new)
         let materialDiff = change.tables.contains(.materials) ? Self.changedIDs(old.materials, new.materials) : []
         let typeDiff = change.tables.contains(.fixtureTypes) ? Self.changedIDs(old.fixtureTypes, new.fixtureTypes) : []
         var lookClasses = classDiff

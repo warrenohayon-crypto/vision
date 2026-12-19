@@ -46,6 +46,10 @@ final class ImportExportController {
 
     @ObservationIgnored private var access: SecurityScopedAccess?
     @ObservationIgnored private var task: Task<Void, Never>?
+    /// The store revision the import under review was planned against. The document can change
+    /// while the review shows (undo, the 3D space, another window): Apply plans again then, so
+    /// "no changes" and "keep existing" are decided on the document as it is.
+    @ObservationIgnored private var plannedRevision: Int?
 
     init(editor: StageEditor, registry: FormatRegistry = AppInterchange.registry) {
         self.editor = editor
@@ -98,7 +102,9 @@ final class ImportExportController {
         guard case .options(let request, _) = importStage else { return }
         importStage = .running(request)
         progress = 0
-        let document = editor.document
+        // The store's document (the panel copy lags during a drag) and its revision.
+        let document = editor.store.document
+        let revision = editor.store.revision
         let registry = registry
         task = Task {
             let feed = ProgressFeed()
@@ -110,6 +116,7 @@ final class ImportExportController {
                 let prepared = try await ImportPipeline.run(request, settings: settings, document: document,
                                                             registry: registry, progress: feed.reporter)
                 progress = 1
+                plannedRevision = revision
                 importStage = .review(prepared, ImportReportSummary(prepared))
             } catch is CancellationError {
                 importStage = .idle
@@ -124,7 +131,17 @@ final class ImportExportController {
     /// Merges the reviewed import into the document as one undo step.
     @discardableResult
     func applyImport() -> Bool {
-        guard case .review(let prepared, let summary) = importStage else { return false }
+        guard case .review(var prepared, var summary) = importStage else { return false }
+        if plannedRevision != editor.store.revision {
+            // Edited since the plan: plan again on the document as it is now.
+            do {
+                prepared = try ImportPipeline.replan(prepared, skipping: prepared.skipped, document: editor.store.document)
+                summary = ImportReportSummary(prepared)
+            } catch {
+                importStage = .failed(ImportPipeline.message(for: error))
+                return false
+            }
+        }
         if prepared.isNoOp {
             _ = ImportPipeline.apply(prepared, to: editor)  // keeps its GDTF files; changes nothing else
             importStage = .idle
@@ -147,7 +164,8 @@ final class ImportExportController {
         if skip { skipped.insert(kind) } else { skipped.remove(kind) }
         guard skipped != prepared.skipped else { return }
         do {
-            let again = try ImportPipeline.replan(prepared, skipping: skipped, document: editor.document)
+            let again = try ImportPipeline.replan(prepared, skipping: skipped, document: editor.store.document)
+            plannedRevision = editor.store.revision
             importStage = .review(again, ImportReportSummary(again))
         } catch {
             importStage = .failed(ImportPipeline.message(for: error))

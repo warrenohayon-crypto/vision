@@ -9937,6 +9937,17 @@
         }
       }
     },
+    "This file is %@; LED wall content can be at most %@. Export a smaller version (lower resolution or bitrate) and choose it again." : {
+      "comment" : "LED wall content over the size limit: the file's size, then the limit.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier fait %1$@ ; le contenu d’un mur LED peut faire au plus %2$@. Exportez une version plus légère (résolution ou débit plus bas) et choisissez-la à nouveau."
+          }
+        }
+      }
+    },
     "This file replaces objects already in the document with what the format could keep of them. Once the import is added:" : {
       "localizations" : {
         "fr" : {

@@ -182,6 +182,7 @@ private struct LEDWallParameterSections: View {
     let units: DocumentUnits
     @State private var isPickingContent = false
     @State private var contentError: String?
+    @State private var isReadingContent = false
 
     /// A binding that writes each change as one undo step.
     private var binding: Binding<LEDWallParameters> {
@@ -212,18 +213,24 @@ private struct LEDWallParameterSections: View {
             } label: {
                 Label(wall.content == nil ? "Choose Image or Video…" : "Replace…", systemImage: "photo.on.rectangle")
             }
+            .disabled(isReadingContent)
             .fileImporter(isPresented: $isPickingContent, allowedContentTypes: [.image, .movie]) { result in
                 switch result {
                 case .success(let url):
-                    let access = url.startAccessingSecurityScopedResource()
-                    defer { if access { url.stopAccessingSecurityScopedResource() } }
-                    do {
-                        let data = try Data(contentsOf: url)
-                        contentError = nil
-                        editor.setLEDWallContent(id, data: data, fileName: url.lastPathComponent)
-                    } catch {
-                        contentError = String(localized: "Could not read the file: \(error.localizedDescription)",
-                                              comment: "LED wall content could not be loaded.")
+                    contentError = nil
+                    isReadingContent = true
+                    Task {
+                        defer { isReadingContent = false }
+                        do {
+                            // Off the main actor, size-checked first (a show video can be gigabytes).
+                            let data = try await StageEditor.readLEDWallContent(at: url)
+                            editor.setLEDWallContent(id, data: data, fileName: url.lastPathComponent)
+                        } catch let error as StageEditor.LEDWallContentError {
+                            contentError = error.localizedDescription
+                        } catch {
+                            contentError = String(localized: "Could not read the file: \(error.localizedDescription)",
+                                                  comment: "LED wall content could not be loaded.")
+                        }
                     }
                 case .failure(let error):
                     contentError = String(localized: "Could not read the file: \(error.localizedDescription)",

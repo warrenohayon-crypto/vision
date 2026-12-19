@@ -29,6 +29,10 @@ struct ContentView: View {
     @State private var showReadProblems = false
     /// Hidden to the detail column while presenting (P3-02).
     @State private var columnVisibility = NavigationSplitViewVisibility.automatic
+    /// The editor this window wired to its undo manager and the 3D space, to hand both over when
+    /// SwiftUI gives the window a new document (File › Revert, a newer version from another
+    /// device).
+    @State private var attachedEditor: StageEditor?
 
     private var editor: StageEditor { document.editor }
     #if os(visionOS)
@@ -37,6 +41,57 @@ struct ContentView: View {
     #endif
 
     var body: some View {
+        // Every per-window controller (import/export, sheets, patch, looks, rigging, modelling,
+        // presentation, live input …) is `@State` made for one editor: a new document identity
+        // rebuilds them all for the new editor instead of leaving them editing the old one.
+        windowContent
+            .id(ObjectIdentifier(document))
+            .onAppear {
+                attach(editor)
+                if model.activeEditor == nil { model.activeEditor = editor }
+                showReadProblems = !document.readProblems.isEmpty
+            }
+            .onChange(of: undoManager) { _, manager in editor.undoManager = manager }
+            .onChange(of: ObjectIdentifier(document)) {
+                // Same window, new document: hand over the undo manager and the 3D space.
+                let previous = attachedEditor
+                attach(editor)
+                if let previous, model.activeEditor === previous { model.activeEditor = editor }
+                showReadProblems = !document.readProblems.isEmpty
+            }
+            .onDisappear {
+                // The window is closing: its document closes with it, so the 3D
+                // space can't keep showing (and editing) it.
+                editor.undoManager = nil
+                attachedEditor = nil
+                guard model.activeEditor === editor else { return }
+                model.activeEditor = nil
+                #if os(visionOS)
+                if model.isImmersiveSpaceOpen {
+                    Task { await dismissImmersiveSpace() }
+                }
+                #endif
+            }
+            #if os(visionOS) && DEBUG
+            // Debug/demo: launch with `-autoImmersive` to open the 3D view at start (debug builds only).
+            .task {
+                if ProcessInfo.processInfo.arguments.contains("-autoImmersive"), !model.isImmersiveSpaceOpen {
+                    model.activeEditor = editor
+                    let result = await openImmersiveSpace(id: StageViewModel.immersiveSpaceID)
+                    model.isImmersiveSpaceOpen = (result == .opened)
+                }
+            }
+            #endif
+    }
+
+    /// Wires `editor` to the window's undo manager, taking the previous editor's steps off it.
+    private func attach(_ editor: StageEditor) {
+        if let attachedEditor, attachedEditor !== editor { attachedEditor.undoManager = nil }
+        editor.undoManager = undoManager
+        attachedEditor = editor
+    }
+
+    private var windowContent: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             SidebarView(editor: editor)
         } detail: {
@@ -89,33 +144,6 @@ struct ContentView: View {
         } message: {
             Text(readProblemsText)
         }
-        .onAppear {
-            editor.undoManager = undoManager
-            if model.activeEditor == nil { model.activeEditor = editor }
-            showReadProblems = !document.readProblems.isEmpty
-        }
-        .onChange(of: undoManager) { _, manager in editor.undoManager = manager }
-        .onDisappear {
-            // The window is closing: its document closes with it, so the 3D
-            // space can't keep showing (and editing) it.
-            guard model.activeEditor === editor else { return }
-            model.activeEditor = nil
-            #if os(visionOS)
-            if model.isImmersiveSpaceOpen {
-                Task { await dismissImmersiveSpace() }
-            }
-            #endif
-        }
-        #if os(visionOS) && DEBUG
-        // Debug/demo: launch with `-autoImmersive` to open the 3D view at start (debug builds only).
-        .task {
-            if ProcessInfo.processInfo.arguments.contains("-autoImmersive"), !model.isImmersiveSpaceOpen {
-                model.activeEditor = editor
-                let result = await openImmersiveSpace(id: StageViewModel.immersiveSpaceID)
-                model.isImmersiveSpaceOpen = (result == .opened)
-            }
-        }
-        #endif
     }
 
     private var readProblemsText: String {

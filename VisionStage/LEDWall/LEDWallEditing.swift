@@ -83,6 +83,40 @@ extension StageEditor {
 
     // MARK: Content
 
+    /// The largest image or video a wall takes (500 MB): the bytes live in memory with the
+    /// document and in every save, so a multi-gigabyte show file would stall saving and press
+    /// memory (Vision Pro).
+    nonisolated static let maxLEDWallContentBytes = 500_000_000
+
+    nonisolated enum LEDWallContentError: LocalizedError, Equatable {
+        case tooLarge(bytes: Int, limit: Int)
+
+        var errorDescription: String? {
+            switch self {
+            case .tooLarge(let bytes, let limit):
+                let size = ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+                let max = ByteCountFormatter.string(fromByteCount: Int64(limit), countStyle: .file)
+                return String(localized: "This file is \(size); LED wall content can be at most \(max). Export a smaller version (lower resolution or bitrate) and choose it again.",
+                              comment: "LED wall content over the size limit: the file's size, then the limit.")
+            }
+        }
+    }
+
+    /// Reads an image or video picked for a wall, off the main actor: checks its size first and
+    /// throws ``LEDWallContentError/tooLarge(bytes:limit:)`` above `limit`, without reading it.
+    /// Opens the security scope of a picked file for the read.
+    nonisolated static func readLEDWallContent(at url: URL, limit: Int = maxLEDWallContentBytes) async throws -> Data {
+        try await Task.detached(priority: .userInitiated) {
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            guard size <= limit else { throw LEDWallContentError.tooLarge(bytes: size, limit: limit) }
+            let data = try Data(contentsOf: url)   // not mapped: the file may change after the scope closes
+            guard data.count <= limit else { throw LEDWallContentError.tooLarge(bytes: data.count, limit: limit) }
+            return data
+        }.value
+    }
+
     /// Shows an image or video on a wall: keeps the file's bytes in the package's resources under
     /// a name no other resource has, then stores that name on the wall (one undo step). Returns
     /// the stored name, nil when `id` is not a wall or the file is empty.
