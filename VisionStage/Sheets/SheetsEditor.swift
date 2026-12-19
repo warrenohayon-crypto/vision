@@ -442,15 +442,15 @@ private struct SheetSection: View {
                 }
             }
             if case let .custom(w, h) = sheet.paper {
-                NumberField(title: "Width (mm)", value: w) { v in model.editSheet(id) { $0.paper = .custom(width: max(v, 50), height: h) } }
-                NumberField(title: "Height (mm)", value: h) { v in model.editSheet(id) { $0.paper = .custom(width: w, height: max(v, 50)) } }
+                SheetNumberField(title: "Width (mm)", value: w) { v in model.editSheet(id) { $0.paper = .custom(width: max(v, 50), height: h) } }
+                SheetNumberField(title: "Height (mm)", value: h) { v in model.editSheet(id) { $0.paper = .custom(width: w, height: max(v, 50)) } }
             }
             Picker("Orientation", selection: Binding(get: { sheet.orientation }, set: { o in model.editSheet(id) { $0.orientation = o } })) {
                 Text("Landscape").tag(PaperOrientation.landscape)
                 Text("Portrait").tag(PaperOrientation.portrait)
             }
             .pickerStyle(.segmented)
-            NumberField(title: "Margins (mm)", value: sheet.margins.left) { v in
+            SheetNumberField(title: "Margins (mm)", value: sheet.margins.left) { v in
                 model.editSheet(id) { $0.margins = PaperMargins(all: min(max(v, 0), 50)) }
             }
             Toggle("Title Block", isOn: Binding(get: { sheet.showsTitleBlock }, set: { v in model.editSheet(id) { $0.showsTitleBlock = v } }))
@@ -579,26 +579,26 @@ private struct ViewportSection: View {
                     ForEach(DrawingScale.standard, id: \.self) { s in Text(verbatim: DrawingScale.label(s)).tag(s) }
                     Text("Custom").tag(-1.0)
                 }
-                NumberField(title: "Scale 1:", value: viewport.scale) { v in if v > 0 { edit { $0.scale = v } } }
-                NumberField(title: "Line Weight ×", value: viewport.lineWeightScale) { v in edit { $0.lineWeightScale = min(max(v, 0.1), 10) } }
+                SheetNumberField(title: "Scale 1:", value: viewport.scale) { v in if v > 0 { edit { $0.scale = v } } }
+                SheetNumberField(title: "Line Weight ×", value: viewport.lineWeightScale) { v in edit { $0.lineWeightScale = min(max(v, 0.1), 10) } }
                 Toggle("Scale Bar", isOn: Binding(get: { viewport.showsScaleBar }, set: { v in edit { $0.showsScaleBar = v } }))
                 if viewport.projection == .top {
                     Toggle("North Arrow", isOn: Binding(get: { viewport.showsNorthArrow }, set: { v in edit { $0.showsNorthArrow = v } }))
                 }
             }
-            NumberField(title: "Position X (mm)", value: viewport.paperCenter.x) { v in edit { $0.paperCenter.x = v } }
-            NumberField(title: "Position Y (mm)", value: viewport.paperCenter.y) { v in edit { $0.paperCenter.y = v } }
+            SheetNumberField(title: "Position X (mm)", value: viewport.paperCenter.x) { v in edit { $0.paperCenter.x = v } }
+            SheetNumberField(title: "Position Y (mm)", value: viewport.paperCenter.y) { v in edit { $0.paperCenter.y = v } }
             if viewport.content == .drawing {
                 let size = viewport.cropSize, centre = viewport.cropCenter
-                NumberField(title: "Crop Width (m)", value: size.x) { v in edit { $0.setCrop(center: centre, size: SIMD2(v, size.y)) } }
-                NumberField(title: "Crop Height (m)", value: size.y) { v in edit { $0.setCrop(center: centre, size: SIMD2(size.x, v)) } }
-                NumberField(title: "Crop Centre X (m)", value: centre.x) { v in edit { $0.setCrop(center: SIMD2(v, centre.y), size: size) } }
-                NumberField(title: "Crop Centre Y (m)", value: centre.y) { v in edit { $0.setCrop(center: SIMD2(centre.x, v), size: size) } }
+                SheetNumberField(title: "Crop Width (m)", value: size.x) { v in edit { $0.setCrop(center: centre, size: SIMD2(v, size.y)) } }
+                SheetNumberField(title: "Crop Height (m)", value: size.y) { v in edit { $0.setCrop(center: centre, size: SIMD2(size.x, v)) } }
+                SheetNumberField(title: "Crop Centre X (m)", value: centre.x) { v in edit { $0.setCrop(center: SIMD2(v, centre.y), size: size) } }
+                SheetNumberField(title: "Crop Centre Y (m)", value: centre.y) { v in edit { $0.setCrop(center: SIMD2(centre.x, v), size: size) } }
                 Button("Fit Crop to Model") { model.fitCropToModel(id, on: sheetID) }
                 VisibilityList(model: model, sheetID: sheetID, viewport: viewport)
             } else {
-                NumberField(title: "Width (mm)", value: viewport.tableSize.x) { v in edit { $0.tableSize.x = max(v, 20) } }
-                NumberField(title: "Height (mm)", value: viewport.tableSize.y) { v in edit { $0.tableSize.y = max(v, 20) } }
+                SheetNumberField(title: "Width (mm)", value: viewport.tableSize.x) { v in edit { $0.tableSize.x = max(v, 20) } }
+                SheetNumberField(title: "Height (mm)", value: viewport.tableSize.y) { v in edit { $0.tableSize.y = max(v, 20) } }
             }
             Button("Delete Viewport", role: .destructive) { model.deleteViewport(id, from: sheetID) }
         } header: {
@@ -660,7 +660,7 @@ private struct CommitField: View {
 }
 
 /// A number committed when editing ends; text that isn't a number goes back.
-private struct NumberField: View {
+private struct SheetNumberField: View {
     let title: LocalizedStringKey
     let value: Double
     let commit: (Double) -> Void
