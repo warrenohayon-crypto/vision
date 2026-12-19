@@ -102,6 +102,17 @@ public struct DXFExporter: Exporter {
 // MARK: - Writer
 
 /// Where entities go: the model space or one block, with the layer that layer-less content uses.
+/// DXF lineweights (group code 370), in hundredths of a millimetre.
+enum DXFLineWeight {
+    static let standard = [5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211]
+
+    /// The nearest standard lineweight for `mm`, or nil for none.
+    static func nearest(_ mm: Double?) -> Int? {
+        guard let mm, mm > 0, mm.isFinite else { return nil }
+        return standard.min { abs(Double($0) - mm * 100) < abs(Double($1) - mm * 100) }
+    }
+}
+
 private struct DXFTarget {
     /// nil = model space, else an index into `blocks`.
     var block: Int?
@@ -194,6 +205,8 @@ private final class DXFDocumentWriter {
     var pendingHandle: String?
     var currentXData: [String] = []
     var currentInvisible = false
+    /// DXF lineweight (hundredths of a millimetre) for the node being written, or nil (BYLAYER).
+    var currentLineWeight: Int?
 
     static let attributeTags = ["NAME", "PRODUCT", "MODEL", "FIXTURE_ID", "UNIT", "PATCH", "MODE"]
 
@@ -363,7 +376,8 @@ private final class DXFDocumentWriter {
         pendingHandle = node.foreignData["dxf.handle"]
         currentXData = xdata
         currentInvisible = !node.isVisible || (document.classes[node.classID].map { !$0.isVisible } ?? false)
-        defer { pendingHandle = nil }
+        currentLineWeight = DXFLineWeight.nearest(node.kind.geometry?.curves?.lineWeight ?? document.classes[node.classID]?.lineWeight)
+        defer { pendingHandle = nil; currentLineWeight = nil }
 
         var consumedChildren = Set<NodeID>()
         switch node.kind {
@@ -389,6 +403,9 @@ private final class DXFDocumentWriter {
                 try writeItems(f.geometry, transform: m, layer: layer, into: target)
             }
             report.converted("node.fixture")
+        case .annotation(let a) where a.dimension != nil:
+            writeDimension(node, a, transform: m, layer: layer, into: target)
+            report.converted("node.dimension")
         case .annotation(let a):
             try writeAnnotation(a, transform: m, layer: layer, into: target)
             report.converted("node.annotation")
@@ -422,7 +439,9 @@ private final class DXFDocumentWriter {
         w.tag(0, type); w.tag(5, h); w.tag(330, owner(of: target))
         w.tag(100, "AcDbEntity"); w.tag(8, layer)
         if currentInvisible { w.tag(60, 1) }
-        if let colour { w.tag(62, colour.aci); w.tag(420, colour.rgb) }
+        if let colour { w.tag(62, colour.aci) }
+        if let lw = currentLineWeight { w.tag(370, lw) }
+        if let colour { w.tag(420, colour.rgb) }
         body(&w)
         if writeXData, !currentXData.isEmpty {
             w.tag(1001, DXFSkeleton.ownAppID)
@@ -918,6 +937,39 @@ private final class DXFDocumentWriter {
         w.tag(100, "AcDbText"); w.point(10, f.insert); w.tag(40, f.height); w.tag(1, DXFString.text(text))
         if f.rotation != 0 { w.tag(50, f.rotation) }
         w.tag(7, "Standard"); w.extrusion(f.normal)
+    }
+
+    // MARK: Dimensions (D2-01)
+
+    /// A linear dimension as the geometry a DXF DIMENSION draws: dimension and extension lines,
+    /// 45° ticks and the value as centred TEXT, on the node's layer. Attached ends are read live,
+    /// so the file shows the dimension where the geometry is now.
+    func writeDimension(_ node: StageNode, _ a: Annotation, transform m: simd_double4x4, layer: String, into target: DXFTarget) {
+        guard let dim = a.dimension else { return }
+        let pts = document.resolvedDimensionPoints(node.id) ?? (dim.start, dim.end, false, false)
+        let g = dim.geometry(start: pts.start, end: pts.end, textHeight: a.textHeight)
+        let p = plane(m)
+        for (s, e) in g.segments where simd_distance(s, e) > 1e-12 {
+            writeChain(Chain(points: [s, e], bulges: [0, 0], closed: false, single: .line(start: s, end: e)),
+                       plane: p, colour: nil, layer: layer, into: target)
+        }
+        // The text in the dimension's plane, centred on its point, along the dimension line.
+        let label = dim.label(for: g.value, units: document.units)
+        let dir = SIMD2(cos(g.textAngle), sin(g.textAngle))
+        let textPlane = DXFPlane(origin: p.point(g.textPosition), u: p.u * dir.x + p.v * dir.y, v: p.v * dir.x - p.u * dir.y)
+        let (n, basis, _) = ocsForText(textPlane)
+        let ux = basis.transpose * textPlane.u
+        let rotation = normalizedDegrees(atan2(ux.y, ux.x) * 180 / .pi)
+        let height = a.textHeight * max(simd_length(textPlane.v), 1e-300)
+        let insert = basis.transpose * textPlane.origin
+        extend(target, [textPlane.origin])
+        entity("TEXT", layer: layer, colour: nil, in: target) { w in
+            w.tag(100, "AcDbText"); w.point(10, insert); w.tag(40, height); w.tag(1, DXFString.text(label))
+            if rotation != 0 { w.tag(50, rotation) }
+            w.tag(7, "Standard"); w.tag(72, 1); w.point(11, insert); w.extrusion(n)
+            w.tag(100, "AcDbText")
+        }
+        report.approximated("dimension", message: "Dimensions are written as lines and text, not as DXF DIMENSION entities")
     }
 
     // MARK: Symbols
