@@ -102,3 +102,57 @@ struct LEDWallContentSizeTests {
         }
     }
 }
+
+@MainActor
+@Suite("Document swap and undo manager (FIX-C)")
+struct DocumentSwapTests {
+    /// Review: File › Revert or a newer version from iCloud gives the window a new
+    /// StageFileDocument. The window hands its undo manager to the new editor (what ContentView's
+    /// `attach` does) and rebuilds its controllers for it: the old editor's steps must leave the
+    /// undo manager, and edits must land in the document that is saved.
+    @Test func swappingTheDocumentMovesTheUndoManagerToTheNewEditor() throws {
+        let old = StageFileDocument(package: VStagePackage(document: try SampleDocuments.festivalDemo()))
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        old.editor.undoManager = undo
+        #expect(undo.levelsOfUndo == old.editor.store.undoLimit)
+        grouped(undo) { old.editor.addDeck(DeckParameters()) }
+        #expect(undo.canUndo)
+
+        // Revert: the window gets a new document read from disk.
+        let wrapper = try StageFileDocument.wrapper(for: old.makeSnapshot().package)
+        let new = StageFileDocument(package: try StageFileDocument.read(wrapper).package)
+        old.editor.undoManager = nil
+        new.editor.undoManager = undo
+        #expect(!undo.canUndo, "the old editor's steps would undo a document nobody shows or saves")
+
+        // A controller made for the new window edits the new editor; its step undoes there.
+        let sheets = SheetsModel(editor: new.editor)
+        grouped(undo) { sheets.addSheet() }
+        #expect(new.makeSnapshot().package.document.sheetSet.sheets.count == old.editor.store.document.sheetSet.sheets.count + 1)
+        #expect(undo.canUndo)
+        undo.undo()
+        #expect(new.editor.store.document.sheetSet == old.editor.store.document.sheetSet)
+    }
+
+    /// Review: the window's undo manager kept every step while the store keeps 500, so Undo stayed
+    /// enabled and did nothing past the store's limit.
+    @Test func undoManagerKeepsAsManyStepsAsTheStore() throws {
+        let (editor, _) = makeEditor()
+        editor.store.undoLimit = 3
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        editor.undoManager = undo
+        #expect(undo.levelsOfUndo == 3)
+        var states = [editor.store.document]
+        for _ in 0..<5 {
+            grouped(undo) { editor.addDeck(DeckParameters()) }
+            states.append(editor.store.document)
+        }
+        var undone = 0
+        while undo.canUndo { undo.undo(); undone += 1 }
+        #expect(undone == 3)
+        #expect(editor.store.document == states[2])
+        #expect(!editor.store.canUndo)
+    }
+}

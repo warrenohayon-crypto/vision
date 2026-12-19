@@ -48,7 +48,18 @@ final class StageEditor {
 
     /// The document window's undo manager. Every undo step of the store is registered on it once,
     /// so the system's Undo/Redo and the document's edited state (autosave) follow the store.
-    @ObservationIgnored weak var undoManager: UndoManager?
+    /// Setting another one (or nil: the window closed, or File › Revert gave it a new document)
+    /// takes this editor's steps off the old one, which would otherwise undo a document nobody
+    /// shows or saves. The manager keeps as many steps as the store (``DocumentStore/undoLimit``),
+    /// so Undo is never offered for a step the store has already dropped.
+    @ObservationIgnored weak var undoManager: UndoManager? {
+        didSet {
+            guard oldValue !== undoManager else { return }
+            oldValue?.removeAllActions(withTarget: self)
+            skippedHistory.removeAll()
+            undoManager?.levelsOfUndo = store.undoLimit
+        }
+    }
     /// Called when the selection changes (the 3D view moves its label and outline).
     @ObservationIgnored var onSelectionChange: ((NodeID?) -> Void)?
 
