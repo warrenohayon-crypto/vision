@@ -16,17 +16,20 @@ public struct DocumentTablesEdit: Sendable, Equatable {
     public var lighting: LightingProgram??
     /// The presentation views and options (P3-02). An empty setup is stored as nil.
     public var presentation: PresentationSetup?
+    /// The sheets (D3-01). An empty set is stored as nil.
+    public var sheets: SheetSet?
 
     public init(info: DocumentInfo? = nil, units: DocumentUnits? = nil, layers: [DesignLayer]? = nil,
                 classes: IDTable<StageClass>? = nil, materials: IDTable<StageMaterial>? = nil, meshes: IDTable<StageMesh>? = nil,
                 recordFormats: IDTable<RecordFormat>? = nil, hangingPositions: IDTable<HangingPosition>? = nil,
                 fixtureTypes: IDTable<GDTFFixtureType>? = nil, foreignData: [String: String]? = nil,
                 lighting: LightingProgram?? = nil,
-                presentation: PresentationSetup? = nil) {
+                presentation: PresentationSetup? = nil, sheets: SheetSet? = nil) {
         self.info = info; self.units = units; self.layers = layers; self.classes = classes; self.materials = materials
         self.meshes = meshes; self.recordFormats = recordFormats; self.hangingPositions = hangingPositions
         self.fixtureTypes = fixtureTypes; self.foreignData = foreignData; self.lighting = lighting
         self.presentation = presentation
+        self.sheets = sheets
     }
 
     /// Which tables this edit sets.
@@ -44,6 +47,7 @@ public struct DocumentTablesEdit: Sendable, Equatable {
         if foreignData != nil { t.insert(.foreignData) }
         if lighting != nil { t.insert(.lighting) }
         if presentation != nil { t.insert(.presentation) }
+        if sheets != nil { t.insert(.sheets) }
         return t
     }
 
@@ -55,7 +59,8 @@ public struct DocumentTablesEdit: Sendable, Equatable {
                            hangingPositions: next.hangingPositions ?? hangingPositions,
                            fixtureTypes: next.fixtureTypes ?? fixtureTypes, foreignData: next.foreignData ?? foreignData,
                            lighting: next.lighting ?? lighting,
-                           presentation: next.presentation ?? presentation)
+                           presentation: next.presentation ?? presentation,
+                           sheets: next.sheets ?? sheets)
     }
 }
 
@@ -87,6 +92,10 @@ public struct SetDocumentTablesCommand: CoalescibleCommand {
         if let v = edit.presentation {
             old.presentation = document.presentationSetup
             document.presentation = v.isEmpty ? nil : v
+        }
+        if let v = edit.sheets {
+            old.sheets = document.sheetSet
+            document.sheets = v.isEmpty ? nil : v
         }
         return AppliedCommand(inverse: SetDocumentTablesCommand(old, actionName: actionName), change: DocumentChange(tables: edit.tables))
     }
