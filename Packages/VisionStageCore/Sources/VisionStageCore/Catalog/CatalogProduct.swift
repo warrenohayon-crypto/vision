@@ -47,7 +47,7 @@ public struct CatalogProduct: Sendable, Hashable, Codable, Identifiable {
     public var brand: String
     public var model: String
     public var category: CatalogCategory
-    /// Finer grouping inside a category (e.g. "Wash", "Truss carré"); display text, not a key.
+    /// Finer grouping inside a category (e.g. "Wash", "Box Truss"); English display text, not a key.
     public var family: String
     public var shape: CatalogShape
     /// Metres.

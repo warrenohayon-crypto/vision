@@ -734,6 +734,6 @@ struct DXFExportOptionTests {
         let report = try await registry.exportFile(try SampleDocuments.festivalDemo(), to: url)
         #expect(report.formatID == "dxf")
         let result = try await registry.importFile(at: url)
-        #expect(result.fragment.layers.map(\.name).contains("Scène"))
+        #expect(result.fragment.layers.map(\.name).contains("Stage"))
     }
 }

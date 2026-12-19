@@ -12,7 +12,7 @@ struct EquipmentListAppTests {
     @Test(arguments: ["festival", "festival-hidden-foh", "rig"])
     func builderMatchesTheOverviewTotals(_ name: String) throws {
         var doc = name == "rig" ? try SampleDocuments.demoRig() : try SampleDocuments.festivalDemo()
-        if name == "festival-hidden-foh", let i = doc.layers.firstIndex(where: { $0.name == "Façade" }) {
+        if name == "festival-hidden-foh", let i = doc.layers.firstIndex(where: { $0.name == "FOH" }) {
             doc.layers[i].isVisible = false
         }
         let totals = StageTotals(document: doc)
@@ -54,7 +54,7 @@ struct EquipmentListAppTests {
     @Test func exportCommandWritesTheSelectedEquipment() async throws {
         let doc = try SampleDocuments.festivalDemo()
         let (editor, _) = makeEditor(doc)
-        editor.selectedID = try #require(doc.nodes.first { $0.name == "K2 gauche ×12" }?.id)
+        editor.selectedID = try #require(doc.nodes.first { $0.name == "K2 Left ×12" }?.id)
         let controller = ImportExportController(editor: editor)
         let format = try #require(controller.exportableFormats.first { $0.id == "equipment-csv" })
         controller.beginExport()

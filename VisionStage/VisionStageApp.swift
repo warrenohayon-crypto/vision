@@ -29,11 +29,13 @@ struct VisionStageApp: App {
         #if os(macOS)
         // File > New from the demo rig (the Mac has no document launch screen).
         .commands { DemoDocumentCommands() }
+        // App menu > About VisionStage, with the acknowledgements.
+        .commands { AboutCommands() }
         #endif
 
         #if !os(macOS)
         // The document browser's launch screen: a blank document or the demo rig.
-        DocumentGroupLaunchScene("Stage Vision") {
+        DocumentGroupLaunchScene("VisionStage") {
             NewDocumentButton("New Document")
             NewDocumentButton("New from Demo Rig", for: StageFileDocument.self) {
                 try StageFileDocument.demo()

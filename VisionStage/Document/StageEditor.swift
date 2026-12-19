@@ -94,13 +94,14 @@ final class StageEditor {
     func perform(_ command: any DocumentCommand) -> Bool {
         // The store closes an open interaction when another command arrives: register it first.
         closeInteraction()
+        let actionName = CommandNames.localized(command.actionName)
         do {
             _ = try store.apply(command)
         } catch {
-            errorMessage = String(localized: "\(command.actionName): \(String(describing: error))", comment: "An edit that failed: the edit’s name, then the reason.")
+            errorMessage = String(localized: "\(actionName): \(String(describing: error))", comment: "An edit that failed: the edit’s name, then the reason.")
             return false
         }
-        registerUndoStep(command.actionName)
+        registerUndoStep(actionName)
         return true
     }
 
@@ -111,13 +112,14 @@ final class StageEditor {
     @discardableResult
     func update(_ command: any DocumentCommand, interaction key: AnyHashable) -> Bool {
         if let open = openInteraction, open.key != key { closeInteraction() }
+        let actionName = CommandNames.localized(command.actionName)
         do {
             _ = try store.apply(command, coalescingKey: key)
         } catch {
-            errorMessage = String(localized: "\(command.actionName): \(String(describing: error))", comment: "An edit that failed: the edit’s name, then the reason.")
+            errorMessage = String(localized: "\(actionName): \(String(describing: error))", comment: "An edit that failed: the edit’s name, then the reason.")
             return false
         }
-        if openInteraction == nil { openInteraction = (key, command.actionName) }
+        if openInteraction == nil { openInteraction = (key, actionName) }
         return true
     }
 

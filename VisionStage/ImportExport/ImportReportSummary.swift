@@ -188,6 +188,9 @@ nonisolated struct ImportReportSummary: Sendable, Equatable {
         case "light": String(localized: "Lights")
         case "fixtureType": String(localized: "Fixture Types")
         case "geometry": String(localized: "Geometry")
+        // The CSV reports' tallies (P1-01).
+        case "items": String(localized: "Items")
+        case "fixtures": String(localized: "Fixtures")
         default: nil
         }
     }
