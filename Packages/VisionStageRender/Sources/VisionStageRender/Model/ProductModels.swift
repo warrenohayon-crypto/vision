@@ -15,11 +15,13 @@ public struct ModelSpec: Sendable, Hashable {
     public var quantity: Int
     /// Flown or hung. Hanging light fixtures always are: their geometry follows GDTF (see ``ProductModels``).
     public var elevated: Bool
+    /// A parametric deck (D1-01), drawn from its layout instead of ``shape``.
+    public var deck: DeckParameters?
 
     public init(shape: CatalogShape?, width: Float, height: Float, depth: Float, accent: RenderColor,
-                quantity: Int = 1, elevated: Bool = false) {
+                quantity: Int = 1, elevated: Bool = false, deck: DeckParameters? = nil) {
         self.shape = shape; self.width = width; self.height = height; self.depth = depth
-        self.accent = accent; self.quantity = quantity; self.elevated = elevated
+        self.accent = accent; self.quantity = quantity; self.elevated = elevated; self.deck = deck
     }
 
     /// Lighting and SFX shapes (MVR fixtures): their hit and selection box is the product's own size,
@@ -32,9 +34,12 @@ public struct ModelSpec: Sendable, Hashable {
 
     /// Structures you can stand under or inside, which get per-part hit boxes.
     var isStructural: Bool {
+        // A parametric deck: its top, its legs and its rails are separate parts, so the air above
+        // the top (performers, fixtures on stands) stays free for taps.
+        if deck != nil { return true }
         switch shape {
-        case .roofSystem, .mobileStage, .tent: true
-        default: HitRules.isLarge([width, height, depth])
+        case .roofSystem, .mobileStage, .tent: return true
+        default: return HitRules.isLarge([width, height, depth])
         }
     }
 }
@@ -67,8 +72,12 @@ enum ProductModels {
     static func make(_ spec: ModelSpec) -> ProceduralModel {
         let flip = spec.isFlipped ? simd_float4x4(simd_quatf(angle: .pi, axis: [1, 0, 0])) : matrix_identity_float4x4
         let b = ModelBuilder(base: flip)
-        ProductShapes.build(spec.shape, b, w: spec.width, h: spec.height, d: spec.depth,
-                            accent: spec.accent, quantity: max(1, spec.quantity), elevated: spec.elevated)
+        if let deck = spec.deck {
+            DeckShapes.build(DeckLayout(deck), b)
+        } else {
+            ProductShapes.build(spec.shape, b, w: spec.width, h: spec.height, d: spec.depth,
+                                accent: spec.accent, quantity: max(1, spec.quantity), elevated: spec.elevated)
+        }
         // Hit boxes and selection bounds are worked out in the app's (Y-up) container frame, as in
         // `StageEntityBuilder.build`, then everything is turned into the node's Z-up frame.
         let size = SIMD3(spec.width, spec.height, spec.depth)
@@ -129,6 +138,12 @@ enum ProductModels {
     /// The spec for a parametric node: parameters first, then the catalog product, then type defaults.
     /// Unknown catalog IDs fall back to the type defaults.
     static func spec(for p: ParametricObject, accent: RenderColor, catalog: ProductCatalog) -> ModelSpec {
+        if let deck = DeckParameters(p) {
+            // The accent does not colour a parametric deck: keep it out of the key so class colour
+            // edits don't rebuild it.
+            return ModelSpec(shape: .stageDeck, width: Float(deck.width), height: Float(deck.maxHeight), depth: Float(deck.depth),
+                             accent: RenderColor(white: 0), deck: deck)
+        }
         let product = p.catalogProductID.flatMap { catalog.product(id: $0) }
         var (shape, size) = defaultShape(for: p.typeID)
         if let product {

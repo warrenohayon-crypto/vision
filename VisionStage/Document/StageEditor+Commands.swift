@@ -151,7 +151,7 @@ extension StageEditor {
         }
     }
 
-    private func insertOnFirstLayer(actionName: String, _ makeNode: (LayerID) -> StageNode) {
+    func insertOnFirstLayer(actionName: String, _ makeNode: (LayerID) -> StageNode) {
         var commands: [any DocumentCommand] = []
         let layerID: LayerID
         if let first = document.layers.first {

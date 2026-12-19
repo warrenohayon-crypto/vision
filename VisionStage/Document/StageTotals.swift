@@ -35,17 +35,18 @@ nonisolated struct StageTotals: Equatable {
     init(document doc: StageDocument, catalog: ProductCatalog = .bundled) {
         for item in StageItems.items(in: doc, catalog: catalog) {
             itemCount += 1
-            countByCategory[item.product?.category, default: 0] += 1
+            countByCategory[item.category, default: 0] += 1
             guard item.isVisible else { continue }
             activeCount += 1
             if item.lacksWeightData { itemsWithoutData += 1 }
-            guard let product = item.product else { continue }
-            let weight = product.weight * Double(item.units)
+            // Catalog weight times units, or a parametric deck's derived weight (D1-01).
+            let weight = item.totalWeight ?? 0
             if item.isFlown {
                 flownWeight += weight
             } else {
                 groundWeight += weight
             }
+            guard let product = item.product else { continue }
             totalPower += product.power * item.units
         }
     }

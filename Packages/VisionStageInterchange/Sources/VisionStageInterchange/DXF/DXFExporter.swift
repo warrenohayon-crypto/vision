@@ -376,7 +376,9 @@ private final class DXFDocumentWriter {
         case .symbolInstance(let s):
             consumedChildren = try writeInstance(node, symbolID: s.symbolID, transform: m, layer: layer, into: target)
         case .parametric(let p):
-            if p.importedGeometry.isEmpty {
+            if p.importedGeometry.isEmpty, let deck = DeckParameters(p) {
+                try writeDeck(DeckLayout(deck), transform: m, layer: layer, into: target)
+            } else if p.importedGeometry.isEmpty {
                 consumedChildren = try writeProduct(node, box: productBox(for: p), transform: m, layer: layer, into: target)
             } else {
                 try writeItems(p.importedGeometry, transform: m, layer: layer, into: target)
@@ -794,6 +796,48 @@ private final class DXFDocumentWriter {
             }
         }
         report.converted("mesh")
+    }
+
+    /// A parametric deck (D1-01): in plan, the outline of every platform (the seams); in 3D, one
+    /// polyface mesh per surface (tops, frames, legs, skirts, rails) in the surface's colour.
+    func writeDeck(_ layout: DeckLayout, transform m: simd_double4x4, layer: String, into target: DXFTarget) throws {
+        if plan {
+            let p = plane(m)
+            for platform in layout.platforms {
+                let lo = platform.center - platform.size / 2, hi = platform.center + platform.size / 2
+                try tick()
+                writeChain(Chain(points: [lo, SIMD2(hi.x, lo.y), hi, SIMD2(lo.x, hi.y)], bulges: [0, 0, 0, 0], closed: true, single: nil),
+                           plane: p, colour: nil, layer: layer, into: target)
+            }
+            return
+        }
+        let mesh = layout.mesh()
+        let world = mesh.positions.map { out((m * SIMD4(SIMD3<Double>($0), 1)).xyz) }
+        guard !world.isEmpty else { return }
+        extend(target, world)
+        let flip = m.determinant < 0
+        for part in mesh.parts {
+            var triangles: [(UInt32, UInt32, UInt32)] = []
+            var i = 0
+            while i + 2 < part.indices.count {
+                let a = part.indices[i], b = part.indices[i + 1], c = part.indices[i + 2]
+                i += 3
+                triangles.append(flip ? (a, c, b) : (a, b, c))
+            }
+            guard !triangles.isEmpty, part.materialSlot < layout.surfaces.count else { continue }
+            let colour = DXFColourOut(layout.material(for: layout.surfaces[part.materialSlot]).color)
+            if useFaces {
+                for (a, b, c) in triangles {
+                    try tick()
+                    entity("3DFACE", layer: layer, colour: colour, in: target) { w in
+                        w.tag(100, "AcDbFace")
+                        w.point(10, world[Int(a)]); w.point(11, world[Int(b)]); w.point(12, world[Int(c)]); w.point(13, world[Int(c)])
+                    }
+                }
+            } else {
+                try writePolyface(world, triangles: triangles, colour: colour, layer: layer, into: target)
+            }
+        }
     }
 
     func meshColour(_ materials: [MaterialID?], slot: Int) -> DXFColourOut? {

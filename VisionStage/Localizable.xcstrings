@@ -28,6 +28,16 @@
         }
       }
     },
+    "%@ kg" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg"
+          }
+        }
+      }
+    },
     "%@, %@, %@ m: the file lands in the same place even if it has changed." : {
       "localizations" : {
         "en" : {
@@ -740,6 +750,54 @@
         }
       }
     },
+    "%lld × %@, legs %lld cm" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld × %2$@, legs %3$lld cm"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld × %2$@, pieds de %3$lld cm"
+          }
+        }
+      }
+    },
+    "%lld × %@, on the floor" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld × %2$@, on the floor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld × %2$@, au sol"
+          }
+        }
+      }
+    },
+    "%lld × %lld cm" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld × %2$lld cm"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld × %2$lld cm"
+          }
+        }
+      }
+    },
     "%lld × %lld px, rendered in %lld s" : {
       "localizations" : {
         "fr" : {
@@ -959,6 +1017,16 @@
         }
       }
     },
+    "Add Stair Point" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un départ d’escalier"
+          }
+        }
+      }
+    },
     "Add Symbol" : {
       "comment" : "Undo action name: a symbol definition was added.",
       "localizations" : {
@@ -1132,6 +1200,16 @@
         }
       }
     },
+    "Area" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Surface"
+          }
+        }
+      }
+    },
     "As in the File" : {
       "localizations" : {
         "fr" : {
@@ -1195,6 +1273,26 @@
         }
       }
     },
+    "Back Left" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrière gauche"
+          }
+        }
+      }
+    },
+    "Back Right" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrière droit"
+          }
+        }
+      }
+    },
     "Backline" : {
       "localizations" : {
         "fr" : {
@@ -1244,6 +1342,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mieux : indiquez le nombre de canaux de chaque produit (Actions › Nombres de canaux…) pour que la vérification du patch le connaisse aussi."
+          }
+        }
+      }
+    },
+    "Birch Plywood" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contreplaqué bouleau"
+          }
+        }
+      }
+    },
+    "Black" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noir"
+          }
+        }
+      }
+    },
+    "Black Dance Floor" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapis de danse noir"
+          }
+        }
+      }
+    },
+    "Black Matte" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noir mat"
           }
         }
       }
@@ -1370,6 +1508,16 @@
         }
       }
     },
+    "Builds this deck from standard platforms of the same size and height, with legs, skirts and handrails you can edit." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Construit ce praticable à partir de plateaux standard de même taille et de même hauteur, avec pieds, jupes et garde-corps modifiables."
+          }
+        }
+      }
+    },
     "Bumpers" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -1377,6 +1525,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bumpers"
+          }
+        }
+      }
+    },
+    "Burgundy" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bordeaux"
           }
         }
       }
@@ -1610,6 +1768,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Canaux par break DMX"
+          }
+        }
+      }
+    },
+    "Charcoal" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anthracite"
           }
         }
       }
@@ -1875,6 +2043,16 @@
         }
       }
     },
+    "Deck Summary" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Récapitulatif du praticable"
+          }
+        }
+      }
+    },
     "Delete" : {
       "localizations" : {
         "fr" : {
@@ -1922,6 +2100,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Débruitage…"
+          }
+        }
+      }
+    },
+    "Depth" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profondeur"
           }
         }
       }
@@ -2038,6 +2226,16 @@
         }
       }
     },
+    "Edge" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Côté"
+          }
+        }
+      }
+    },
     "Edit" : {
       "comment" : "Undo action name: a generic edit.",
       "localizations" : {
@@ -2056,6 +2254,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modifier la classe"
+          }
+        }
+      }
+    },
+    "Edit Deck" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le praticable"
           }
         }
       }
@@ -2459,6 +2667,26 @@
         }
       }
     },
+    "Front Left" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avant gauche"
+          }
+        }
+      }
+    },
+    "Front Right" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avant droit"
+          }
+        }
+      }
+    },
     "Full Size 1:1" : {
       "localizations" : {
         "fr" : {
@@ -2552,6 +2780,16 @@
         }
       }
     },
+    "Grey Anti-Slip" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gris antidérapant"
+          }
+        }
+      }
+    },
     "Ground Support" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -2600,6 +2838,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Groupes"
+          }
+        }
+      }
+    },
+    "Handrail Height" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hauteur du garde-corps"
+          }
+        }
+      }
+    },
+    "Handrails" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garde-corps"
           }
         }
       }
@@ -3031,12 +3289,32 @@
         }
       }
     },
+    "Left and right as seen from the audience." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gauche et droite vues depuis le public."
+          }
+        }
+      }
+    },
     "Left out: %lld" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Laissés de côté : %lld"
+          }
+        }
+      }
+    },
+    "Legs" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pieds"
           }
         }
       }
@@ -3155,6 +3433,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verrouillé (sélection seule, pas de déplacement)"
+          }
+        }
+      }
+    },
+    "Long Side Across" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grand côté en largeur"
+          }
+        }
+      }
+    },
+    "Long Side Front to Back" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grand côté en profondeur"
+          }
+        }
+      }
+    },
+    "Low Edge Height" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hauteur du côté bas"
+          }
+        }
+      }
+    },
+    "Make Parametric Deck" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendre le praticable paramétrique"
           }
         }
       }
@@ -3323,6 +3641,16 @@
         }
       }
     },
+    "Navy" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bleu marine"
+          }
+        }
+      }
+    },
     "New Document" : {
       "comment" : "visionOS or iPad only, so a Mac build doesn't extract it.",
       "extractionState" : "manual",
@@ -3441,6 +3769,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sans produit"
+          }
+        }
+      }
+    },
+    "No load rating in the catalog for this system." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune charge admissible dans le catalogue pour ce système."
           }
         }
       }
@@ -3571,6 +3909,16 @@
         }
       }
     },
+    "Offset from Centre" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Décalage depuis le centre"
+          }
+        }
+      }
+    },
     "One after the other" : {
       "localizations" : {
         "fr" : {
@@ -3607,6 +3955,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ordre"
+          }
+        }
+      }
+    },
+    "Orientation" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orientation"
           }
         }
       }
@@ -3691,6 +4049,16 @@
         }
       }
     },
+    "Per Corner" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par coin"
+          }
+        }
+      }
+    },
     "Photoreal render" : {
       "localizations" : {
         "fr" : {
@@ -3747,6 +4115,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plan de la scène"
+          }
+        }
+      }
+    },
+    "Planning estimate: check the manufacturer’s data before building." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimation de préparation : vérifiez les données du fabricant avant le montage."
+          }
+        }
+      }
+    },
+    "Platform" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plateau"
+          }
+        }
+      }
+    },
+    "Platforms" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plateaux"
           }
         }
       }
@@ -3843,6 +4241,46 @@
         }
       }
     },
+    "Rake Angle" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angle de pente"
+          }
+        }
+      }
+    },
+    "Raked" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En pente"
+          }
+        }
+      }
+    },
+    "Raked decks need bracing and a lower rating." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un praticable en pente demande un contreventement et une charge réduite."
+          }
+        }
+      }
+    },
+    "Rated %@ kg/m² distributed load (catalog figure)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charge répartie admissible de %@ kg/m² (valeur du catalogue)."
+          }
+        }
+      }
+    },
     "Reading" : {
       "localizations" : {
         "fr" : {
@@ -3871,6 +4309,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rétablir"
+          }
+        }
+      }
+    },
+    "Remove Stair Point" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le départ d’escalier"
           }
         }
       }
@@ -3977,12 +4425,32 @@
         }
       }
     },
+    "Rises Towards" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monte vers"
+          }
+        }
+      }
+    },
     "Rotation" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rotation"
+          }
+        }
+      }
+    },
+    "Round Legs" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pieds ronds"
           }
         }
       }
@@ -4063,6 +4531,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enregistrement…"
+          }
+        }
+      }
+    },
+    "Scaffold Tube" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tube d’échafaudage"
           }
         }
       }
@@ -4279,6 +4757,16 @@
         }
       }
     },
+    "Size" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dimensions"
+          }
+        }
+      }
+    },
     "Size: %@ × %@ × %@ m (W × D × H)" : {
       "localizations" : {
         "en" : {
@@ -4291,6 +4779,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Taille : %1$@ × %2$@ × %3$@ m (L × P × H)"
+          }
+        }
+      }
+    },
+    "Skirt" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jupe"
+          }
+        }
+      }
+    },
+    "Skirt Colour" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couleur de la jupe"
+          }
+        }
+      }
+    },
+    "Skirts and Handrails" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jupes et garde-corps"
+          }
+        }
+      }
+    },
+    "Skirts, handrails, rake and stairs are set in the inspector once the deck is placed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jupes, garde-corps, pente et escaliers se règlent dans l’inspecteur une fois le praticable placé."
           }
         }
       }
@@ -4347,6 +4875,26 @@
         }
       }
     },
+    "Square Legs" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pieds carrés"
+          }
+        }
+      }
+    },
+    "Stage Deck" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Praticable"
+          }
+        }
+      }
+    },
     "Stage Decks" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -4354,6 +4902,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Praticables"
+          }
+        }
+      }
+    },
+    "Stage Deck…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Praticable…"
           }
         }
       }
@@ -4375,6 +4933,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scènes & Praticables"
+          }
+        }
+      }
+    },
+    "Stair Height" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hauteur de l’escalier"
+          }
+        }
+      }
+    },
+    "Stair Width" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Largeur de l’escalier"
           }
         }
       }
@@ -4442,6 +5020,16 @@
         }
       }
     },
+    "Summary" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Récapitulatif"
+          }
+        }
+      }
+    },
     "Supports" : {
       "localizations" : {
         "fr" : {
@@ -4472,12 +5060,32 @@
         }
       }
     },
+    "System" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Système"
+          }
+        }
+      }
+    },
     "Tabletop Model 1:20" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Maquette 1:20"
+          }
+        }
+      }
+    },
+    "Telescopic Legs" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pieds télescopiques"
           }
         }
       }
@@ -4619,6 +5227,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "À patcher : %lld"
+          }
+        }
+      }
+    },
+    "Top Height" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hauteur du dessus"
           }
         }
       }
@@ -5023,6 +5641,26 @@
         }
       }
     },
+    "White" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blanc"
+          }
+        }
+      }
+    },
+    "White Dance Floor" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapis de danse blanc"
+          }
+        }
+      }
+    },
     "Width" : {
       "localizations" : {
         "fr" : {
@@ -5136,6 +5774,134 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune"
+          }
+        }
+      }
+    },
+    "deck.edge.back" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrière"
+          }
+        }
+      }
+    },
+    "deck.edge.front" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Front"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avant"
+          }
+        }
+      }
+    },
+    "deck.edge.left" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gauche"
+          }
+        }
+      }
+    },
+    "deck.edge.right" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Droite"
+          }
+        }
+      }
+    },
+    "deck.height.level" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Level"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plat"
+          }
+        }
+      }
+    },
+    "deck.skirt.custom" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personnalisée"
+          }
+        }
+      }
+    },
+    "deck.top" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dessus"
+          }
+        }
+      }
+    },
+    "deck.weight.unknown" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inconnu"
           }
         }
       }
@@ -5860,6 +6626,16 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "≈ %@ kg (some sizes estimated)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "≈ %@ kg (certaines tailles estimées)"
           }
         }
       }
