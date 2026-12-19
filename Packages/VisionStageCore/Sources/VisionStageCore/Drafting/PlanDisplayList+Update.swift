@@ -10,7 +10,8 @@ import simd
 // the spatial-index cells touched, and the GPU ranges a renderer must copy (`Delta`).
 // What asks for a rebuild instead (`update` returns nil, the list is untouched): layer, class,
 // symbol, unit, mesh and fixture-type edits (they can change any node), edits to symbol content,
-// more than `maxNodes` nodes, an empty list, and content farther than `maxOriginDistance` from
+// more than `maxNodes` nodes (about 5 µs each on the main thread, so 2,000 stay under a frame;
+// bigger edits rebuild in the background), an empty list, and content farther than `maxOriginDistance` from
 // the list's origin (single precision would show). `Delta.wantsRebuild` says when holes have
 // piled up enough that a rebuild in the background is worth it; drawing stays right meanwhile.
 //
@@ -72,7 +73,7 @@ extension PlanDisplayList {
     /// corners as in ``build(_:projection:objectCorners:options:)``. Returns the ranges written,
     /// or nil, without changing the list, when the change needs a full rebuild (see above).
     public mutating func update(_ document: StageDocument, change: DocumentChange,
-                                objectCorners: (NodeID) -> [SIMD3<Double>]?, maxNodes: Int = 20_000) -> Delta? {
+                                objectCorners: (NodeID) -> [SIMD3<Double>]?, maxNodes: Int = 2_000) -> Delta? {
         guard change.tables.subtracting(Self.tablesUpdatedInPlace).isEmpty, let listBounds = bounds else { return nil }
         if change.isEmpty { lastUpdate = UpdateStatistics(); return Delta() }
 
@@ -81,6 +82,8 @@ extension PlanDisplayList {
         for id in change.added.union(change.changed) {
             guard document.node(id) != nil else { dirty.insert(id); continue }
             guard document.isInScene(id) else { return nil }
+            // Ancestors too: whether a node is purely 2D, or a marker, depends on its children.
+            for a in document.ancestorIDs(of: id) { dirty.insert(a) }
             for sub in document.subtreeIDs(of: id) {
                 dirty.insert(sub)
                 if dirty.count > maxNodes { return nil }
@@ -145,6 +148,7 @@ extension PlanDisplayList {
             || holes.fills > Swift.max(65_536, fillVertices.count / 2)
             || holes.texts > Swift.max(4_096, texts.count / 2)
             || freeItems.count > Swift.max(4_096, items.count / 2)
+            || index.isOutgrown(itemCount: items.count - freeItems.count, bounds: bounds)
         lastUpdate = stats
         return delta
     }

@@ -468,12 +468,15 @@ public struct PlanSpatialIndex: Sendable {
     let lo: SIMD2<Double>
     let cellSize: Double
     let columns: Int, rows: Int
+    /// Items when the grid was laid out (its cell size suits about that many).
+    let builtCount: Int
     var cells: [[Int32]]
     var large: [Int32]
     var bounds: [(SIMD2<Double>, SIMD2<Double>)]
 
     public init(items: [(SIMD2<Double>, SIMD2<Double>)], min lo: SIMD2<Double>, max hi: SIMD2<Double>) {
         bounds = items
+        builtCount = items.count
         self.lo = lo
         let extent = simd_max(hi - lo, SIMD2(1e-3, 1e-3))
         // About four items per cell, at most 512 × 512 cells.
@@ -489,6 +492,16 @@ public struct PlanSpatialIndex: Sendable {
             if (c1 - c0 + 1) * (r1 - r0 + 1) > 64 { large.append(Int32(i)); continue }
             for r in r0...r1 { for c in c0...c1 { cells[r * columns + c].append(Int32(i)) } }
         }
+    }
+
+    /// True when `itemCount` items within `bounds` no longer suit the grid: many more items than
+    /// it was laid out for, or bounds well past its extent (items there pile up in edge cells).
+    func isOutgrown(itemCount: Int, bounds: (min: SIMD2<Double>, max: SIMD2<Double>)?) -> Bool {
+        if itemCount > 2 * builtCount + 1_024 { return true }
+        guard let bounds else { return false }
+        let hi = lo + SIMD2(Double(columns), Double(rows)) * cellSize
+        let extent = hi - lo, slack = extent * 0.5 + SIMD2(repeating: cellSize)
+        return any(bounds.min .< lo - slack) || any(bounds.max .> hi + slack)
     }
 
     /// Puts item `i` at new bounds (NaN bounds take it out), in place: the grid keeps its cells,

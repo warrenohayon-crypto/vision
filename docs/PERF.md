@@ -625,13 +625,20 @@ plus 1,000 texts. Each rebuild was then uploaded whole.
 | 150,000 lines + 1,000 texts | rebuild | in-place update |
 |---|---|---|
 | move one line | 261 ms | 0.005 ms (median of 20) |
-| the same with a copy of the list held elsewhere (copy-on-write) | | 0.08 ms |
+| move one line, through the app (`PlanSceneModel`) | 261 ms + 3.6 MB upload | 0.006 ms + 24-byte upload (0.001 ms) |
+| move one line with a copy of the list alive elsewhere (copy-on-write) | | 2.9–3.1 ms |
+| move 2,000 lines (the most done in place) | 261 ms | 7.9 ms |
 
-Measured with `DRAFTING_PERF=1 swift test -c release --filter displayListFor150kLines` in
-`Packages/VisionStageCore`.
+Measured with `DRAFTING_PERF=1 swift test -c release` and these filters:
+- `displayListFor150kLines` in `Packages/VisionStageCore`;
+- `bigPlanEditInPlace` in `AppLogicTests`, the app path.
+
+The copy-on-write row is why views now read the list through the model instead of keeping a copy.
+Anything that keeps a `PlanDisplayList` alive across an edit pays about 3 ms on that edit.
 
 **How.** `PlanDisplayList.update(_:change:objectCorners:)` redraws only what the change touched:
-- added and changed scene nodes with their subtrees;
+- added and changed scene nodes with their subtrees, and their ancestors (whether a node is
+  purely 2D or a marker depends on its children);
 - removed nodes;
 - dimensions anchored on any of these, through a reverse map from anchor to dimension.
 
@@ -650,11 +657,14 @@ Measured with `DRAFTING_PERF=1 swift test -c release --filter displayListFor150k
 before, for:
 - layer, class, symbol, unit, mesh and fixture-type edits;
 - edits inside symbol content;
-- a change of more than 20,000 nodes;
+- a change of more than 2,000 nodes (about 5 µs each on the main thread);
 - an empty list;
 - content more than 2 km from the origin.
 
-`Delta.wantsRebuild` asks for a background rebuild once holes pass half the list.
+`Delta.wantsRebuild` asks for a background rebuild in two cases:
+- holes pass half the list;
+- the spatial index is outgrown: more than twice the items it was laid out for, or bounds well
+  past its grid (for example, a drawing started from one line).
 
 **App wiring.**
 - `PlanSceneModel` follows the store's change events and folds them (`DocumentChange.formThen`).
@@ -672,8 +682,9 @@ before, for:
     class edits. About 110 of the edits update in place and about 13 rebuild.
   - Every step also checks the slot, index and hole bookkeeping.
   - Exact counters for move, grow, delete with slot reuse, and an anchored dimension (2 nodes).
-  - Far-away content and symbol edits rebuild.
-  - Holes ask for a rebuild.
+  - A child's edit redraws its parent's outline.
+  - Far-away content and symbol-content edits rebuild: edit, insert, delete.
+  - Holes and an outgrown index ask for a rebuild.
 - `PlanRendererTests.editsUpdateTheListInPlaceAndUploadOnlyWhatChanged` (AppLogicTests):
   - the model does 1 build and then in-place updates;
   - the renderer copies 24 bytes and draws the same pixels as a full upload;
@@ -683,6 +694,9 @@ before, for:
 - An item added by an update is drawn after the older ones, so a new 3D outline is not depth-sorted
   among them until the next rebuild.
 - `bounds` only grows until the next rebuild.
+- Object outlines come from the 3D renderer's selection bounds, which it builds synchronously from
+  each node's own content. Only collision shapes load asynchronously, so an in-place update never
+  reads a box that is still loading.
 
 ### MVR: parametric parameters survive a round trip
 

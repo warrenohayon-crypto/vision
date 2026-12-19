@@ -11,11 +11,14 @@ private func line(_ a: SIMD2<Double>, _ b: SIMD2<Double>, at t: SIMD3<Double> = 
               transform: StageTransform(translation: t), layerID: layer)
 }
 
-/// World corners of a 1 m box at each visible scene node named "Box".
+/// World corners of a box at each visible scene node named "Box": 1 m, plus 0.25 m per visible
+/// child (so a child's edit changes its parent's outline without the parent being listed, as
+/// `isPurely2D` and markers do in the app).
 private func boxCorners(_ doc: StageDocument, _ id: NodeID) -> [SIMD3<Double>]? {
     guard let node = doc.node(id), node.name == "Box", let world = doc.worldTransform(of: id) else { return nil }
+    let size = 1 + 0.25 * Double(node.childIDs.filter { doc.node($0)?.isVisible == true }.count)
     var out: [SIMD3<Double>] = []
-    for x in [0.0, 1] { for y in [0.0, 1] { for z in [0.0, 1] { out.append(world.apply(toPoint: SIMD3(x, y, z))) } } }
+    for x in [0.0, size] { for y in [0.0, 1] { for z in [0.0, 1] { out.append(world.apply(toPoint: SIMD3(x, y, z))) } } }
     return out
 }
 
@@ -115,6 +118,8 @@ struct PlanDisplayListUpdateTests {
         for i in 0..<5 { try doc.insert(line(.zero, SIMD2(0.5, 0.5), at: SIMD3(0, Double(i), 0), layer: layer), into: .node(g)) }
         try doc.insert(StageNode(name: "Box", kind: .group, transform: StageTransform(translation: SIMD3(1, 1, 0)), layerID: layer), into: .node(g))
         for i in 0..<4 { try doc.add(StageNode(name: "Box", kind: .group, transform: StageTransform(translation: SIMD3(Double(i) * 3, -4, 0)), layerID: layer)) }
+        let parentBox = try doc.add(StageNode(name: "Box", kind: .group, transform: StageTransform(translation: SIMD3(0, -8, 0)), layerID: layer))
+        for i in 0..<3 { try doc.insert(line(.zero, SIMD2(0.3, 0), at: SIMD3(0, Double(i) * 0.3, 0), layer: layer), into: .node(parentBox)) }
         for i in 0..<5 {
             try doc.add(StageNode(name: "Text", kind: .annotation(Annotation(text: "Label \(i)", textHeight: 0.2)),
                                   transform: StageTransform(translation: SIMD3(Double(i), 12, 0)), layerID: layer))
@@ -267,7 +272,37 @@ struct PlanDisplayListUpdateTests {
         let seat = try #require(store.document.symbol(symbolID)?.rootNodeIDs.first)
         let edit = try store.apply(EditNodeCommand(seat) { $0.isVisible = false })
         #expect(list.update(store.document, change: edit, objectCorners: { _ in nil }) == nil)
+        // Adding to or deleting from symbol content redraws every instance: a rebuild.
+        let insert = try store.apply(InsertNodeCommand(line(.zero, SIMD2(0.2, 0.2), layer: nil), into: .symbol(symbolID)))
+        #expect(list.update(store.document, change: insert, objectCorners: { _ in nil }) == nil)
+        let delete = try store.apply(DeleteNodesCommand([seat]))
+        #expect(list.update(store.document, change: delete, objectCorners: { _ in nil }) == nil)
         _ = list
+    }
+
+    @Test func aChildEditRedrawsItsParentsOutline() throws {
+        let (store, _, _, _) = try makeStore()
+        var list = PlanDisplayList.build(store.document, projection: .top, objectCorners: allCorners(store.document))
+        let box = try #require(store.document.sceneRootIDs.first { id in store.document.node(id)?.name == "Box" && !(store.document.node(id)?.childIDs.isEmpty ?? true) })
+        let child = try #require(store.document.node(box)?.childIDs.first)
+        let change = try store.apply(EditNodeCommand(child) { $0.isVisible = false })
+        #expect(!change.changed.contains(box))
+        let now = store.document
+        _ = try unwrap(list.update(now, change: change, objectCorners: { boxCorners(now, $0) }))
+        expectMatchesFreshBuild(list, now, "child hidden")
+    }
+
+    @Test func drawingFromOneLineAsksForARebuildWhenTheIndexIsOutgrown() throws {
+        var (doc, layer) = makeEmptyDoc()
+        try doc.add(line(.zero, SIMD2(1, 0), layer: layer))
+        let store = DocumentStore(document: doc)
+        var list = PlanDisplayList.build(store.document, projection: .top)
+        var asked = false
+        for k in 0..<1_200 where !asked {
+            let change = try store.apply(InsertNodeCommand(line(SIMD2(Double(k % 40), Double(k / 40)), SIMD2(Double(k % 40) + 0.5, Double(k / 40)), layer: layer)))
+            asked = try unwrap(list.update(store.document, change: change, objectCorners: { _ in nil })).wantsRebuild
+        }
+        #expect(asked, "a 1-item grid stretched over a 40 m drawing")
     }
 
     @Test func manyHolesAskForARebuild() throws {
@@ -279,7 +314,8 @@ struct PlanDisplayListUpdateTests {
         var rounds = 0
         for k in 0..<1_000 where !asked {
             // One more line each time never fits where it was.
-            let curves = (0...k + 1).map { Curve2D.line(start: SIMD2(Double($0), 0), end: SIMD2(Double($0), 1)) }
+            // (All in the same place, so the index's extent is not what asks.)
+            let curves = (0...k + 1).map { _ in Curve2D.line(start: SIMD2(0, 0), end: SIMD2(1, 0)) }
             let change = try store.apply(EditNodeCommand(id) { $0.kind = .geometry(FreeGeometry(curves: CurveSet(curves: curves))) })
             rounds += 1
             asked = try unwrap(list.update(store.document, change: change, objectCorners: { _ in nil })).wantsRebuild

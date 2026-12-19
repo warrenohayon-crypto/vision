@@ -385,4 +385,42 @@ struct PlanRendererTests {
         print("D2-01 big DXF (150k LINE): import \(importTime), merge \(mergeTime), display list \(buildTime), upload \(uploadTime); "
               + lines.joined(separator: "; ") + "; 100 snaps \(snapTime)")
     }
+
+    /// PERF-02 through the app path: a store with the 150,000-line plan, one move, the model's
+    /// in-place update and the renderer's partial upload (`DRAFTING_PERF=1`, release).
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["DRAFTING_PERF"] != nil))
+    func bigPlanEditInPlace() async throws {
+        let renderer = try #require(PlanRenderer())
+        var doc = StageDocument()
+        doc.layers = (0..<20).map { DesignLayer(name: "L\($0)") }
+        for i in 0..<150_000 {
+            let x = Double(i % 500) * 0.1, y = Double(i / 500) * 0.1
+            try doc.insert(StageNode(name: "Line", kind: .geometry(FreeGeometry(curves: CurveSet(curves: [.line(start: SIMD2(x, y), end: SIMD2(x + 0.5, y + 0.3))]))),
+                                     layerID: doc.layers[i % 20].id))
+        }
+        let store = DocumentStore(document: doc)
+        let model = PlanSceneModel()
+        model.follow(store)
+        func request() { model.request(store.document, key: .init(revision: store.revision, projection: .top, cornersVersion: 0), corners: [:]) }
+        request()
+        await model.settle()
+        renderer.setDisplayList(model.list)
+        let fullBytes = renderer.lastUploadBytes
+        var uploaded = model.version
+        var updates: [Duration] = [], uploads: [Duration] = []
+        let clock = ContinuousClock()
+        for k in 0..<20 {
+            let id = store.document.sceneRootIDs[k * 1000]
+            _ = try store.apply(try #require(Drafting.translateCommand([id], by: SIMD3(0.05, 0, 0), in: store.document)))
+            request()
+            updates.append(try #require(model.lastUpdateDuration))
+            let delta = try #require(model.delta(since: uploaded))
+            uploads.append(clock.measure { renderer.update(model.list, delta: delta) })
+            uploaded = model.version
+        }
+        #expect(model.buildCount == 1 && model.updateCount == 20 && renderer.fullUploads == 1)
+        let median = { (d: [Duration]) in d.sorted()[d.count / 2] }
+        print("PERF-02 plan edit through the app (150k lines): in-place update median \(median(updates)), "
+              + "upload median \(median(uploads)) (\(renderer.lastUploadBytes) bytes; a full upload is \(fullBytes) bytes)")
+    }
 }

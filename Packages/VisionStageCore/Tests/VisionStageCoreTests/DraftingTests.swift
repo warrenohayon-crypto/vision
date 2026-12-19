@@ -421,6 +421,9 @@ struct DraftingModelTests {
 }
 
 /// Timing for the report: `DRAFTING_PERF=1 swift test -c release --filter DraftingPerformance`.
+/// Keeps a value alive where the optimizer can't see it is unused.
+@inline(never) func keepAlive<T>(_ value: T) { withExtendedLifetime(value) {} }
+
 @Suite("Drafting: performance", .enabled(if: ProcessInfo.processInfo.environment["DRAFTING_PERF"] != nil))
 @MainActor
 struct DraftingPerformanceTests {
@@ -469,10 +472,18 @@ struct DraftingPerformanceTests {
             let change = try store.apply(move)
             let document = store.document
             shared.append(clock.measure { _ = list.update(document, change: change, objectCorners: { _ in nil }) })
-            _ = held.segments.count
+            keepAlive(held)
         }
+        // Moving 2,000 lines at once (`maxNodes`, the most done in place on the main thread).
+        let many = Array(store.document.sceneRootIDs.prefix(2_000))
+        let bulk = try #require(Drafting.translateCommand(many, by: SIMD3(0, 0.01, 0), in: store.document))
+        let bulkChange = try store.apply(bulk)
+        let bulkDocument = store.document
+        var bulkDelta: PlanDisplayList.Delta?
+        let bulkTime = clock.measure { bulkDelta = list.update(bulkDocument, change: bulkChange, objectCorners: { _ in nil }) }
+        #expect(bulkDelta != nil && list.lastUpdate.nodes == 2_000)
         let median = { (d: [Duration]) in d.sorted()[d.count / 2] }
-        print("Drafting perf (150k lines): single-edit update median \(median(updates)) (rebuild \(build)); with a copy held \(median(shared))")
+        print("Drafting perf (150k lines): single-edit update median \(median(updates)) (rebuild \(build)); with a copy held \(median(shared)); 2,000-line move \(bulkTime)")
         _ = (picked, snapped)
     }
 }
