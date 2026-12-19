@@ -26,6 +26,7 @@ struct VisionStageApp: App {
         .defaultSize(width: 1400, height: 860)
         #endif
         .commands { ImportExportCommands() }
+        .commands { PatchCommands() }
         #if os(macOS)
         // File > New from the demo rig (the Mac has no document launch screen).
         .commands { DemoDocumentCommands() }

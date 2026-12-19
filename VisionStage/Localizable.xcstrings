@@ -740,6 +740,12 @@
         }
       }
     },
+    "1" : {
+      "shouldTranslate" : false
+    },
+    "1.1" : {
+      "shouldTranslate" : false
+    },
     "3D" : {
       "localizations" : {
         "fr" : {
@@ -812,6 +818,16 @@
         }
       }
     },
+    "Absolute address %@. Type 2.101 for universe 2, address 101, or an absolute address." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse absolue %@. Tapez 2.101 pour l’univers 2, adresse 101, ou une adresse absolue."
+          }
+        }
+      }
+    },
     "Accessories" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -829,6 +845,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remerciements"
+          }
+        }
+      }
+    },
+    "Actions" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actions"
           }
         }
       }
@@ -894,6 +920,16 @@
         }
       }
     },
+    "Add lighting fixtures from the library to patch them." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez des projecteurs depuis la bibliothèque pour les patcher."
+          }
+        }
+      }
+    },
     "Add to Document" : {
       "localizations" : {
         "fr" : {
@@ -934,6 +970,16 @@
         }
       }
     },
+    "After the Last Used Channel" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après le dernier canal utilisé"
+          }
+        }
+      }
+    },
     "All" : {
       "localizations" : {
         "fr" : {
@@ -950,6 +996,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Toutes les marques"
+          }
+        }
+      }
+    },
+    "Also set the fixture ID text" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre aussi à jour l’ID du projecteur"
           }
         }
       }
@@ -992,6 +1048,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annotation"
+          }
+        }
+      }
+    },
+    "Apply" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appliquer"
           }
         }
       }
@@ -1059,6 +1125,16 @@
         }
       }
     },
+    "Auto-Patch…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patch automatique…"
+          }
+        }
+      }
+    },
     "Backline" : {
       "localizations" : {
         "fr" : {
@@ -1098,6 +1174,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Beam"
+          }
+        }
+      }
+    },
+    "Better: set each product’s channel count (Actions › Channel Counts…) so the patch check knows it too." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mieux : indiquez le nombre de canaux de chaque produit (Actions › Nombres de canaux…) pour que la vérification du patch le connaisse aussi."
           }
         }
       }
@@ -1170,6 +1256,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Marques"
+          }
+        }
+      }
+    },
+    "Break" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Break"
+          }
+        }
+      }
+    },
+    "Break %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Break %@"
           }
         }
       }
@@ -1328,6 +1434,96 @@
         }
       }
     },
+    "Change the search or turn off “Only Problems”." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifiez la recherche ou désactivez « Problèmes seulement »."
+          }
+        }
+      }
+    },
+    "Channel Count" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre de canaux"
+          }
+        }
+      }
+    },
+    "Channel Counts" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombres de canaux"
+          }
+        }
+      }
+    },
+    "Channel Counts…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombres de canaux…"
+          }
+        }
+      }
+    },
+    "Channel count unknown (shown as 1)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre de canaux inconnu (affiché comme 1)"
+          }
+        }
+      }
+    },
+    "Channels" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canaux"
+          }
+        }
+      }
+    },
+    "Channels assumed per break: %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canaux supposés par break : %lld"
+          }
+        }
+      }
+    },
+    "Channels per DMX Break" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canaux par break DMX"
+          }
+        }
+      }
+    },
+    "Checking the patch…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification du patch…"
+          }
+        }
+      }
+    },
     "Class" : {
       "localizations" : {
         "fr" : {
@@ -1344,6 +1540,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Classes"
+          }
+        }
+      }
+    },
+    "Clear the search" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer la recherche"
           }
         }
       }
@@ -1409,6 +1615,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Configuration"
+          }
+        }
+      }
+    },
+    "Conflict" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflit"
+          }
+        }
+      }
+    },
+    "Continue in the next universes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer dans les univers suivants"
           }
         }
       }
@@ -1485,6 +1711,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "DJ"
+          }
+        }
+      }
+    },
+    "DMX Patch" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patch DMX"
+          }
+        }
+      }
+    },
+    "DMX patch: addresses, conflicts and universes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patch DMX : adresses, conflits et univers"
           }
         }
       }
@@ -1727,6 +1973,16 @@
         }
       }
     },
+    "Errors: %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erreurs : %lld"
+          }
+        }
+      }
+    },
     "Event" : {
       "localizations" : {
         "fr" : {
@@ -1753,6 +2009,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nom de l’événement"
+          }
+        }
+      }
+    },
+    "Every fixture has a GDTF channel count." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les projecteurs ont un nombre de canaux GDTF."
           }
         }
       }
@@ -1849,6 +2115,16 @@
         }
       }
     },
+    "First Number" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premier numéro"
+          }
+        }
+      }
+    },
     "Fixture" : {
       "localizations" : {
         "fr" : {
@@ -1885,6 +2161,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Appareils"
+          }
+        }
+      }
+    },
+    "Fixtures: %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projecteurs : %lld"
           }
         }
       }
@@ -1973,6 +2259,46 @@
         }
       }
     },
+    "Free" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libre"
+          }
+        }
+      }
+    },
+    "Free: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libres : %@"
+          }
+        }
+      }
+    },
+    "From the fixture’s GDTF mode." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’après le mode GDTF du projecteur."
+          }
+        }
+      }
+    },
+    "From this document’s channel counts (Actions › Channel Counts…)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’après les nombres de canaux de ce document (Actions › Nombres de canaux…)."
+          }
+        }
+      }
+    },
     "Full Size 1:1" : {
       "localizations" : {
         "fr" : {
@@ -2010,6 +2336,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "GDTF : %@"
+          }
+        }
+      }
+    },
+    "Gap after each fixture: %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écart après chaque projecteur : %lld"
           }
         }
       }
@@ -2320,6 +2656,16 @@
         }
       }
     },
+    "Issues" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Problèmes"
+          }
+        }
+      }
+    },
     "Item Name" : {
       "localizations" : {
         "fr" : {
@@ -2455,6 +2801,16 @@
         }
       }
     },
+    "Last Channel" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernier canal"
+          }
+        }
+      }
+    },
     "Layer" : {
       "localizations" : {
         "fr" : {
@@ -2491,6 +2847,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Calques du fichier"
+          }
+        }
+      }
+    },
+    "Left out: %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laissés de côté : %lld"
           }
         }
       }
@@ -2717,12 +3083,42 @@
         }
       }
     },
+    "Multi-Break Fixtures" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projecteurs à plusieurs breaks"
+          }
+        }
+      }
+    },
+    "Multipatch fixtures take their parent’s number." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les projecteurs en multipatch prennent le numéro de leur parent."
+          }
+        }
+      }
+    },
     "Name" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nom"
+          }
+        }
+      }
+    },
+    "Name, ID, type or address" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom, ID, type ou adresse"
           }
         }
       }
@@ -2799,12 +3195,62 @@
         }
       }
     },
+    "No Fixtures" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun projecteur"
+          }
+        }
+      }
+    },
+    "No Matching Rows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune ligne correspondante"
+          }
+        }
+      }
+    },
+    "No Patch Issues" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun problème de patch"
+          }
+        }
+      }
+    },
     "No Product" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sans produit"
+          }
+        }
+      }
+    },
+    "No overlaps, no invalid addresses, no duplicate fixture numbers." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun chevauchement, aucune adresse non valide, aucun numéro de projecteur en double."
+          }
+        }
+      }
+    },
+    "No patch issues" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun problème de patch"
           }
         }
       }
@@ -2835,6 +3281,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notes"
+          }
+        }
+      }
+    },
+    "Nothing Patched" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’est patché"
           }
         }
       }
@@ -2905,6 +3361,46 @@
         }
       }
     },
+    "One after the other" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’un après l’autre"
+          }
+        }
+      }
+    },
+    "Only Problems" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Problèmes seulement"
+          }
+        }
+      }
+    },
+    "Open Patch…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir le patch…"
+          }
+        }
+      }
+    },
+    "Order" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordre"
+          }
+        }
+      }
+    },
     "Origin" : {
       "localizations" : {
         "fr" : {
@@ -2941,6 +3437,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Patch"
+          }
+        }
+      }
+    },
+    "Patch Check" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification du patch"
+          }
+        }
+      }
+    },
+    "Patch fixtures of unknown channel count" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patcher les projecteurs au nombre de canaux inconnu"
+          }
+        }
+      }
+    },
+    "Patched fixtures appear here, one bar per universe." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les projecteurs patchés apparaissent ici, une barre par univers."
+          }
+        }
+      }
+    },
+    "Patch…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patch…"
           }
         }
       }
@@ -3012,6 +3548,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Consommation"
+          }
+        }
+      }
+    },
+    "Preview" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aperçu"
           }
         }
       }
@@ -3090,6 +3636,16 @@
         }
       }
     },
+    "Renumber…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renuméroter…"
+          }
+        }
+      }
+    },
     "Rigging & Hoists" : {
       "localizations" : {
         "fr" : {
@@ -3127,6 +3683,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Même décalage que l’import précédent"
+          }
+        }
+      }
+    },
+    "Same address, next universes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Même adresse, univers suivants"
           }
         }
       }
@@ -3181,12 +3747,82 @@
         }
       }
     },
+    "Select All" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout sélectionner"
+          }
+        }
+      }
+    },
+    "Select Rows with Problems" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionner les lignes à problème"
+          }
+        }
+      }
+    },
+    "Select Unpatched" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionner les non patchés"
+          }
+        }
+      }
+    },
+    "Selected" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélection"
+          }
+        }
+      }
+    },
     "Selected Item Only" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uniquement l’élément sélectionné"
+          }
+        }
+      }
+    },
+    "Selected fixtures: %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projecteurs sélectionnés : %lld"
+          }
+        }
+      }
+    },
+    "Selected rows: %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lignes sélectionnées : %lld"
+          }
+        }
+      }
+    },
+    "Set Channel Counts…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indiquer les nombres de canaux…"
           }
         }
       }
@@ -3263,12 +3899,32 @@
         }
       }
     },
+    "Show only rows with patch issues" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "N’afficher que les lignes avec un problème de patch"
+          }
+        }
+      }
+    },
     "Show or hide the inspector" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afficher ou masquer l’inspecteur"
+          }
+        }
+      }
+    },
+    "Show or hide the issues panel" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher ou masquer le panneau des problèmes"
           }
         }
       }
@@ -3380,6 +4036,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escaliers"
+          }
+        }
+      }
+    },
+    "Start Address" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse de départ"
+          }
+        }
+      }
+    },
+    "Step: %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas : %lld"
           }
         }
       }
@@ -3497,6 +4173,36 @@
         }
       }
     },
+    "The library has no DMX data. Enter how many channels each product uses in its DMX mode; the counts are saved in this document. Fixtures with a GDTF file use the GDTF instead." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bibliothèque n’a pas de données DMX. Indiquez combien de canaux chaque produit utilise dans son mode DMX ; les nombres sont enregistrés dans ce document. Les projecteurs avec un fichier GDTF utilisent le GDTF."
+          }
+        }
+      }
+    },
+    "Their DMX addresses are removed. You can undo this." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leurs adresses DMX sont retirées. Vous pouvez annuler."
+          }
+        }
+      }
+    },
+    "These options are not valid." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ces options ne sont pas valides."
+          }
+        }
+      }
+    },
     "This file replaces objects already in the document with what the format could keep of them. Once the import is added:" : {
       "localizations" : {
         "fr" : {
@@ -3537,6 +4243,16 @@
         }
       }
     },
+    "To patch: %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À patcher : %lld"
+          }
+        }
+      }
+    },
     "Triangle Truss" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -3564,6 +4280,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Structures"
+          }
+        }
+      }
+    },
+    "Type" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type"
+          }
+        }
+      }
+    },
+    "Type 2.101 for universe 2, address 101, or an absolute address." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez 2.101 pour l’univers 2, adresse 101, ou une adresse absolue."
+          }
+        }
+      }
+    },
+    "Type 2.101 for universe 2, address 101. Channels used by fixtures outside the selection are never reused." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tapez 2.101 pour l’univers 2, adresse 101. Les canaux des projecteurs hors de la sélection ne sont jamais réutilisés."
           }
         }
       }
@@ -3635,6 +4381,36 @@
         }
       }
     },
+    "Universe %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Univers %@"
+          }
+        }
+      }
+    },
+    "Universes: %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Univers : %lld"
+          }
+        }
+      }
+    },
+    "Unknown Channel Counts" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombres de canaux inconnus"
+          }
+        }
+      }
+    },
     "Unlock" : {
       "localizations" : {
         "fr" : {
@@ -3651,6 +4427,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dépatcher"
+          }
+        }
+      }
+    },
+    "Unpatch the selected fixtures?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dépatcher les projecteurs sélectionnés ?"
+          }
+        }
+      }
+    },
+    "Unpatched rows: %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lignes non patchées : %lld"
           }
         }
       }
@@ -3677,6 +4473,48 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Axe vertical : %1$@ (%2$@)"
+          }
+        }
+      }
+    },
+    "Used" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisé"
+          }
+        }
+      }
+    },
+    "Used: %lld · Free: %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used: %1$lld · Free: %2$lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisés : %1$lld · Libres : %2$lld"
+          }
+        }
+      }
+    },
+    "Used: %lld · Free: %lld · Largest free block: %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used: %1$lld · Free: %2$lld · Largest free block: %3$lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisés : %1$lld · Libres : %2$lld · Plus grand bloc libre : %3$lld"
           }
         }
       }
@@ -3760,6 +4598,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avertissements"
+          }
+        }
+      }
+    },
+    "Warnings: %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avertissements : %lld"
           }
         }
       }
@@ -3947,6 +4795,566 @@
         }
       }
     },
+    "patch.group.duplicateBreak" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Break Patched Twice"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Break patché deux fois"
+          }
+        }
+      }
+    },
+    "patch.group.duplicateFixtureID" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicate Fixture IDs"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ID de projecteur en double"
+          }
+        }
+      }
+    },
+    "patch.group.duplicateFixtureNumber" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicate Fixture Numbers"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Numéros de projecteur en double"
+          }
+        }
+      }
+    },
+    "patch.group.exceedsUniverse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Past Channel 512"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Au-delà du canal 512"
+          }
+        }
+      }
+    },
+    "patch.group.invalidAddress" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid Addresses"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresses non valides"
+          }
+        }
+      }
+    },
+    "patch.group.overlap" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overlapping Addresses"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresses qui se chevauchent"
+          }
+        }
+      }
+    },
+    "patch.group.unknownFootprint" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown Channel Counts"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombres de canaux inconnus"
+          }
+        }
+      }
+    },
+    "patch.issue.duplicateBreak" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ lists DMX break %2$@ more than once."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ indique le break DMX %2$@ plusieurs fois."
+          }
+        }
+      }
+    },
+    "patch.issue.duplicateFixtureID" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixture ID “%1$@” is shared by %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’ID de projecteur « %1$@ » est partagé par %2$@."
+          }
+        }
+      }
+    },
+    "patch.issue.duplicateFixtureNumber" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixture number %1$@ is shared by %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le numéro de projecteur %1$@ est partagé par %2$@."
+          }
+        }
+      }
+    },
+    "patch.issue.exceedsUniverse" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ starts at %2$@ and needs %3$@ channels: it runs past channel 512."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ commence à %2$@ et utilise %3$@ canaux : il dépasse le canal 512."
+          }
+        }
+      }
+    },
+    "patch.issue.invalidAddress" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ has an invalid address (%2$@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ a une adresse non valide (%2$@)."
+          }
+        }
+      }
+    },
+    "patch.issue.overlap" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ overlaps %2$@ in universe %3$@ (channels %4$@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ chevauche %2$@ dans l’univers %3$@ (canaux %4$@)."
+          }
+        }
+      }
+    },
+    "patch.issue.unknownFootprint" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: channel count unknown (%2$@). Counted as one channel."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ : nombre de canaux inconnu (%2$@). Compté comme un seul canal."
+          }
+        }
+      }
+    },
+    "patch.list.more" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ and %2$@ more"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ et %2$@ autres"
+          }
+        }
+      }
+    },
+    "patch.mode.table" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixtures"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projecteurs"
+          }
+        }
+      }
+    },
+    "patch.mode.universes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Universes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Univers"
+          }
+        }
+      }
+    },
+    "patch.order.document" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scene Order"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordre de la scène"
+          }
+        }
+      }
+    },
+    "patch.order.fixtureID" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixture ID"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ID de projecteur"
+          }
+        }
+      }
+    },
+    "patch.order.leftToRight" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Position: Left to Right"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Position : de gauche à droite"
+          }
+        }
+      }
+    },
+    "patch.order.table" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Table Order"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordre du tableau"
+          }
+        }
+      }
+    },
+    "patch.reason.breakNotInMode" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "its DMX mode has no such break"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "son mode DMX n’a pas ce break"
+          }
+        }
+      }
+    },
+    "patch.reason.fixtureTypeMissing" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "its GDTF type is missing from the document"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "son type GDTF manque dans le document"
+          }
+        }
+      }
+    },
+    "patch.reason.modeNotFound" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "its DMX mode is not in its GDTF type"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "son mode DMX n’existe pas dans son type GDTF"
+          }
+        }
+      }
+    },
+    "patch.reason.noFixtureType" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no GDTF type and no channel count for its product"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ni type GDTF, ni nombre de canaux pour son produit"
+          }
+        }
+      }
+    },
+    "patch.reason.noMode" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no DMX mode chosen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "aucun mode DMX choisi"
+          }
+        }
+      }
+    },
+    "patch.severity.error" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Error"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erreur"
+          }
+        }
+      }
+    },
+    "patch.severity.warning" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warning"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avertissement"
+          }
+        }
+      }
+    },
+    "patch.skip.footprintTooLarge" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Break %1$@ needs %2$@ channels, more than fit in the space allowed."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le break %1$@ utilise %2$@ canaux, plus que la place disponible."
+          }
+        }
+      }
+    },
+    "patch.skip.noSpace" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No free channels left."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus de canaux libres."
+          }
+        }
+      }
+    },
+    "patch.skip.noSpaceUnpatched" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No free channels left: its current address will be removed."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus de canaux libres : son adresse actuelle sera retirée."
+          }
+        }
+      }
+    },
+    "patch.skip.notAFixture" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not a fixture."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas un projecteur."
+          }
+        }
+      }
+    },
+    "patch.skip.unknownFootprint" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Break %1$@: channel count unknown (%2$@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Break %1$@ : nombre de canaux inconnu (%2$@)."
+          }
+        }
+      }
+    },
+    "patch.slot" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (break %2$@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ (break %2$@)"
+          }
+        }
+      }
+    },
+    "patch.unnamed" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unnamed Fixture"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projecteur sans nom"
+          }
+        }
+      }
+    },
     "undo.group" : {
       "comment" : "Undo action name (a verb): objects were grouped.",
       "localizations" : {
@@ -4002,6 +5410,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "« %@ » n’est pas un format de fichier que VisionStage sait ouvrir."
+          }
+        }
+      }
+    },
+    "… and %@ more" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "… et %@ de plus"
           }
         }
       }

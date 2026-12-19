@@ -45,12 +45,14 @@ struct ContentView: View {
                 .toolbar { toolbarContent }
                 .importExport(editor: editor)
                 .aboutButton()
+                .patchSheet(editor: editor)
             #else
             // Mac and iPad: the 3D and plan views, with the inspector beside them (F-09).
             StageWorkspaceView(editor: editor)
                 .toolbar { toolbarContent }
                 .importExport(editor: editor)
                 .aboutButton()
+                .patchSheet(editor: editor)
             #endif
         }
         .sheet(isPresented: $showAddSheet) {
@@ -704,6 +706,7 @@ struct FixturePatchSection: View {
             if let mode = fixture.modeName {
                 LabeledContent("Mode", value: mode)
             }
+            PatchInspectorIssues(nodeID: id)
         }
     }
 
