@@ -98,7 +98,7 @@ private struct PresentationHostModifier: ViewModifier {
                 if session.isPresenting { begin() }
             }
             .onDisappear {
-                if session.isPresenting { end() }
+                end()   // unconditionally: the window may have ended the presentation first
                 session.captureCurrentView = nil
                 session.laserTap = nil
             }

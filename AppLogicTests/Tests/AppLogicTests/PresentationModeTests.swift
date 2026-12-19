@@ -10,7 +10,7 @@ import VisionStageCore
 @MainActor
 struct PresentationModeTests {
     /// An editor without an undo manager: `editor.undo()` goes straight to the store.
-    func makeEditor() -> (StageEditor, UndoManager?) {
+    func plainEditor() -> (StageEditor, UndoManager?) {
         var doc = StageDocument()
         doc.layers = [DesignLayer(name: "Layer 1")]
         return (StageEditor(document: doc), nil)
@@ -18,7 +18,7 @@ struct PresentationModeTests {
 
     /// An editor whose document has three views (table, table, full size) and two alternative options.
     func presentable() throws -> (editor: StageEditor, undo: UndoManager?, led: PresentationOptionID, projection: PresentationOptionID, wall: NodeID) {
-        let (editor, undo) = makeEditor()
+        let (editor, undo) = plainEditor()
         let layer = try #require(editor.document.layers.first)
         editor.perform(InsertNodeCommand(StageNode(name: "LED wall", kind: .group, layerID: layer.id)))
         let wall = try #require(editor.document.sceneRootIDs.first)
@@ -153,7 +153,7 @@ struct PresentationModeTests {
     }
 
     @Test func presentingWithoutViewsIsAFreeView() {
-        let (editor, _) = makeEditor()
+        let (editor, _) = plainEditor()
         let session = PresentationSession(editor: editor, platform: .headset)
         session.start()
         #expect(session.isPresenting)
@@ -185,7 +185,7 @@ struct PresentationModeTests {
     }
 
     @Test func oneSessionPerEditor() {
-        let (a, _) = makeEditor(), (b, _) = makeEditor()
+        let (a, _) = plainEditor(), (b, _) = plainEditor()
         #expect(PresentationSession.for(a) === PresentationSession.for(a))
         #expect(PresentationSession.for(a) !== PresentationSession.for(b))
     }
@@ -300,7 +300,7 @@ struct PresentationModeTests {
     }
 
     @Test func defaultNamesCount() throws {
-        let (editor, _) = makeEditor()
+        let (editor, _) = plainEditor()
         #expect(editor.nextViewpointName() == "View 1")
         editor.addViewpoint(pose: PresentationPose.foh, scale: .fullSize)
         #expect(editor.nextViewpointName() == "View 2")
@@ -447,5 +447,74 @@ extension PresentationModeTests {
     @Test func windowCapturesSuggestAScale() {
         #expect(ViewpointMath.suggestedScale(for: PresentationPose.foh) == .fullSize)
         #expect(ViewpointMath.suggestedScale(for: PresentationPose.table) == .tabletop)
+    }
+}
+
+extension PresentationModeTests {
+    @Test func headsetTweensOnlyAVisibleTableModel() {
+        // Table to table, model fully shown: tween.
+        #expect(ViewpointMath.headsetStyle(requested: .modelTween, shownScale: 1.0 / 20, opacity: 1) == .modelTween)
+        // Presenting from a full-size space (first view on the table): fade, never shrink the world.
+        #expect(ViewpointMath.headsetStyle(requested: .modelTween, shownScale: 1, opacity: 1) == .fadeThrough)
+        // A move that interrupted a fade (model half visible, maybe still life size): fade.
+        #expect(ViewpointMath.headsetStyle(requested: .modelTween, shownScale: 1.0 / 20, opacity: 0.4) == .fadeThrough)
+        #expect(ViewpointMath.headsetStyle(requested: .modelTween, shownScale: nil, opacity: 1) == .fadeThrough)
+        #expect(ViewpointMath.headsetStyle(requested: .fadeThrough, shownScale: 1.0 / 20, opacity: 1) == .fadeThrough)
+        #expect(ViewpointMath.headsetStyle(requested: .cameraTween, shownScale: 1.0 / 20, opacity: 1) == .fadeThrough)
+    }
+
+    @Test func aRaisedSeatLowersTheModel() {
+        let viewer = StagePresentation.Pose.origin
+        // Standing and seated eyes keep the model on the floor.
+        #expect(ViewpointMath.placement(for: PresentationPose.foh, scale: .walk, viewer: viewer).rootOffset.y == 0)
+        // A balcony at 6 m: the view's eye lands at the viewer's real eye height.
+        let balcony = ViewpointPose(eye: [0, -30, 6], target: [0, 0, 2])
+        let placement = ViewpointMath.placement(for: balcony, scale: .walk, viewer: viewer)
+        let eye = StagePresentation.spacePoint(ViewpointMath.stagePoint(balcony.eye), placement: placement)
+        #expect(abs(Double(eye.y) - ViewpointMath.standingEyeHeight) < 1e-4)
+        // Capturing there gives the balcony eye back.
+        let captured = ViewpointMath.capture(head: eye, forward: [0, 0, -1], placement: placement, scale: .walk)
+        #expect(abs(captured.eye.z - 6) < 1e-3)
+    }
+
+    /// The window's undo manager (Edit menu, ⌘Z, iPad gestures) can't change the design while
+    /// presenting, and its history matches the store's again afterwards.
+    @Test func undoManagerIsLockedWhilePresentingAndStaysInStep() throws {
+        let (editor, undo) = makeEditor()
+        let layer = try #require(editor.document.layers.first)
+        grouped(undo) { _ = editor.perform(InsertNodeCommand(StageNode(name: "A", kind: .group, layerID: layer.id))) }
+        grouped(undo) { _ = editor.perform(InsertNodeCommand(StageNode(name: "B", kind: .group, layerID: layer.id))) }
+        grouped(undo) { _ = editor.perform(InsertNodeCommand(StageNode(name: "C", kind: .group, layerID: layer.id))) }
+        undo.undo()                                             // C undone before presenting: redo has C
+        let names = { editor.document.sceneRootIDs.compactMap { editor.document.node($0)?.name } }
+        #expect(names() == ["A", "B"])
+
+        let session = PresentationSession(editor: editor, platform: .window)
+        session.start()
+        let before = editor.document
+        undo.undo()                                             // skipped
+        undo.undo()                                             // skipped
+        #expect(editor.document == before)
+        undo.redo()                                             // puts back the second skipped undo
+        #expect(editor.document == before)
+        undo.redo()                                             // puts back the first
+        undo.redo()                                             // a real redo of C, skipped
+        #expect(editor.document == before)
+        undo.undo()                                             // the skipped redo's twin
+        undo.undo()                                             // skipped again (B), left for the unlock
+        #expect(editor.document == before)
+        session.exit()
+        #expect(names() == ["A", "B"])                          // unlocking changes nothing...
+
+        // ...and the history walks the store in order again.
+        undo.undo()
+        #expect(names() == ["A"])
+        undo.redo()
+        #expect(names() == ["A", "B"])
+        undo.redo()
+        #expect(names() == ["A", "B", "C"])
+        undo.undo(); undo.undo(); undo.undo()
+        #expect(names().isEmpty)
+        #expect(!undo.canUndo)
     }
 }

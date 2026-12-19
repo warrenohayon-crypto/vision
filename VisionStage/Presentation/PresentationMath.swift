@@ -13,8 +13,9 @@
 //
 //  Vision Pro readings of a view:
 //  - Full size (1:1): an audience position. The model is placed so the viewer's floor point is
-//    under the eye and the viewer faces the target (the eye's height is ignored: the viewer's own
-//    eyes are at their real height).
+//    under the eye and the viewer faces the target. An eye at standing height keeps the model's
+//    floor on the real floor; a higher eye (a VIP platform, a balcony) lowers the model so the
+//    viewer's real eyes are at the view's eye.
 //  - On the table (1:20, 1:50): the model's centre on the table is the target, and the model is
 //    turned so the viewer, at the table's edge, looks at it from the eye's side.
 //
@@ -96,7 +97,7 @@ enum ViewpointMath {
             let yaw = wrapAngle(viewer.yaw - viewYaw)
             return StagePresentation.Placement(
                 position: [viewer.position.x, 0, viewer.position.z], yaw: yaw, scale: 1,
-                rootOffset: [-eye.x, 0, -eye.z],
+                rootOffset: [-eye.x, -seatLift(eyeHeight: pose.eye.z), -eye.z],
                 controlPosition: StagePresentation.controlPosition(for: scale, pose: viewer),
                 controlOrientation: controlTurn)
         }
@@ -132,6 +133,15 @@ enum ViewpointMath {
         flat = simd_normalize(flat)
         let targetStage = eyeStage + flat * lookAhead
         return ViewpointPose(eye: modelPoint(eyeStage), target: modelPoint(targetStage))
+    }
+
+    /// A standing viewer's eye height (metres).
+    static let standingEyeHeight: Double = 1.65
+
+    /// How far a full-size view lowers the model so a raised eye (above about 2.4 m: a platform,
+    /// a balcony) is at the viewer's real eyes. 0 for an eye at standing or seated height.
+    static func seatLift(eyeHeight: Double) -> Float {
+        eyeHeight > 2.4 ? Float(eyeHeight - standingEyeHeight) : 0
     }
 
     /// How far ahead of a full-size viewer a captured view's target is (metres).
@@ -242,6 +252,14 @@ enum ViewpointMath {
         guard platform == .headset else { return .cameraTween }
         guard let from else { return to.isOnTable ? .modelTween : .fadeThrough }
         return from.isOnTable && to.isOnTable ? .modelTween : .fadeThrough
+    }
+
+    /// The headset's style for a move, from what is on screen rather than which view it left: a
+    /// tween only when a fully visible table model is shown (the first move from a full-size
+    /// space, or a move that interrupted a fade, fades through instead).
+    static func headsetStyle(requested: TransitionStyle, shownScale: Float?, opacity: Float) -> TransitionStyle {
+        guard requested == .modelTween, let shownScale, shownScale < 0.5, opacity >= 0.999 else { return .fadeThrough }
+        return .modelTween
     }
 
     /// Seconds for a transition: longer for a long camera flight, never sluggish.

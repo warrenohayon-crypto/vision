@@ -249,7 +249,10 @@ struct StageImmersiveView: View {
         space.transitionTask?.cancel()
         let viewpoint = transition.to, serial = transition.serial
         let scale = DisplayScale(viewpoint.scale)
-        switch transition.style {
+        // Decided from what is on screen: never tween a life-size or half-faded model.
+        let shown = space.shownPlacement ?? rig.placement
+        let opacity = rig.presentation.components[OpacityComponent.self]?.opacity ?? 1
+        switch ViewpointMath.headsetStyle(requested: transition.style, shownScale: shown?.scale, opacity: opacity) {
         case .modelTween:
             // The table stays where it is (around `pose`); the model turns, slides and rescales.
             let target = Self.placement(for: viewpoint, viewer: pose)
@@ -358,6 +361,14 @@ struct StageSpaceControls: View {
         if session.isPresenting {
             VStack(spacing: 12) {
                 PresentationControlBar(session: session, vertical: true)
+                if session.isExitRequested {
+                    // A tap on the exit button asks here too (the window asks as well).
+                    HStack(spacing: 12) {
+                        Button("End Presentation", role: .destructive) { session.exit() }
+                        Button("Cancel") { session.isExitRequested = false }
+                    }
+                    .controlSize(.large)
+                }
                 if session.currentViewpoint == nil { scalePicker }
                 Button("Recentre", systemImage: "scope", action: onRecenter)
             }
