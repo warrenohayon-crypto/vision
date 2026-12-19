@@ -261,12 +261,12 @@ final class SpaceRig {
 
     /// Starts a drag of `id` from `startPinch` (model space), cancelling any earlier one (a safety
     /// net: the view also cancels when the gesture resets). Refuses locked nodes. Returns false
-    /// when the node can't be dragged. For a fixture, the truss spans it can snap to are indexed
+    /// when the node can’t be dragged (or a presentation locks editing, P3-02). For a fixture, the truss spans it can snap to are indexed
     /// here, once (D5-01).
     @discardableResult
     func beginDrag(_ id: NodeID, startPinch: SIMD3<Double>, settings: TrussSnapSettings? = nil) -> Bool {
         cancelDrag()
-        guard let editor, !editor.isMoveLocked(id),
+        guard let editor, !editor.isEditingLocked, !editor.isMoveLocked(id),
               let d = NodeDrag(document: editor.store.document, id: id, startPinch: startPinch,
                                hold: settings ?? headsetSnapSettings) else { return false }
         drag = d

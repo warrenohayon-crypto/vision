@@ -35,6 +35,11 @@ final class StageEditor {
     /// The last command that failed, for an alert.
     var errorMessage: String?
 
+    /// True while a client presentation runs (P3-02): commands, drags and the window's own
+    /// Undo/Redo buttons are refused, so nobody can move things in front of a client. (Edit ›
+    /// Undo from the menu bar still undoes, to keep the window's undo manager in step.)
+    var isEditingLocked = false
+
     /// The document window's undo manager. Every undo step of the store is registered on it once,
     /// so the system's Undo/Redo and the document's edited state (autosave) follow the store.
     @ObservationIgnored weak var undoManager: UndoManager?
@@ -92,6 +97,7 @@ final class StageEditor {
     /// Applies one command as its own undo step. Returns false (and sets ``errorMessage``) if it failed.
     @discardableResult
     func perform(_ command: any DocumentCommand) -> Bool {
+        guard !isEditingLocked else { return false }
         // The store closes an open interaction when another command arrives: register it first.
         closeInteraction()
         let actionName = CommandNames.localized(command.actionName)
@@ -111,6 +117,7 @@ final class StageEditor {
     /// registered when ``endInteraction(_:)`` runs; ``cancelInteraction(_:)`` reverts them.
     @discardableResult
     func update(_ command: any DocumentCommand, interaction key: AnyHashable) -> Bool {
+        guard !isEditingLocked else { return false }
         if let open = openInteraction, open.key != key { closeInteraction() }
         let actionName = CommandNames.localized(command.actionName)
         do {
@@ -149,6 +156,7 @@ final class StageEditor {
 
     /// Undoes through the undo manager when it has the step (so both stay in step), else directly.
     func undo() {
+        guard !isEditingLocked else { return }
         closeInteraction()
         if let undoManager, undoManager.canUndo {
             undoManager.undo()
@@ -158,6 +166,7 @@ final class StageEditor {
     }
 
     func redo() {
+        guard !isEditingLocked else { return }
         closeInteraction()
         if let undoManager, undoManager.canRedo {
             undoManager.redo()
