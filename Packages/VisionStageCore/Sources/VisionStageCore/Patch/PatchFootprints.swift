@@ -32,7 +32,7 @@ public enum UnknownFootprintReason: String, Sendable, Hashable, Codable {
 }
 
 /// A resolved footprint for one DMX break of one fixture.
-public enum BreakFootprint: Sendable, Hashable {
+public enum ResolvedFootprint: Sendable, Hashable {
     case known(channels: Int, source: FootprintSource)
     case unknown(UnknownFootprintReason)
 
@@ -57,7 +57,7 @@ public struct PatchFootprints: Sendable {
     public static func patchBreak(forGDTFBreak dmxBreak: Int) -> Int { dmxBreak - 1 }
 
     /// The fixture's footprint on one break (patch numbering, from 0).
-    public func footprint(of fixture: FixtureData, dmxBreak: Int, in document: StageDocument) -> BreakFootprint {
+    public func footprint(of fixture: FixtureData, dmxBreak: Int, in document: StageDocument) -> ResolvedFootprint {
         resolve(fixture, in: document).footprint(dmxBreak)
     }
 
@@ -81,7 +81,7 @@ public struct PatchFootprints: Sendable {
             return single == nil ? [] : [0]
         }
 
-        func footprint(_ dmxBreak: Int) -> BreakFootprint {
+        func footprint(_ dmxBreak: Int) -> ResolvedFootprint {
             if let perBreak {
                 if let c = perBreak[dmxBreak] { return .known(channels: c, source: .gdtfBreak) }
                 return .unknown(.breakNotInMode)

@@ -22,7 +22,11 @@ public struct PatchSlot: Sendable, Hashable, Comparable, CustomStringConvertible
 public struct PatchEntry: Sendable, Hashable, Identifiable {
     /// Rows are unique per slot except when a fixture lists the same break twice (an error,
     /// reported as ``PatchIssue/duplicateBreak(_:)``); `index` tells those rows apart.
-    public struct ID: Sendable, Hashable { public var slot: PatchSlot; public var index: Int }
+    public struct ID: Sendable, Hashable {
+        public var slot: PatchSlot
+        public var index: Int
+        public init(slot: PatchSlot, index: Int) { self.slot = slot; self.index = index }
+    }
 
     public var id: ID { ID(slot: slot, index: index) }
     public var slot: PatchSlot
@@ -31,7 +35,7 @@ public struct PatchEntry: Sendable, Hashable, Identifiable {
     public var dmxBreak: Int { slot.dmxBreak }
     /// The patched address, nil for a break the mode defines but the patch does not list.
     public var address: DMXAddress?
-    public var footprint: BreakFootprint
+    public var footprint: ResolvedFootprint
     /// Display fields, copied for the sheet.
     public var name: String
     public var fixtureID: String?
@@ -39,10 +43,22 @@ public struct PatchEntry: Sendable, Hashable, Identifiable {
     public var modeName: String?
     public var multipatchParentID: NodeID?
 
+    public init(slot: PatchSlot, index: Int = 0, address: DMXAddress?, footprint: ResolvedFootprint, name: String = "",
+                fixtureID: String? = nil, fixtureIDNumeric: Int? = nil, modeName: String? = nil, multipatchParentID: NodeID? = nil) {
+        self.slot = slot; self.index = index; self.address = address; self.footprint = footprint; self.name = name
+        self.fixtureID = fixtureID; self.fixtureIDNumeric = fixtureIDNumeric; self.modeName = modeName
+        self.multipatchParentID = multipatchParentID
+    }
+
     public var isPatched: Bool { address != nil }
     public var universe: Int? { address?.universe }
     /// 1-based over all universes (`(universe − 1) × 512 + address`), nil if unpatched or invalid.
-    public var absoluteAddress: Int? { address.flatMap { $0.isValid ? $0.absolute : nil } }
+    /// Universes so large that the absolute address would overflow `Int` give nil too.
+    public var absoluteAddress: Int? {
+        guard let a = address, a.isValid else { return nil }
+        let (base, overflow) = (a.universe - 1).multipliedReportingOverflow(by: DMXAddress.channelsPerUniverse)
+        return overflow ? nil : base + a.address
+    }
     /// The last channel the break uses in its universe (may exceed 512: see
     /// ``PatchIssue/exceedsUniverse(_:universe:address:footprint:)``). Nil if unpatched, invalid or
     /// of unknown footprint.
@@ -120,6 +136,10 @@ public struct UniverseOccupant: Sendable, Hashable {
     public var channels: ClosedRange<Int>
     /// False when the footprint is unknown and the occupant is drawn as one channel.
     public var footprintKnown: Bool
+
+    public init(slot: PatchSlot, channels: ClosedRange<Int>, footprintKnown: Bool = true) {
+        self.slot = slot; self.channels = channels; self.footprintKnown = footprintKnown
+    }
 }
 
 /// The used and free channels of one universe.
@@ -132,6 +152,10 @@ public struct UniverseUsage: Sendable, Hashable, Identifiable {
     public var used: [ClosedRange<Int>]
     /// The complement of `used` in 1…512.
     public var free: [ClosedRange<Int>]
+
+    public init(universe: Int, occupants: [UniverseOccupant], used: [ClosedRange<Int>], free: [ClosedRange<Int>]) {
+        self.universe = universe; self.occupants = occupants; self.used = used; self.free = free
+    }
 
     public var usedChannelCount: Int { used.reduce(0) { $0 + $1.count } }
     public var freeChannelCount: Int { DMXAddress.channelsPerUniverse - usedChannelCount }
@@ -150,6 +174,11 @@ public struct PatchReport: Sendable {
     public var issues: [PatchIssue]
     /// Every universe with at least one valid patched break, by universe number.
     public var universes: [UniverseUsage]
+
+    /// An empty report by default (for initial UI state and previews).
+    public init(entries: [PatchEntry] = [], issues: [PatchIssue] = [], universes: [UniverseUsage] = []) {
+        self.entries = entries; self.issues = issues; self.universes = universes
+    }
 
     public var hasErrors: Bool { issues.contains { $0.severity == .error } }
 

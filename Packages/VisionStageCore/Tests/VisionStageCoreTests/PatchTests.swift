@@ -156,13 +156,17 @@ struct PatchReportTests {
         let high = try rig.add(type: rig.spot, mode: "Std", patch: [addr(1, 513)])
         let noUniverse = try rig.add(type: rig.spot, mode: "Std", patch: [addr(0, 1)])
         let huge = try rig.add(type: rig.spot, mode: "Std", patch: [addr(Int.min, Int.max)])
+        let farUniverse = try rig.add(type: rig.spot, mode: "Std", patch: [addr(Int.max, 1)])
         let report = rig.doc.patchReport()
         #expect(report.issues(for: zero) == [.invalidAddress(PatchSlot(zero), universe: 1, address: 0)])
         #expect(report.issues(for: high) == [.invalidAddress(PatchSlot(high), universe: 1, address: 513)])
         #expect(report.issues(for: noUniverse).map(\.code) == [.invalidAddress])
         #expect(report.issues(for: huge).map(\.code) == [.invalidAddress])
-        #expect(report.universes.isEmpty)
-        #expect(report.entries.allSatisfy { $0.absoluteAddress == nil && $0.lastChannel == nil })
+        // A valid but absurd universe: no trap, no absolute address.
+        #expect(report.issues(for: farUniverse).isEmpty)
+        #expect(report.entries.first { $0.nodeID == farUniverse }?.absoluteAddress == nil)
+        #expect(report.universes.map(\.universe) == [Int.max])
+        #expect(report.entries.filter { $0.nodeID != farUniverse }.allSatisfy { $0.absoluteAddress == nil && $0.lastChannel == nil })
     }
 
     @Test func unknownFootprintCountsAsOneChannel() throws {

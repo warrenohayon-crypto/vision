@@ -78,6 +78,7 @@ public struct AutoPatchSkip: Sendable, Hashable {
     }
     public var nodeID: NodeID
     public var reason: Reason
+    public init(nodeID: NodeID, reason: Reason) { self.nodeID = nodeID; self.reason = reason }
 }
 
 /// The result of planning: the new patch of every planned fixture, in the order they were placed.
@@ -89,6 +90,10 @@ public struct AutoPatchPlan: Sendable, Equatable {
     /// unpatched rather than left overlapping).
     public var patches: [NodeID: DMXPatch?]
     public var skipped: [AutoPatchSkip]
+
+    public init(order: [NodeID] = [], patches: [NodeID: DMXPatch?] = [:], skipped: [AutoPatchSkip] = []) {
+        self.order = order; self.patches = patches; self.skipped = skipped
+    }
 
     public var isComplete: Bool { skipped.isEmpty }
 }
