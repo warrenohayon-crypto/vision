@@ -65,6 +65,8 @@ public struct EquipmentList: Sendable, Equatable {
         }
 
         public var source: Source
+        /// The catalog product's category (lighting, SFX …), nil without a product.
+        public var category: CatalogCategory?
         public var manufacturer: String
         /// The GDTF type name, the catalog model, or the fixture's name.
         public var typeName: String
@@ -108,7 +110,8 @@ public struct EquipmentList: Sendable, Equatable {
         /// Items (nodes) without a catalog product or with an unknown weight: the weights are
         /// estimates when this is not 0. The app's overview calls it `itemsWithoutData`.
         public var itemsWithoutWeight = 0
-        /// Items (nodes) with a product but no power figure (unknown, or passive equipment).
+        /// Items (nodes) without a power figure: no catalog product, or a product whose power is
+        /// unknown or 0 (passive equipment). The power total leaves them out.
         public var itemsWithoutPower = 0
 
         public init() {}
@@ -160,6 +163,7 @@ public struct EquipmentList: Sendable, Equatable {
                 if product.power > 0 { totals.totalPower += product.power * item.units } else { totals.itemsWithoutPower += 1 }
             } else {
                 totals.itemsWithoutWeight += 1
+                totals.itemsWithoutPower += 1
                 let unknownID = StageItems.productID(of: node)
                 let key = OtherKey(kind: node.kind.tag, name: Self.uncataloguedName(of: node, in: document), unknownID: unknownID)
                 others[key, default: UncataloguedRow(kind: key.kind, name: key.name, unknownProductID: unknownID,
@@ -171,15 +175,15 @@ public struct EquipmentList: Sendable, Equatable {
                 let key: FixtureKey
                 if let ref = f.gdtf, let type = document.fixtureTypes[ref.fixtureTypeID] {
                     key = FixtureKey(source: .gdtf, key: ref.fixtureTypeID.description, mode: f.modeName)
-                    row = FixtureTypeRow(source: .gdtf, manufacturer: type.manufacturer, typeName: type.name,
+                    row = FixtureTypeRow(source: .gdtf, category: item.product?.category, manufacturer: type.manufacturer, typeName: type.name,
                                          modeName: f.modeName, fixtureTypeID: ref.fixtureTypeID, counts: Counts())
                 } else if let product = item.product {
                     key = FixtureKey(source: .catalog, key: product.id, mode: f.modeName)
-                    row = FixtureTypeRow(source: .catalog, manufacturer: product.brand, typeName: product.model,
+                    row = FixtureTypeRow(source: .catalog, category: product.category, manufacturer: product.brand, typeName: product.model,
                                          modeName: f.modeName, fixtureTypeID: nil, counts: Counts())
                 } else {
                     key = FixtureKey(source: .unknown, key: node.name, mode: f.modeName)
-                    row = FixtureTypeRow(source: .unknown, manufacturer: "", typeName: node.name,
+                    row = FixtureTypeRow(source: .unknown, category: nil, manufacturer: "", typeName: node.name,
                                          modeName: f.modeName, fixtureTypeID: nil, counts: Counts())
                 }
                 fixtures[key, default: row].counts.add(item)

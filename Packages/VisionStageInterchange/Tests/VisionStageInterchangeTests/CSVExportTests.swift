@@ -130,8 +130,15 @@ struct CSVExportTests {
         #expect(totals[0]["Total power (W)"] == "81600")
         #expect(totals[1]["Total weight (kg)"] == "1635")
         #expect(totals[2]["Total weight (kg)"] == "14760")
-        #expect(totals[0]["Notes"] == "")
-        #expect(rows.contains { $0["Section"] == "Fixture type" })
+        // Weights are all known; passive items (speakers, decks, truss) have no power figure.
+        let passive = list.totals.itemsWithoutPower
+        #expect(passive > 0)
+        #expect(totals[0]["Notes"] == "\(passive) item(s) without power data (unknown or passive): power totals are estimates.")
+        #expect(totals[1]["Notes"] == "")
+        // Fixture-type and truss rows keep the product's category (SFX units are fixtures too).
+        let sparkular = try #require(rows.first { $0["Section"] == "Fixture type" && $0["Model / Type"] == "Sparkular" })
+        #expect(sparkular["Category"] == "SFX" && sparkular["Quantity"] == "2")
+        #expect(rows.contains { $0["Section"] == "Fixture type" && $0["Category"] == "Lighting" })
         #expect(report.tally("items").converted == 56)
         #expect(report.warnings.isEmpty)
     }
@@ -141,13 +148,16 @@ struct CSVExportTests {
         let (_, rows) = try table(data)
         let other = rows.filter { $0["Section"] == "Uncatalogued" }
         #expect(!other.isEmpty)
-        #expect(other.allSatisfy { $0["Total weight (kg)"] == "" && $0["Notes"]!.contains("estimate") })
+        #expect(other.allSatisfy { $0["Total weight (kg)"] == "" && $0["Total power (W)"] == "" })
+        #expect(other.allSatisfy { $0["Notes"]!.contains("No weight data (estimate)") && $0["Notes"]!.contains("No power data") })
         let deck = try #require(other.first { $0["Model / Type"] == "Main deck" })
         #expect(deck["Notes"]!.contains("deck-2x1"))
         let truss = try #require(rows.first { $0["Section"] == "Truss" })
         #expect(truss["Model / Type"] == "F34" && truss["Length (m)"] == "12" && truss["Quantity"] == "2")
         let total = try #require(rows.first { $0["Section"] == "Total" })
-        #expect(total["Notes"] == "27 item(s) without weight data: weight totals are estimates.")
+        #expect(total["Notes"] == "27 item(s) without weight data: weight totals are estimates. "
+                + "27 item(s) without power data (unknown or passive): power totals are estimates.")
+        #expect(truss["Category"] == "")
         #expect(report.warnings.count == 1)
     }
 

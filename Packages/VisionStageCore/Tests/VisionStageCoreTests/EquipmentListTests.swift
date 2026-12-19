@@ -29,6 +29,9 @@ struct EquipmentListTests {
         #expect(list.totals.totalPower == 81600)
         #expect(list.totals.itemsWithoutWeight == 0)
         #expect(!list.weightsAreEstimates)
+        // Passive products (speakers, decks, backline) have no power figure.
+        let passive = list.products.filter { $0.unitPower == nil }.map(\.counts.placements).reduce(0, +)
+        #expect(list.totals.itemsWithoutPower == passive)
         #expect(list.uncatalogued.isEmpty)
         // Every item is in exactly one product row; the rows add up to the totals.
         #expect(list.products.map(\.counts.placements).reduce(0, +) == 56)
@@ -114,6 +117,7 @@ struct EquipmentListTests {
         #expect(list.totals.itemsWithoutWeight == 27)
         #expect(list.weightsAreEstimates)
         #expect(list.totals.totalWeight == 0)
+        #expect(list.totals.itemsWithoutPower == 27 && list.totals.totalPower == 0)
         // Wedges are listed under their symbol, fixtures under their GDTF type.
         let wedges = try #require(list.uncatalogued.first { $0.kind == .symbolInstance })
         #expect(wedges.name == "Monitor wedge" && wedges.counts.quantity == 2)

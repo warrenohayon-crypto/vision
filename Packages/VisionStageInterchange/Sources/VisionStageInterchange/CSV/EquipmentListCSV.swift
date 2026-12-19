@@ -30,6 +30,8 @@ public enum EquipmentListCSV {
         /// "%d item(s) without weight data: weight totals are estimates."
         public var weightEstimate: String
         public var noPower: String
+        /// "%d item(s) without power data (unknown or passive): power totals are estimates."
+        public var powerEstimate: String
 
         public enum Section: String, CaseIterable, Sendable { case product, fixtureType, truss, uncatalogued, total }
 
@@ -51,7 +53,8 @@ public enum EquipmentListCSV {
             allItems: "All items", flownItems: "Flown", groundItems: "Ground",
             noWeight: "No weight data (estimate)", unknownProduct: "Unknown catalog product: %@",
             weightEstimate: "%d item(s) without weight data: weight totals are estimates.",
-            noPower: "No power data (unknown or passive)")
+            noPower: "No power data (unknown or passive)",
+            powerEstimate: "%d item(s) without power data (unknown or passive): power totals are estimates.")
     }
 
     /// The CSV text (without the byte-order mark; ``CSVWriter/data`` adds it).
@@ -85,7 +88,7 @@ public enum EquipmentListCSV {
         }
         for r in list.fixtureTypes {
             var v = counts(r.counts)
-            v[.category] = .text(strings.categories[.lighting] ?? "")
+            v[.category] = .text(r.category.map { strings.categories[$0] ?? $0.rawValue })
             v[.brand] = .text(r.manufacturer.isEmpty ? nil : r.manufacturer)
             v[.model] = .text(r.typeName)
             v[.mode] = .text(r.modeName)
@@ -93,7 +96,7 @@ public enum EquipmentListCSV {
         }
         for r in list.truss {
             var v = counts(r.counts)
-            v[.category] = .text(strings.categories[.truss] ?? "")
+            v[.category] = .text(r.product.map { strings.categories[$0.category] ?? $0.category.rawValue })
             if let p = r.product {
                 v[.brand] = .text(p.brand)
                 v[.model] = .text(p.model)
@@ -107,7 +110,7 @@ public enum EquipmentListCSV {
             var v = counts(r.counts)
             v[.category] = .text(strings.kinds[r.kind] ?? r.kind.rawValue)
             v[.model] = .text(r.name)
-            var notes = [strings.noWeight]
+            var notes = [strings.noWeight, strings.noPower]
             if let id = r.unknownProductID { notes.insert(String(format: strings.unknownProduct, id), at: 0) }
             v[.notes] = .text(notes.joined(separator: "; "))
             row(.uncatalogued, v)
@@ -116,11 +119,14 @@ public enum EquipmentListCSV {
         let t = list.totals
         let estimate: CSVWriter.Field = list.weightsAreEstimates
             ? .text(String(format: strings.weightEstimate, t.itemsWithoutWeight)) : .empty
+        var allNotes: [String] = []
+        if list.weightsAreEstimates { allNotes.append(String(format: strings.weightEstimate, t.itemsWithoutWeight)) }
+        if t.itemsWithoutPower > 0 { allNotes.append(String(format: strings.powerEstimate, t.itemsWithoutPower)) }
         var all = counts(t.counts)
         all[.model] = .text(strings.allItems)
         all[.totalWeight] = .decimal(t.totalWeight)
         all[.totalPower] = .int(t.totalPower)
-        all[.notes] = estimate
+        all[.notes] = .text(allNotes.isEmpty ? nil : allNotes.joined(separator: " "))
         row(.total, all)
         row(.total, [.model: .text(strings.flownItems), .quantity: .int(t.counts.flown), .flown: .int(t.counts.flown),
                      .totalWeight: .decimal(t.flownWeight), .notes: estimate])
