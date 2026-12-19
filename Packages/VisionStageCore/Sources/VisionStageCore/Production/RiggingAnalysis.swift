@@ -235,8 +235,24 @@ public struct RiggingAnalysis: Sendable, Equatable {
             let v = p - a
             return simd_length(v - simd_dot(v, d) * d)
         }
-        for i in spans.indices {
-            for j in spans.indices where j > i {
+        // Candidate pairs: spans with an end in the same or a neighbouring grid cell (cells of
+        // the joint tolerance), so large rigs are not compared all against all.
+        let cell = max(tol, 1e-3)
+        func key(_ p: SIMD3<Double>) -> SIMD3<Int> { SIMD3(Int((p.x / cell).rounded(.down)), Int((p.y / cell).rounded(.down)), Int((p.z / cell).rounded(.down))) }
+        var buckets: [SIMD3<Int>: [Int]] = [:]
+        for (i, s) in spans.enumerated() { for p in [s.start, s.end] { buckets[key(p), default: []].append(i) } }
+        var candidates = Set<SIMD2<Int>>()
+        for (i, s) in spans.enumerated() {
+            for p in [s.start, s.end] {
+                let k = key(p)
+                for dx in -1...1 { for dy in -1...1 { for dz in -1...1 {
+                    for j in buckets[k &+ SIMD3(dx, dy, dz)] ?? [] where j > i { candidates.insert(SIMD2(i, j)) }
+                } } }
+            }
+        }
+        for pair in candidates.sorted(by: { ($0.x, $0.y) < ($1.x, $1.y) }) {
+            do {
+                let i = pair.x, j = pair.y
                 let s = spans[i], t = spans[j]
                 let di = simd_normalize(s.end - s.start), dj = simd_normalize(t.end - t.start)
                 guard simd_length(simd_cross(di, dj)) < 0.035 else { continue }   // ~2°
@@ -343,6 +359,8 @@ public struct RiggingAnalysis: Sendable, Equatable {
 
         var runs: [Run] = []
         var issues: [Issue] = []
+        var pointsOfRun = [[NodeID]](repeating: [], count: geometries.count)
+        for id in supportIDs { if let r = pointRun[id] { pointsOfRun[r].append(id) } }
         for (ri, r) in geometries.enumerated() {
             var uniform: [BeamStatics.DistributedLoad] = []
             var trussWeight = 0.0
@@ -361,7 +379,7 @@ public struct RiggingAnalysis: Sendable, Equatable {
                 if let u = ProductionEstimate.number(ProductionEstimate.Key.allowableUniformLoad, in: fd), u > 0 { allowU = min(allowU ?? u, u) }
                 if let p = ProductionEstimate.number(ProductionEstimate.Key.allowablePointLoad, in: fd), p > 0 { allowP = min(allowP ?? p, p) }
             }
-            let ids = supportIDs.filter { pointRun[$0] == ri }
+            let ids = pointsOfRun[ri]
             let start = r.origin + r.minS * r.dir, end = r.origin + r.maxS * r.dir
             let offsets = ids.map { along(points[$0]!.position, r) }
             let result = BeamStatics.solve(supports: offsets, points: runPoints[ri], distributed: uniform)

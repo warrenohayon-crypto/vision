@@ -289,6 +289,25 @@ struct RiggingAnalysisTests {
         #expect(after.points.allSatisfy { $0.status == .noRating })
     }
 
+    @Test func largeTrussRigFormsRunsQuickly() throws {
+        // 10,000-object truss stress rig: rows of eight 3 m spans end to end, a hoist on every
+        // other span (children of the spans).
+        let doc = try StressDocuments.make(.trussHeavy, objects: 10_000)
+        let start = Date()
+        let r = RiggingAnalysis(document: doc, catalog: catalog)
+        let seconds = Date().timeIntervalSince(start)
+        let spans = r.runs.reduce(0) { $0 + $1.spanIDs.count }
+        #expect(spans > 1000)
+        #expect(r.runs.count < spans / 4)        // spans join into rows
+        #expect(r.points.count > 500)
+        #expect(seconds < 20, "analysis took \(seconds) s")
+        // Every supported run is in equilibrium.
+        for run in r.runs where run.kind == .simplySupported || run.kind == .continuous {
+            let held = run.pointIDs.reduce(0.0) { $0 + r.point($1)!.continuousLoad }
+            #expect(abs(held - run.totalLoad) < 1e-6 * max(1, run.totalLoad))
+        }
+    }
+
     @Test func disclaimerTextSaysItIsAnEstimate() {
         #expect(ProductionEstimate.rigging.contains("Estimate — not a structural calculation"))
         #expect(ProductionEstimate.rigging.contains("qualified rigger/engineer"))
