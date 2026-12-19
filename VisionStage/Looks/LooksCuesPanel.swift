@@ -6,8 +6,9 @@
 //  pan/tilt, zoom, strobe), stored looks, and a simple cue list with GO / BACK / Release.
 //  On Mac and iPad it floats over the 3D / plan view without blocking it, so fixtures can still be
 //  picked there; on Apple Vision Pro it is a sheet (fixtures are picked in the 3D space).
-//  Keyboard: Space = GO when no text field has focus (Mac and iPad); ⌘↩ GO and ⇧⌘↩ Back in the
-//  menu. Logic in `CuePlaybackController` and `LookProgrammer`.
+//  Keyboard: Space = GO (Mac and iPad) while the panel has focus (click its background) and none
+//  of its text fields is being edited; ⌘↩ GO and ⇧⌘↩ Back from the Playback menu work anywhere
+//  in the window. On Apple Vision Pro the sheet's GO button is the control. Logic in `CuePlaybackController` and `LookProgrammer`.
 //
 
 import SwiftUI
@@ -69,11 +70,6 @@ private struct LooksCuesModifier: ViewModifier {
             }
             .focusedSceneValue(\.looksCuesPresenter, presenter)
             .onAppear { presenter.controller = controller }
-            .onKeyPress(.space) {
-                guard presenter.isPresented || !editor.document.lightingProgram.cues.isEmpty else { return .ignored }
-                controller.go()
-                return .handled
-            }
             .onChange(of: editor.selectedID) { _, id in
                 controller.programmer.editorSelected(id, in: editor.document, adding: controller.addsToSelection)
             }
@@ -117,7 +113,12 @@ private struct LooksCuesModifier: ViewModifier {
                     .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.separator))
                     .shadow(radius: 12)
                     .padding(12)
+                    // Space = GO only inside the panel: a handler on the whole window could take
+                    // spaces typed in other text fields (inspector, patch search).
+                    .focusable()
+                    .focusEffectDisabled()
                     .onKeyPress(.space) {
+                        guard !controller.isEditingText else { return .ignored }
                         controller.go()
                         return .handled
                     }
@@ -134,6 +135,7 @@ struct LooksCuesPanel: View {
     let editor: StageEditor
     @State private var selectedCueID: CueID?
     @State private var showFixtures = false
+    @FocusState private var textFocus: Bool
 
     private var program: LightingProgram { editor.document.lightingProgram }
 
@@ -149,6 +151,8 @@ struct LooksCuesPanel: View {
             }
             .padding(14)
         }
+        .onChange(of: textFocus) { _, editing in controller.isEditingText = editing }
+        .onDisappear { controller.isEditingText = false }
     }
 
     // MARK: Playback
@@ -218,7 +222,7 @@ struct LooksCuesPanel: View {
                 }
             }
             if let id = selectedCueID, let i = program.cueIndex(id) {
-                CueEditor(controller: controller, cue: program.cues[i], looks: program.looksByName,
+                CueEditor(controller: controller, cue: program.cues[i], looks: program.looksByName, textFocus: $textFocus,
                           canMoveUp: i > 0, canMoveDown: i + 1 < program.cues.count,
                           onDelete: { controller.deleteCues([id]); selectedCueID = nil })
             }
@@ -401,7 +405,7 @@ struct LooksCuesPanel: View {
                 }
             }
             if let id = controller.selectedLookID, let look = program.looks[id] {
-                LookNameField(name: look.name) { controller.renameLook(id, to: $0) }
+                LookNameField(name: look.name, textFocus: $textFocus) { controller.renameLook(id, to: $0) }
                 HStack {
                     Button("Recall") { controller.recallSelectedLook() }
                         .help("Load this look into the programmer to edit it")
@@ -431,6 +435,7 @@ private struct CueEditor: View {
     let controller: CuePlaybackController
     let cue: Cue
     let looks: [Look]
+    var textFocus: FocusState<Bool>.Binding
     let canMoveUp: Bool
     let canMoveDown: Bool
     let onDelete: () -> Void
@@ -439,6 +444,7 @@ private struct CueEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             TextField("Cue Name", text: $name)
+                .focused(textFocus)
                 .onSubmit { commitName() }
                 .onAppear { name = cue.name }
                 .onChange(of: cue.id) { _, _ in name = cue.name }
@@ -453,6 +459,7 @@ private struct CueEditor: View {
                 if let follow = cue.followTime {
                     TextField("Seconds", value: Binding(get: { follow }, set: { v in controller.editCue(cue.id) { $0.followTime = max(v, 0) } }),
                               format: .number.precision(.fractionLength(0...2)))
+                        .focused(textFocus)
                         .frame(width: 70)
                     Text("s after GO").foregroundStyle(.secondary)
                 }
@@ -493,6 +500,7 @@ private struct CueEditor: View {
             Spacer()
             TextField(title, value: Binding(get: { value }, set: set), format: .number.precision(.fractionLength(0...2)))
                 .labelsHidden()
+                .focused(textFocus)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 70)
             Text("s").foregroundStyle(.secondary)
@@ -503,11 +511,13 @@ private struct CueEditor: View {
 /// The selected look's name, committed on Return or when focus leaves.
 private struct LookNameField: View {
     let name: String
+    var textFocus: FocusState<Bool>.Binding
     let commit: (String) -> Void
     @State private var text = ""
 
     var body: some View {
         TextField("Look Name", text: $text)
+            .focused(textFocus)
             .onAppear { text = name }
             .onChange(of: name) { _, new in text = new }
             .onSubmit { commit(text) }

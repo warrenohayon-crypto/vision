@@ -48,6 +48,8 @@ final class CuePlaybackController {
     var releaseTime: Double = 2
     /// Default fade for recorded cues.
     var defaultFadeTime: Double = 3
+    /// True while a text field of the panel has focus: Space types a space instead of GO.
+    @ObservationIgnored var isEditingText = false
 
     // MARK: Internals
 

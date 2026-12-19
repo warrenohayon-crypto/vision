@@ -7,7 +7,7 @@
 //  The demo rig's MegaPointes get a channel count (8: the default moving-head layout Pan, Tilt,
 //  Dimmer, R, G, B, Shutter, Zoom), except the last, which becomes a GDTF fixture (16-bit pan/tilt,
 //  read through the editor's GDTF files as after an MVR import); all are auto-patched from 1.1. The 3D view (`ViewportObjects`,
-//  whose `SpaceRig` registers its renderer with the document's `LiveInputController`) is rendered
+//  whose `SpaceRig` registers its renderer with the document's `FixtureOutputHub`, fed by `LiveInputController`) is rendered
 //  offscreen before any DMX, after a sACN look (pan 90°, tilt 45°, full red) sent by `dmx-send`
 //  to 127.0.0.1, and after the same look at 20 % sent to the sACN multicast group on lo0 at a higher priority. The
 //  checks compare fixture states, the beams the renderer draws and the pixels. Then `dmx-send
