@@ -85,6 +85,18 @@ struct BulkEditTests {
         #expect(undoMoves == 0, "undo moved the child list \(undoMoves) times")
         #expect(doc == before)
 
+        // Undo removes the children last-first: each removal must find its child at once, not
+        // scan the list (a front-first search examines n entries per removal: quadratic).
+        let counter = WorkProbe.Counter()
+        try WorkProbe.$counter.withValue(counter) {
+            var redone = before
+            for c in command.commands { _ = try c.apply(to: &redone) }
+            for i in (0..<Self.count).reversed() { _ = try inverses[i].inverse.apply(to: &redone) }
+            #expect(redone == before)
+        }
+        #expect(counter.childEntriesExamined <= 2 * Self.count,
+                "undo examined \(counter.childEntriesExamined) child entries for \(Self.count) removals")
+
         // The composite itself: same result, exact inverse.
         let applied = try command.apply(to: &doc)
         #expect(doc == built)
@@ -204,6 +216,24 @@ struct BulkEditTests {
         let dup = try JSONDecoder().decode(StageDocument.self, from: Data(twice.utf8))
         #expect(dup.symbolsReachable(from: a.id) == [b.id])
         #expect(dup.validate().contains(.duplicateChildEntry(parent: .node(g.id), child: x.id)))
+        // G lists X twice and a root after G's subtree instances T: the fast walk runs out of
+        // budget with that root still to visit, so it must fall back to the full walk.
+        var doc2 = StageDocument()
+        let s2 = SymbolDefinition(name: "S"), t2 = SymbolDefinition(name: "T")
+        try doc2.addSymbol(s2); try doc2.addSymbol(t2)
+        let y2 = StageNode(name: "Y", kind: .symbolInstance(SymbolInstance(symbolID: t2.id)))
+        let g2 = StageNode(name: "G", kind: .group), x2 = StageNode(name: "X", kind: .group)
+        try doc2.insert(y2, into: .symbol(s2.id))
+        try doc2.insert(g2, into: .symbol(s2.id))
+        try doc2.insert(x2, into: .node(g2.id))
+        let json2 = try jsonString(doc2), x2s = x2.id.uuidString
+        let twice2 = json2.replacingOccurrences(of: #""childIDs":["\#(x2s)"]"#, with: #""childIDs":["\#(x2s)","\#(x2s)"]"#)
+        #expect(twice2 != json2)
+        let dup2 = try JSONDecoder().decode(StageDocument.self, from: Data(twice2.utf8))
+        #expect(dup2.nodeCount == 3)
+        #expect(dup2.symbolsReachable(from: s2.id) == [t2.id])
+        #expect(dup2.allSymbolsReachable()[s2.id] == [t2.id])
+
         // A loop: X lists G as its child.
         let loop = json.replacingOccurrences(of: #""childIDs":[],"classID""#, with: #""childIDs":["\#(gs)"],"classID""#)
         let looped = try JSONDecoder().decode(StageDocument.self, from: Data(loop.utf8))

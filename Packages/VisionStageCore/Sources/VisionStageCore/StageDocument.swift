@@ -239,9 +239,18 @@ public struct StageDocument: Sendable, Equatable, Codable {
     /// scan of the whole list. A list read from a broken file that names a child twice
     /// (``ValidationIssue/duplicateChildEntry(parent:child:)``) loses only the last entry.
     static func removeChild(_ id: NodeID, from list: inout [NodeID]) -> Int? {
-        guard let index = list.lastIndex(of: id) else { return nil }
-        list.remove(at: index)
-        return index
+        var index = list.endIndex
+        var examined = 0
+        defer { WorkProbe.count(examined) }
+        while index > list.startIndex {
+            index -= 1
+            examined += 1
+            if list[index] == id {
+                list.remove(at: index)
+                return index
+            }
+        }
+        return nil
     }
 
     /// The top-level container (`.scene` or `.symbol`) of a parent position, or nil if unknown.
@@ -282,8 +291,7 @@ public struct StageDocument: Sendable, Equatable, Codable {
         var found: [SymbolID] = []
         stack.removeAll(keepingCapacity: true)
         stack.append(contentsOf: definition.rootNodeIDs)
-        while let id = stack.popLast() {
-            guard budget > 0 else { break }
+        while budget > 0, let id = stack.popLast() {
             budget -= 1
             guard let node = nodes[id] else { continue }
             Self.forEachSymbolReference(of: node.kind) { found.append($0) }
@@ -322,4 +330,14 @@ public struct StageDocument: Sendable, Equatable, Codable {
             throw DocumentError.symbolCycle(symbol)
         }
     }
+}
+
+/// Counts work in structural edits for complexity tests, per task, so parallel tests do not mix.
+/// Off (nil) outside tests; reading it costs one task-local lookup.
+enum WorkProbe {
+    final class Counter: @unchecked Sendable { var childEntriesExamined = 0 }
+    @TaskLocal static var counter: Counter?
+
+    /// Records child-list entries examined while looking for a child to remove.
+    static func count(_ examined: Int) { counter?.childEntriesExamined += examined }
 }

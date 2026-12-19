@@ -408,7 +408,7 @@ The benchmark executable runs only on the Mac. On the headset, measure the app w
 **Problem.** Inserting under a symbol or a node edited a copy of the symbol or node and wrote it back.
 The child list then had two owners, so every insert copied the whole list, and building one big block
 was quadratic. Undo was worse: each removal scanned the list from the front (`firstIndex`, then
-`removeAll`), so undoing the import of a 150,000-line block took 1.5–2.5 minutes. The import merge and
+`removeAll`), so undoing the import of a 150,000-line block took 81–155 s. The import merge and
 its undo used the same paths. `validate()` sorted the node structs, and every ID comparison built two
 UUID strings.
 
@@ -435,6 +435,9 @@ For each case it times:
 - **Before:** one run at that load. The extended test (with undo) ran twice more under heavier load
   (5–16), and those runs were 1.2–1.8× slower.
 - **After:** three runs.
+- **Final commit (`removeChild` work probe, walk budget fix):** spot-checked with two runs at a load of
+  6–13. Undo was 0.31–1.18 s and merge 0.39–1.77 s, in line with the after runs given the load; no
+  step returned to the before figures.
 
 | Case | Step | Before | After |
 |---|---|---:|---:|
@@ -452,6 +455,7 @@ For each case it times:
 | one block | redo merge | **2.65** | 0.27 |
 | nested blocks | import | 2.18 | 0.67 |
 | nested blocks | finisher | 1.32 | 1.39 |
+| nested blocks | merge | 0.01 | 0.01 (0.71 when A merges first) |
 
 **The one-block file now imports and merges as fast as the flat one.** The undo of a 150,000-node
 merge went from 81–155 s to a quarter of a second.
@@ -472,7 +476,14 @@ it from the front.
 | After | 2.7–4.0 | one block | 0.548–0.560 | 0.377–0.403 | 0.312–0.338 | 0.308–0.329 | 0.245–0.247 | 0.272–0.280 |
 | After | 2.7–4.0 | nested | 0.656–0.678 | 1.363–1.407 | 0.007 | 0.007–0.008 | 0.005–0.006 | 0.007 |
 
-### What each fix moved
+**The nested merge figure depends on ID order.** Symbols merge in ID order, and the IDs come from the
+file name and the handles.
+
+- **In the perf test,** B's instances go in while A is still empty, so the merge costs nothing.
+- **With A merged first** (the same file under another name), the merge takes 0.71 s after the fix:
+  the symbol-cycle check below.
+
+### CORE-01: what each fix moved
 
 - **Child-list copies.** `IDTable.modify(_:_:)` edits a node or symbol in place. `insert`,
   `insertSubtree` and `moveNode` read only the sibling count, so no second reference is left on the
@@ -489,8 +500,11 @@ it from the front.
     per symbol.
   - **Sorting:** IDs are sorted instead of node structs.
   - **ID comparison:** `StageID.<` compares the UUID bytes; it does not build strings.
-  - **Effect:** validate 1.07–1.20 → 0.27–0.33 s. Most of the old time went to sorting 150,000 large
-    `StageNode` values, not to the string comparisons.
+  - **Effect:** validate 1.07–1.20 → 0.27–0.33 s.
+  - **Where the remaining time went:** with the byte comparison already in place, `nodes.sortedByID`
+    alone still took 0.95 s for 150k nodes. That time is in moving the large `StageNode` values, since
+    sorting only the IDs took 0.08 s. How much the old string comparison cost on its own was not
+    measured.
   - **Other uses:** `IDTable.sortedByID`, which encoding also uses, now sorts positions. It went from
     0.95 s to 0.2 s for 150k nodes.
 - **Symbol-cycle check.** Inserting an instance of A into B walks A's content. The walk now runs
@@ -501,14 +515,17 @@ it from the front.
 
 ### Still open
 
-- **The nested-block finisher (1.4 s for 4,001 nodes) is unchanged.** `DocumentBounds.sceneBounds`
-  expands every instance down to its 4,000,000 lines. Caching each symbol's bounds would make it
+- **The symbol-cycle check is O(instances × block size).** It runs on every insert into a symbol: each
+  instance of A inserted into B walks A's content. At 2,000 × 2,000 that is 0.58 s in Core, 0.67 s for
+  the nested DXF import and 0.71 s for its merge.
+  - **Why it is not fixed:** the document keeps no reference index, so the walk is redone each time.
+  - **How it could be made linear:** a per-symbol cache of direct references, kept out of `==` and
+    `Codable`. That would mean writing both by hand instead of synthesizing them.
+- **The nested-block finisher (1.4 s for 4,001 nodes) is unchanged.** Profiled:
+  `DocumentBounds.sceneBounds` takes 1.68 s, `MeshRecentring` 0.0001 s and `validate()` 0.009 s.
+  `sceneBounds` expands every instance down to its 4,000,000 lines. Caching each symbol's bounds would make it
   linear, but it would change the bounds of rotated instances: they would become the box around a
   transformed box.
-- **The symbol-cycle check is still O(instances × block size)** when instances are inserted into
-  another symbol. The check walks the placed symbol's content each time, because the document keeps no
-  reference index (a stored index would change the document's `Equatable` and `Codable`). At 2,000 ×
-  2,000 it takes 0.58 s.
 - **Deleting many children from the front of one list is still O(n) per removal.** So is undoing such
   a delete, which re-inserts them at the front. This is inherent to array child lists. A front-first
   delete of 150k siblings would need a batch removal API.
@@ -518,21 +535,32 @@ it from the front.
 - **Insert, merge and move:** for 2,000 inserts, composite-command inserts and moves into a scene, node
   or symbol parent, it counts how often the child list's storage moves. In-place growth moves it about
   12 times; a copy per edit moves it 2,000 times. The limit is 64.
-- **Undo:** the undo of those inserts must not move the storage at all.
-- **Red first:** on the old code every case fails with 2,000 moves.
+- **Undo:**
+  - The undo of those inserts must not move the storage at all.
+  - It must examine at most 2 child entries per removal. This is counted through a task-local
+    `WorkProbe`, so tests running in parallel do not mix their counts.
+  - A storage-move count alone cannot see the old undo cost: for the scene list, the old code removed
+    in place but scanned from the front.
+- **Red first:**
+  - **Old code:** inserts and moves fail with 2,000 storage moves for every parent kind; undo fails for
+    node and symbol parents.
+  - **Front-first search:** about 2,000,000 entries are examined, so the work counter fails.
+  - **Off-by-one in the symbol walk's budget:** the broken-list case fails.
 - **Other checks:**
   - exact undo and redo;
   - removal indices;
   - `removeSymbol` with many roots;
   - that the byte order of IDs equals the upper-case UUID string order;
   - symbol cycles found from a decoded file;
-  - the broken-child-list fallback.
+  - the broken-child-list fallback, including a walk whose budget runs out with a root still left to
+    visit.
 
 ### Behaviour and API changes from CORE-01
 
 - **New API:** `IDTable.modify(_:_:) -> R?` edits an element in place and returns the closure's
-  result. Internal (package) helpers: `childCount(of:)`, `allSymbolsReachable()` and
-  `forEachSymbolReference(of:_:)`.
+  result. Internal helpers: `childCount(of:)`, `allSymbolsReachable()`,
+  `forEachSymbolReference(of:_:)`, `forEachContentReference(of:seen:stack:_:)` and the test probe
+  `WorkProbe`.
 - **Unchanged:**
   - the Codable format and the order in saved files (`StageID.<` keeps the string order, as tested);
   - undo inverses and the order of validation issues.
