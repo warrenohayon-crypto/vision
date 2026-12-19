@@ -236,3 +236,66 @@ struct CurveBatchTests {
         #expect(renderer.entity(for: doc.id(named: "Line 1")) != nil)
     }
 }
+
+/// FIX-C (review #1): presentation visibility overrides must reach the merged curve chunks, which
+/// have no entity for the overlay to enable or disable.
+@MainActor
+@Suite("Merged curves follow visibility overrides")
+struct CurveBatchOverrideTests {
+    @Test func layerClassAndNodeOverridesHideAndReshowBatchedCurves() throws {
+        let doc = try CurveBatchTests.drawing(lines: 30)
+        let (store, renderer) = CurveBatchTests.attached(doc)
+        let before = renderer.curves.drawnSegmentCount
+        #expect(before > 0)
+
+        // Every layer hidden: nothing drawn, nested curves (Arc, Poly in Group) included.
+        var layers: [LayerID: Bool] = [:]
+        for l in doc.layers { layers[l.id] = false }
+        renderer.setVisibilityOverrides(VisibilityOverrides(layers: layers))
+        #expect(renderer.curves.drawnSegmentCount == 0, "drawn \(renderer.curves.drawnSegmentCount) of \(before) with every layer hidden")
+
+        // Back to the document as it is.
+        renderer.setVisibilityOverrides(.none)
+        #expect(renderer.curves.drawnSegmentCount == before)
+        CurveBatchTests.expectCurvesMatchFreshBuild(renderer, store.document, "after clearing overrides")
+
+        // One node hidden.
+        let line = doc.id(named: "Line 1")
+        renderer.setVisibilityOverrides(VisibilityOverrides(nodes: [line: false]))
+        #expect(renderer.curves.members[line]?.visible == false)
+        #expect(renderer.curves.drawnSegmentCount < before)
+
+        // A class hidden: its lines go, the others stay.
+        let red = try #require(doc.classes.values.first { $0.name == "Red" })
+        renderer.setVisibilityOverrides(VisibilityOverrides(classes: [red.id: false]))
+        #expect(renderer.curves.members[line]?.visible == true)
+        #expect(renderer.curves.members[doc.id(named: "Line 0")]?.visible == false)
+
+        // Hiding the group hides the curves nested in it.
+        renderer.setVisibilityOverrides(VisibilityOverrides(nodes: [doc.id(named: "Group"): false]))
+        #expect(renderer.curves.members[doc.id(named: "Arc")]?.visible == false)
+        #expect(renderer.curves.members[doc.id(named: "Poly")]?.visible == false)
+
+        renderer.setVisibilityOverrides(.none)
+        CurveBatchTests.expectCurvesMatchFreshBuild(renderer, store.document, "after the last override")
+    }
+
+    /// The document's own layer and class visibility toggles redraw the chunks too.
+    @Test func layerAndClassVisibilityEditsRedrawBatchedCurves() throws {
+        let doc = try CurveBatchTests.drawing(lines: 30)
+        let (store, renderer) = CurveBatchTests.attached(doc)
+        let before = renderer.curves.drawnSegmentCount
+        var tables = DocumentTablesEdit(layers: store.document.layers.map { var l = $0; l.isVisible = false; return l })
+        try store.apply(SetDocumentTablesCommand(tables, actionName: "Hide layers"))
+        #expect(renderer.curves.drawnSegmentCount == 0)
+        try store.undo()
+        #expect(renderer.curves.drawnSegmentCount == before)
+        var classes = store.document.classes
+        let red = try #require(classes.values.first { $0.name == "Red" })
+        classes[red.id]?.isVisible = false
+        tables = DocumentTablesEdit(classes: classes)
+        try store.apply(SetDocumentTablesCommand(tables, actionName: "Hide class"))
+        #expect(renderer.curves.members[doc.id(named: "Line 0")]?.visible == false)
+        CurveBatchTests.expectCurvesMatchFreshBuild(renderer, store.document, "class hidden")
+    }
+}
