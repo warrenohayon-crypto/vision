@@ -22,9 +22,11 @@ public struct DocumentTables: OptionSet, Sendable, Hashable {
     public static let symbols = DocumentTables(rawValue: 1 << 10)
     /// The ordered list of scene roots (`StageDocument.sceneRootIDs`).
     public static let sceneRoots = DocumentTables(rawValue: 1 << 11)
+    /// Looks and the cue list (`StageDocument.lighting`, card L3-01). Draws nothing by itself.
+    public static let lighting = DocumentTables(rawValue: 1 << 12)
 
     public static let all: DocumentTables = [.info, .units, .layers, .classes, .materials, .meshes, .recordFormats,
-                                             .hangingPositions, .fixtureTypes, .foreignData, .symbols, .sceneRoots]
+                                             .hangingPositions, .fixtureTypes, .foreignData, .symbols, .sceneRoots, .lighting]
 }
 
 /// What one edit (or one undo step) did to a document, for incremental rendering and UI updates.

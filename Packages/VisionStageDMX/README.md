@@ -66,3 +66,18 @@ Art-Net™ Designed by and Copyright Artistic Licence.
 `scripts/live-input-e2e.sh <output dir>` sends sACN with `dmx-send` to 127.0.0.1 and to the multicast
 group on lo0, checks fixture states (default profile and a GDTF fixture), the drawn beams and offscreen
 renders, and measures sender-to-beams latency. Not part of `scripts/test-all.sh` (it needs the GPU).
+
+## Live input and cue playback (L3-01)
+
+Live states no longer go straight to the renderer: the app's `FixtureOutputHub` (one per document)
+is the only caller of `DocumentRenderer.setLiveStates`, and layers, per fixture, highest first:
+
+1. **live DMX input** — the whole fixture, while Live Input runs and the fixture's universe has data;
+2. the Looks & Cues **programmer** (only the attributes it sets);
+3. **cue playback** (`CuePlayer` in the core);
+4. the designed beam.
+
+A console in the room is the ground truth, so it wins. `LiveFixtureMap.states` lists only fixtures
+whose universe has received a packet, so turning Live Input on with no console sending leaves
+playback visible; once a console sends, its fixtures follow the console (held levels included).
+The merge is `FixtureOutputMerge` in VisionStageCore.

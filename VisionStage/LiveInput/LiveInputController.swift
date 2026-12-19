@@ -5,11 +5,11 @@
 //  Live DMX input for one document (card L2-01): owns the sACN / Art-Net receiver and its
 //  universe store, keeps the fixture map (patch + GDTF modes + channel counts) in step with the
 //  document, and once per displayed frame turns the merged levels into fixture states for every
-//  3D view of the document (`DocumentRenderer.setLiveStates`). Live states never go through the
+//  3D view of the document (through `FixtureOutputHub`, which layers them over cue playback). Live states never go through the
 //  document store: no undo entries, no unsaved changes.
 //
 //  One controller per editor (`LiveInputController.for(_:)`). The 3D views register their
-//  renderer through `SpaceRig.attach`. UI-free (Foundation, the packages), so it type-checks on
+//  renderer with `FixtureOutputHub` through `SpaceRig.attach`. UI-free (Foundation, the packages), so it type-checks on
 //  every platform; the panel is `LiveInputSheet`.
 //
 
@@ -18,7 +18,6 @@ import Observation
 import VisionStageCore
 import VisionStageDMX
 import VisionStageInterchange
-import VisionStageRender
 
 /// The user's choices, kept between launches (UserDefaults, one set for the app).
 struct LiveInputSettings: Equatable, Codable {
@@ -100,7 +99,6 @@ final class LiveInputController {
     @ObservationIgnored private weak var editor: StageEditor?
     @ObservationIgnored let store = UniverseStore()
     @ObservationIgnored private lazy var receiver = DMXReceiver(store: store)
-    @ObservationIgnored private var renderers: [WeakRenderer] = []
     @ObservationIgnored private var frameTask: Task<Void, Never>?
     @ObservationIgnored private var mapTask: Task<Void, Never>?
     @ObservationIgnored private var observer: DocumentStore.ObserverToken?
@@ -108,9 +106,6 @@ final class LiveInputController {
     @ObservationIgnored private var animated = false
     @ObservationIgnored private var lastStatus: UInt64 = 0
     @ObservationIgnored private var layoutCache: [String: (size: Int, modes: [DMXModeLayout])] = [:]
-    @ObservationIgnored private let started = UniverseStore.now()
-
-    private struct WeakRenderer { weak var renderer: DocumentRenderer? }
 
     init(editor: StageEditor, settings: LiveInputSettings? = nil) {
         self.editor = editor
@@ -128,16 +123,9 @@ final class LiveInputController {
 
     // MARK: Renderers
 
-    func register(_ renderer: DocumentRenderer) {
-        renderers.removeAll { $0.renderer == nil || $0.renderer === renderer }
-        renderers.append(WeakRenderer(renderer: renderer))
-        if isRunning { renderer.setLiveStates(states, time: clock) }
-    }
-
-    func unregister(_ renderer: DocumentRenderer) {
-        renderers.removeAll { $0.renderer == nil || $0.renderer === renderer }
-        renderer.setLiveStates([:], time: clock)
-    }
+    // Renderers register with `FixtureOutputHub` (L3-01), which layers live states with the
+    // Looks & Cues programmer and playback: it is the only caller of `setLiveStates`.
+    private var output: FixtureOutputHub? { editor.map { FixtureOutputHub.for($0) } }
 
     // MARK: Start / stop
 
@@ -176,7 +164,7 @@ final class LiveInputController {
         problems = []
         joinedUniverses = []
         lastLatency = nil; meanLatency = nil
-        for r in renderers { r.renderer?.setLiveStates([:], time: clock) }
+        output?.setLive([:])
     }
 
     func refreshInterfaces() { interfaces = NetworkInterface.list() }
@@ -230,8 +218,6 @@ final class LiveInputController {
 
     // MARK: Per frame
 
-    private var clock: Double { Double(UniverseStore.now() &- started) / 1e9 }
-
     /// One displayed frame: evaluate and draw when levels changed (or a fixture strobes).
     func frame() {
         guard editor != nil else { stop(); return }   // the document was closed
@@ -248,8 +234,7 @@ final class LiveInputController {
         let snapshot = store.snapshot(now: now)
         let next = map.states(snapshot)
         animated = next.values.contains(where: \.isAnimated)
-        let time = clock
-        for r in renderers { r.renderer?.setLiveStates(next, time: time) }
+        output?.setLive(next)
         if next != states { states = next }
         guard changed, let newest = snapshot.lastUpdate.values.max(), newest > 0 else { return }
         appliedFrames += 1

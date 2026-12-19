@@ -93,12 +93,12 @@ final class SpaceRig {
         observers.append(editor.store.addChangeObserver { [weak self] _ in self?.refreshSelection() })
         editor.onSelectionChange = { [weak self] _ in self?.refreshSelection() }
         refreshSelection()
-        LiveInputController.for(editor).register(renderer)   // L2-01: console-driven beams
+        FixtureOutputHub.for(editor).register(renderer)   // L2-01 live DMX + L3-01 cue playback
     }
 
     func detach() {
         guard let editor else { observers.removeAll(); return }
-        LiveInputController.for(editor).unregister(renderer)
+        FixtureOutputHub.for(editor).unregister(renderer)
         for token in observers { editor.store.removeChangeObserver(token) }
         observers.removeAll()
         editor.onSelectionChange = nil
