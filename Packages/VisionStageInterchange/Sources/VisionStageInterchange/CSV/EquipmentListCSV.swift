@@ -4,9 +4,9 @@ import VisionStageCore
 /// The equipment list as one CSV table (card P1-01).
 ///
 /// One rectangular table, so a spreadsheet can filter and sort it: the first column names the
-/// section (products, fixture types, truss, uncatalogued, totals) and columns that do not apply to
-/// a section stay empty. The fixture-type and truss sections list items that are also in the
-/// product section, so only the "Total" rows add up the whole list. Unknown weights and powers are
+/// section (products, fixture types, truss, deck platforms and legs, uncatalogued, totals) and columns that do not apply to
+/// a section stay empty. The fixture-type, truss and deck sections list items that are also in the
+/// product or total rows (a deck's weight is in the totals), so only the "Total" rows add up the whole list. Unknown weights and powers are
 /// empty cells, never 0, and the Notes column says when a figure is an estimate.
 public enum EquipmentListCSV {
     /// The columns, in file order.
@@ -32,8 +32,12 @@ public enum EquipmentListCSV {
         public var noPower: String
         /// "%d item(s) without power data (unknown or passive): power totals are estimates."
         public var powerEstimate: String
+        /// Deck leg types (D1-01).
+        public var legTypes: [DeckParameters.LegType: String]
+        /// The system of a deck without one.
+        public var genericDeck: String
 
-        public enum Section: String, CaseIterable, Sendable { case product, fixtureType, truss, uncatalogued, total }
+        public enum Section: String, CaseIterable, Sendable { case product, fixtureType, truss, deckPlatform, deckLeg, uncatalogued, total }
 
         public static let english = Strings(
             headers: [
@@ -43,7 +47,7 @@ public enum EquipmentListCSV {
                 .unitPower: "Unit power (W)", .totalPower: "Total power (W)", .notes: "Notes",
             ],
             sections: [.product: "Product", .fixtureType: "Fixture type", .truss: "Truss",
-                       .uncatalogued: "Uncatalogued", .total: "Total"],
+                       .deckPlatform: "Deck platform", .deckLeg: "Deck leg", .uncatalogued: "Uncatalogued", .total: "Total"],
             categories: [.staging: "Staging", .lighting: "Lighting", .audio: "Audio", .video: "Video",
                          .truss: "Truss", .rigging: "Rigging", .sfx: "SFX", .control: "Control", .power: "Power",
                          .backline: "Backline", .venue: "Venue"],
@@ -54,7 +58,9 @@ public enum EquipmentListCSV {
             noWeight: "No weight data (estimate)", unknownProduct: "Unknown catalog product: %@",
             weightEstimate: "%d item(s) without weight data: weight totals are estimates.",
             noPower: "No power data (unknown or passive)",
-            powerEstimate: "%d item(s) without power data (unknown or passive): power totals are estimates.")
+            powerEstimate: "%d item(s) without power data (unknown or passive): power totals are estimates.",
+            legTypes: [.round: "Round leg", .square: "Square leg", .telescopic: "Telescopic leg", .scaffold: "Scaffold leg"],
+            genericDeck: "Generic")
     }
 
     /// The CSV text (without the byte-order mark; ``CSVWriter/data`` adds it).
@@ -105,6 +111,17 @@ public enum EquipmentListCSV {
             }
             v[.length] = .decimal(r.length, fractionDigits: 3)
             row(.truss, v)
+        }
+        // Deck platforms by size and leg length, then legs by type and length (Length = leg length).
+        for r in list.deckPieces {
+            row(.deckPlatform, [.category: .text(strings.categories[.staging]), .brand: .text(r.system.isEmpty ? strings.genericDeck : r.system),
+                                .model: .text(r.sizeLabel), .length: .decimal(Double(r.legCentimetres) / 100, fractionDigits: 2),
+                                .quantity: .int(r.count)])
+        }
+        for r in list.deckLegs {
+            row(.deckLeg, [.category: .text(strings.categories[.staging]), .brand: .text(r.system.isEmpty ? strings.genericDeck : r.system),
+                           .model: .text(strings.legTypes[r.type] ?? r.type.rawValue),
+                           .length: .decimal(Double(r.centimetres) / 100, fractionDigits: 2), .quantity: .int(r.count)])
         }
         for r in list.uncatalogued {
             var v = counts(r.counts)

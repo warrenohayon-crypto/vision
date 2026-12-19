@@ -369,7 +369,9 @@ struct MVRSceneWriter {
         case .parametric(let p):
             element = Self.element(for: p.typeID)
             var items = p.importedGeometry
-            if items.isEmpty, let box = try boxItem(for: p, nodeID: id) {
+            if items.isEmpty, let deck = DeckParameters(p), let item = try deckItem(DeckLayout(deck), nodeID: id) {
+                items = [item]   // the deck's own platforms, legs, skirts and rails
+            } else if items.isEmpty, let box = try boxItem(for: p, nodeID: id) {
                 items = [box]
                 report.approximated("parametric.geometry", message: "\(label): drawn as a box from its size (the parametric shape is not part of MVR).",
                                     source: id.uuidString)
@@ -702,6 +704,22 @@ struct MVRSceneWriter {
         let mesh = SampleDocuments.boxMesh(id: meshID, name: "Box", size: SIMD3<Float>(size))
         guard let data = try? GLBWriter.write(mesh) else { return nil }
         let name = uniqueFileName(Self.glbBaseName(name: "\(document.node(nodeID)?.name ?? "Object") box", sourceFile: nil))
+        files[name] = data
+        meshFiles[MeshKey(mesh: meshID, materials: [])] = .some(name)
+        return .mesh(MeshReference(meshID: meshID))
+    }
+
+    /// A parametric deck's geometry (D1-01) as a GLB mesh, one material per surface.
+    mutating func deckItem(_ layout: DeckLayout, nodeID: NodeID) throws -> GeometryItem? {
+        let meshID = DeterministicID.make(MeshID.self, "mvr-export", "deck", nodeID.uuidString)
+        let mesh = layout.mesh(id: meshID, name: "Deck")
+        let materials: [StageMaterial?] = layout.surfaces.map { surface in
+            let m = layout.material(for: surface)
+            return StageMaterial(id: DeterministicID.make(MaterialID.self, "mvr-export", "deck", surface.rawValue),
+                                 name: "Deck \(surface.rawValue)", baseColor: m.color, metallic: m.metallic, roughness: m.roughness)
+        }
+        guard let data = try? GLBWriter.write(mesh, slotMaterials: materials) else { return nil }
+        let name = uniqueFileName(Self.glbBaseName(name: document.node(nodeID)?.name ?? "Deck", sourceFile: nil))
         files[name] = data
         meshFiles[MeshKey(mesh: meshID, materials: [])] = .some(name)
         return .mesh(MeshReference(meshID: meshID))

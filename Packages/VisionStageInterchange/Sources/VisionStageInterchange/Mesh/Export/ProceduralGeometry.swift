@@ -76,11 +76,41 @@ public struct BoxProductGeometry: ProceduralGeometrySource {
         }
     }
 
+    /// A parametric deck (D1-01), drawn from its layout rather than as a box.
+    func deck(of node: StageNode) -> DeckParameters? {
+        guard case .parametric(let p) = node.kind, p.importedGeometry.isEmpty else { return nil }
+        return DeckParameters(p)
+    }
+
     public func geometryKey(for node: StageNode, in document: StageDocument) -> String? {
-        size(for: node).map { "box \($0.x) \($0.y) \($0.z)" }
+        if let deck = deck(of: node) { return "deck \(deck)" }
+        return size(for: node).map { "box \($0.x) \($0.y) \($0.z)" }
     }
 
     public func geometry(for node: StageNode, in document: StageDocument) -> ProceduralGeometry? {
+        if let deck = deck(of: node) {
+            let layout = DeckLayout(deck)
+            let mesh = layout.mesh()
+            let parts = mesh.parts.compactMap { part -> ProceduralGeometry.Part? in
+                guard part.materialSlot < layout.surfaces.count else { return nil }
+                let surface = layout.surfaces[part.materialSlot]
+                let m = layout.material(for: surface)
+                let material = ExportScene.Material(name: "Deck \(surface.rawValue)", baseColor: m.color, metallic: m.metallic,
+                                                    roughness: m.roughness)
+                // Each part keeps only its own vertices.
+                var map: [UInt32: UInt32] = [:]
+                var positions: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = []
+                let indices = part.indices.map { i -> UInt32 in
+                    if let j = map[i] { return j }
+                    let j = UInt32(positions.count)
+                    positions.append(mesh.positions[Int(i)]); normals.append(mesh.normals[Int(i)])
+                    map[i] = j
+                    return j
+                }
+                return .init(material: material, positions: positions, normals: normals, indices: indices)
+            }
+            return ProceduralGeometry(name: node.name, parts: parts)
+        }
         guard let size = size(for: node) else { return nil }
         let box = SampleDocuments.boxMesh(name: "Box", size: SIMD3<Float>(size))
         let material = ExportScene.Material(name: "Product", baseColor: StageColor(red: 0.35, green: 0.35, blue: 0.35), roughness: 0.6)
