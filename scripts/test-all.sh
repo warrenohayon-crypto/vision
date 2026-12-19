@@ -17,11 +17,20 @@ run() { # name, command...
   fi
   rm -f "$log"
 }
+# A package's .build can hold a stale copy of a sibling package after that sibling's types change
+# (seen twice: garbage IDs, missing symbols). Retry once from a clean build before failing.
+package_test() (
+  cd "$1" || exit 1
+  swift test && exit 0
+  echo "retrying $(basename "$1") from a clean build"
+  rm -rf .build
+  swift test
+)
 for pkg in "$ROOT"/Packages/*/; do
   name="$(basename "$pkg")"
   [ -f "$pkg/Package.swift" ] || continue
   [ $quick -eq 1 ] && [ "$name" = "VisionStageRender" ] && { echo "skip  $name (--quick)"; continue; }
-  run "$name" bash -c "cd '$pkg' && swift test"
+  run "$name" package_test "$pkg"
 done
 run "typecheck (all platforms)" "$ROOT/scripts/typecheck-app.sh" all
 run "app-logic checks" "$ROOT/scripts/test-app-logic.sh"
