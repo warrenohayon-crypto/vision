@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B408BE1BB8E7BDD5F7DDE0F1 /* VisionStageRenderJob in Frameworks */ = {isa = PBXBuildFile; productRef = B3AA37DC972910CBF0155B83 /* VisionStageRenderJob */; };
 		6AD4DF4E91B52E58DB6F8272 /* VisionStageMeshImport in Frameworks */ = {isa = PBXBuildFile; productRef = DAA931E270EE102F0143E60A /* VisionStageMeshImport */; };
 		126C7BEF29848075B4B92BF7 /* VisionStageRender in Frameworks */ = {isa = PBXBuildFile; productRef = 29E680EB127048DF14645761 /* VisionStageRender */; };
 		553736A2FBAD456959AAB405 /* VisionStageInterchange in Frameworks */ = {isa = PBXBuildFile; productRef = 35D02813AE647157CF86F060 /* VisionStageInterchange */; };
@@ -14,6 +15,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		F1A51C19101649D1902903C2 /* VisionStageRenderJob */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = VisionStageRenderJob; sourceTree = "<group>"; };
 		C79508ADDBE373DBB8E39668 /* VisionStageMeshImport */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = VisionStageMeshImport; sourceTree = "<group>"; };
 		4936D80731842BEEEBC2338E /* VisionStageRender */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = VisionStageRender; sourceTree = "<group>"; };
 		1632DF59A6EEE7D9C6A9E9D3 /* VisionStageInterchange */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = VisionStageInterchange; sourceTree = "<group>"; };
@@ -47,6 +49,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B408BE1BB8E7BDD5F7DDE0F1 /* VisionStageRenderJob in Frameworks */,
 				6AD4DF4E91B52E58DB6F8272 /* VisionStageMeshImport in Frameworks */,
 				126C7BEF29848075B4B92BF7 /* VisionStageRender in Frameworks */,
 				553736A2FBAD456959AAB405 /* VisionStageInterchange in Frameworks */,
@@ -77,6 +80,7 @@
 		8627901D2F59C44700A0FFBD /* Packages */ = {
 			isa = PBXGroup;
 			children = (
+				F1A51C19101649D1902903C2 /* VisionStageRenderJob */,
 				C79508ADDBE373DBB8E39668 /* VisionStageMeshImport */,
 				4936D80731842BEEEBC2338E /* VisionStageRender */,
 				1632DF59A6EEE7D9C6A9E9D3 /* VisionStageInterchange */,
@@ -105,6 +109,7 @@
 			);
 			name = VisionStage;
 			packageProductDependencies = (
+				B3AA37DC972910CBF0155B83 /* VisionStageRenderJob */,
 				DAA931E270EE102F0143E60A /* VisionStageMeshImport */,
 				29E680EB127048DF14645761 /* VisionStageRender */,
 				35D02813AE647157CF86F060 /* VisionStageInterchange */,
@@ -412,6 +417,10 @@
 /* End XCConfigurationList section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		B3AA37DC972910CBF0155B83 /* VisionStageRenderJob */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = VisionStageRenderJob;
+		};
 		DAA931E270EE102F0143E60A /* VisionStageMeshImport */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = VisionStageMeshImport;

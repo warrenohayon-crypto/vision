@@ -48,6 +48,7 @@ struct StageWorkspaceView: View {
         }
         .onAppear { objects.attach(editor) }
         .onDisappear { objects.detach() }
+        .photorealRender(editor: editor, objects: objects)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Picker("Vue", selection: $mode) {

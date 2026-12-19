@@ -1,0 +1,203 @@
+VSRENDER {"event": "phase", "phase": "scene", "message": "Loading scene"}
+VSRENDER {"event": "phase", "phase": "import", "message": "Importing geometry"}
+02:49:39 | INFO: Data are loaded, start creating Blender stuff
+02:49:39 | INFO: Blender create Mesh node Générique Scène 12×10 m H150
+02:49:39 | INFO: Blender create Mesh node Prolyte ST Roof 14×12 m
+02:49:39 | INFO: Blender create Mesh node Générique Escalier H160 cm
+02:49:39 | INFO: Blender create Mesh node Générique Mur LED 10×5.6 m
+02:49:39 | INFO: Blender create Mesh node Générique Écran LED latéral 3×5 m
+02:49:39 | INFO: Blender create Mesh node L-Acoustics K2
+02:49:39 | INFO: Blender create Mesh node L-Acoustics KS28
+02:49:39 | INFO: Blender create Mesh node L-Acoustics Kara II
+02:49:39 | INFO: Blender create Mesh node Robe MegaPointe
+02:49:39 | INFO: Blender create Mesh node Martin MAC Aura XB
+02:49:39 | INFO: Blender create Mesh node Clay Paky Sharpy
+02:49:39 | INFO: Blender create Mesh node GLP impression X4 Bar 20
+02:49:39 | INFO: Blender create Mesh node Chauvet Professional STRIKE Array 4
+02:49:39 | INFO: Blender create Mesh node Martin Atomic 3000 LED
+02:49:39 | INFO: Blender create Mesh node Look Solutions Unique 2.1
+02:49:39 | INFO: Blender create Mesh node Générique Rolling riser 2.4×2.4 m H40
+02:49:39 | INFO: Blender create Mesh node DW Collector's Series kit
+02:49:39 | INFO: Blender create Mesh node Marshall JCM800 Stack
+02:49:39 | INFO: Blender create Mesh node Ampeg SVT-CL + 8×10
+02:49:39 | INFO: Blender create Mesh node Nord Stage 4 + stand
+02:49:39 | INFO: Blender create Mesh node Shure SM58 + pied
+02:49:39 | INFO: Blender create Mesh node d&b audiotechnik M4
+02:49:39 | INFO: Blender create Mesh node MagicFX Sparkular
+02:49:39 | INFO: Blender create Mesh node MagicFX CO2 Jet
+02:49:39 | INFO: Blender create Mesh node Générique Régie FOH 3×3 m
+02:49:39 | INFO: Blender create Mesh node DiGiCo SD7 Quantum
+02:49:39 | INFO: Blender create Mesh node MA Lighting grandMA3 full-size
+02:49:39 | INFO: Blender create Mesh node Robert Juliat Cyrano 2500
+02:49:39 | INFO: Blender create Mesh node Sony HDC-3500
+02:49:39 | INFO: Blender create Mesh node Générique Distro Powerlock 400 A
+02:49:39 | INFO: glTF import finished in 0.06s
+/tmp/job/visionstage_cycles_render.py:36: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  if not material.use_nodes:
+/tmp/job/visionstage_cycles_render.py:122: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  material.use_nodes = True
+/tmp/job/visionstage_cycles_render.py:190: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  world.use_nodes = True
+VSRENDER {"event": "phase", "phase": "render", "message": "Preparing renderer", "device": "GPU", "materials": 26, "lights": 27, "blender": "5.2.2 LTS"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Sc\u00e8ne principale 12\u00d710"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Front-fill G"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | MegaPointe 1"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Haze"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Studio back"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Aura XB 1"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Sharpy 1"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | X4 Bar 1"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Blinder G"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Riser batterie"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Studio key"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Poursuite 2.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Poursuite 1.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | X4 Bar 4.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | X4 Bar 3.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | X4 Bar 2.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | X4 Bar 1.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Sharpy 6.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Aura XB 6.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | MegaPointe 6.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Sharpy 5.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Aura XB 5.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | MegaPointe 5.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Sharpy 4.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Aura XB 4.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | MegaPointe 4.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Sharpy 3.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Aura XB 3.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | MegaPointe 3.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Sharpy 2.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Aura XB 2.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | MegaPointe 2.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Sharpy 1.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Aura XB 1.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | MegaPointe 1.001"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Distro 400 A"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Cam\u00e9ra 1"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Batterie"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Ampli guitare"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Poursuite 1"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Ampli basse"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Claviers"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Micro chant"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Wedge 1"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Sparkular G"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | CO2 G"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Synchronizing object | Console son"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Initializing"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Waiting for render to start"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Scene"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Shaders"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Loading render kernels (may take a few minutes the first time)"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Procedurals"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Background"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Scene Attribute"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Camera"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Meshes Flags"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Objects"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Objects | Copying Transformations to device"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Particle Systems"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Particle Systems | Copying Particles to device"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Meshes"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Objects | Applying Static Transformations"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH backgroundlight 60/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Prolyte ST Roof 14\u00d712 m 3/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Haze 59/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Haze 59/59 | Building mesh BLAS |     240 tris | G\u00e9n\u00e9rique Sc\u00e8ne 12\u00d710 m H150"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Haze 59/59 | Building mesh BLAS |     372 tris | G\u00e9n\u00e9rique Mur LED 10\u00d75.6 m"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Haze 59/59 | Building mesh BLAS |     364 tris | L-Acoustics K2"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Haze 59/59 | Building mesh BLAS |    1296 tris | L-Acoustics KS28"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Haze 59/59 | Building mesh BLAS |     228 tris | Robe MegaPointe"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Haze 59/59 | Building mesh BLAS |      12 tris | Haze"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Haze 59/59 | Building mesh BLAS |      48 tris | L-Acoustics Kara II"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Haze 59/59 | Building mesh BLAS |   18632 tris | Prolyte ST Roof 14\u00d712 m"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Martin MAC Aura XB 11/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Chauvet Professional STRIKE Array 4 14/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Chauvet Professional STRIKE Array 4 14/59 | Building mesh BLAS |     204 tris | Martin MAC Aura XB"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Chauvet Professional STRIKE Array 4 14/59 | Building mesh BLAS |     204 tris | Clay Paky Sharpy"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Chauvet Professional STRIKE Array 4 14/59 | Building mesh BLAS |     312 tris | GLP impression X4 Bar 20"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Chauvet Professional STRIKE Array 4 14/59 | Building mesh BLAS |     236 tris | Chauvet Professional STRIKE Array 4"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Martin Atomic 3000 LED 15/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Martin Atomic 3000 LED 15/59 | Building mesh BLAS |      36 tris | Martin Atomic 3000 LED"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Look Solutions Unique 2.1 16/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Look Solutions Unique 2.1 16/59 | Building mesh BLAS |      44 tris | Look Solutions Unique 2.1"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Studio back 58/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Studio fill 57/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Studio key 56/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Poursuite 2 55/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Shure SM58 + pied 22/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH MagicFX Sparkular 24/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH MagicFX Sparkular 24/59 | Building mesh BLAS |     104 tris | Shure SM58 + pied"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH MagicFX CO2 Jet 25/59 | Building mesh BLAS |      68 tris | MagicFX Sparkular"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH MagicFX CO2 Jet 25/59 | Building mesh BLAS |    1128 tris | DW Collector's Series kit"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH X4 Bar 4 53/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH X4 Bar 4 53/59 | Building mesh BLAS |      72 tris | Marshall JCM800 Stack"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH X4 Bar 4 53/59 | Building mesh BLAS |      72 tris | Ampeg SVT-CL + 8\u00d710"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH G\u00e9n\u00e9rique R\u00e9gie FOH 3\u00d73 m 26/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH X4 Bar 3 52/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH X4 Bar 2 51/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH X4 Bar 1 50/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Sharpy 6 49/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Aura XB 6 48/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH MA Lighting grandMA3 full-size 28/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH MegaPointe 6 47/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH MegaPointe 6 47/59 | Building mesh BLAS |     504 tris | MA Lighting grandMA3 full-size"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Robert Juliat Cyrano 2500 29/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Robert Juliat Cyrano 2500 29/59 | Building mesh BLAS |     268 tris | Robert Juliat Cyrano 2500"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Sony HDC-3500 30/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Sony HDC-3500 30/59 | Building mesh BLAS |      88 tris | G\u00e9n\u00e9rique R\u00e9gie FOH 3\u00d73 m"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Sharpy 5 46/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH G\u00e9n\u00e9rique Distro Powerlock 400 A 31/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH G\u00e9n\u00e9rique Distro Powerlock 400 A 31/59 | Building mesh BLAS |     156 tris | Sony HDC-3500"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH MegaPointe 1 32/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Sharpy 1 34/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH MegaPointe 2 35/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Aura XB 2 36/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Sharpy 2 37/59 | Building mesh BLAS |     232 tris | G\u00e9n\u00e9rique Distro Powerlock 400 A"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Aura XB 5 45/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Sharpy 3 40/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH MegaPointe 4 41/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Aura XB 4 42/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Sharpy 4 43/59 | Building BVH"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Geometry BVH Sharpy 4 43/59 | Building mesh BLAS |    1248 tris | DiGiCo SD7 Quantum"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Scene BVH | Building"}
+VSRENDER {"event": "stats", "text": "Mem: 1M | Updating Scene BVH | Building TLAS      |      85 instances"}
+VSRENDER {"event": "stats", "text": "Mem: 2M | Updating Scene BVH | Copying BVH to device"}
+VSRENDER {"event": "stats", "text": "Mem: 2M | Updating Mesh | Computing attributes"}
+VSRENDER {"event": "stats", "text": "Mem: 2M | Updating Mesh | Copying Attributes to device"}
+VSRENDER {"event": "stats", "text": "Mem: 3M | Updating Mesh | Computing normals"}
+VSRENDER {"event": "stats", "text": "Mem: 3M | Updating Mesh | Copying Mesh to device"}
+VSRENDER {"event": "stats", "text": "Mem: 3M | Updating Objects Flags"}
+VSRENDER {"event": "stats", "text": "Mem: 3M | Updating Primitive Offsets"}
+VSRENDER {"event": "stats", "text": "Mem: 3M | Updating Images"}
+VSRENDER {"event": "stats", "text": "Mem: 3M | Updating Volume"}
+VSRENDER {"event": "stats", "text": "Mem: 3M | Updating Volume | Evaluating density for Haze"}
+VSRENDER {"event": "stats", "text": "Mem: 3M | Updating Volume | Building octree for Haze"}
+VSRENDER {"event": "stats", "text": "Mem: 3M | Updating Camera Volume"}
+VSRENDER {"event": "stats", "text": "Mem: 3M | Updating Lookup Tables"}
+VSRENDER {"event": "stats", "text": "Mem: 3M | Updating Lights"}
+VSRENDER {"event": "stats", "text": "Mem: 3M | Updating Lights | Computing tree"}
+VSRENDER {"event": "stats", "text": "Mem: 4M | Updating Integrator"}
+VSRENDER {"event": "stats", "text": "Mem: 4M | Updating Film"}
+VSRENDER {"event": "stats", "text": "Mem: 4M | Updating Lookup Tables"}
+VSRENDER {"event": "stats", "text": "Mem: 4M | Updating Baking"}
+VSRENDER {"event": "stats", "text": "Mem: 4M | Updating Device | Writing constant memory"}
+VSRENDER {"event": "stats", "text": "Mem: 4M | Loading denoising kernels (may take a few minutes the first time)"}
+VSRENDER {"event": "stats", "text": "Mem: 7364M | Sample 0/64 (Using optimized kernels)"}
+VSRENDER {"event": "stats", "text": "Remaining: 00:19.17 | Mem: 7390M | Sample 1/64 (9 kernels to optimize)"}
+VSRENDER {"event": "stats", "text": "Remaining: 00:14.50 | Mem: 7390M | Sample 2/64 (9 kernels to optimize)"}
+VSRENDER {"event": "stats", "text": "Remaining: 00:08.59 | Mem: 7390M | Sample 4/64 (9 kernels to optimize)"}
+VSRENDER {"event": "stats", "text": "Remaining: 00:05.20 | Mem: 7390M | Sample 8/64 (9 kernels to optimize)"}
+VSRENDER {"event": "stats", "text": "Remaining: 00:03.11 | Mem: 7390M | Sample 16/64 (9 kernels to optimize)"}
+VSRENDER {"event": "stats", "text": "Remaining: 00:01.58 | Mem: 7390M | Sample 32/64 (9 kernels to optimize)"}
+VSRENDER {"event": "stats", "text": "Mem: 7390M | Sample 64/64 (9 kernels to optimize)"}
+VSRENDER {"event": "stats", "text": "Mem: 7390M | Finished"}
+00:04.158  render           | Saved: '/tmp/job/render.png'
+VSRENDER {"event": "stats", "text": "Time: 00:03.71 (Saving: 00:00.14)"}
+VSRENDER {"event": "phase", "phase": "save", "message": "Saving"}
+VSRENDER {"event": "done", "path": "/tmp/job/render.png", "seconds": 3.85}
+Blender 5.2.2 LTS (hash d13f752e3b9c built 2026-09-15 01:49:19)
+
+Blender quit

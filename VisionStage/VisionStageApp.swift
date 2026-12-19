@@ -29,6 +29,7 @@ struct VisionStageApp: App {
         #if os(macOS)
         // File > New from the demo rig (the Mac has no document launch screen).
         .commands { DemoDocumentCommands() }
+        .commands { PhotorealRenderCommands() }
         #endif
 
         #if !os(macOS)
