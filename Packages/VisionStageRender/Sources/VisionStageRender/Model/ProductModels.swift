@@ -120,16 +120,10 @@ enum ProductModels {
         }
     }
 
-    /// Box-truss profile sizes by common name (metres).
+    /// Box-truss profile sizes by common name (metres). The table lives in the core
+    /// (`TrussSection`), so truss snapping puts fixtures on the chords drawn here (D5-01).
     static func trussProfileSize(_ name: String) -> Float? {
-        switch name.uppercased() {
-        case "F14", "F24": 0.22
-        case "F23", "F33": 0.29
-        case "F32", "F34": 0.29
-        case "F42", "F43", "F44": 0.39
-        case "F52", "F53", "F54": 0.52
-        default: nil
-        }
+        TrussSection.profileSize(named: name).map(Float.init)
     }
 
     /// The spec for a parametric node: parameters first, then the catalog product, then type defaults.

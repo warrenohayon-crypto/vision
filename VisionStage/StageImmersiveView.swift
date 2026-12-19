@@ -87,7 +87,10 @@ struct StageImmersiveView: View {
         // jump); every sample goes to the store under the drag's key, so the
         // whole drag is one undo step and the panel updates when you let go.
         // The pinch is converted to model space (the renderer's root), which is
-        // real metres at every display scale.
+        // real metres at every display scale. A fixture brought near a truss
+        // snaps onto it (D5-01): on the table the pinch itself looks for the
+        // truss; at full size, where the truss is out of reach, the line from
+        // the head through the pinch does (point at the truss).
         .gesture(DragGesture().targetedToAnyEntity()
             .updating($isDragGestureActive) { _, active, _ in active = true }
             .onChanged { value in
@@ -97,7 +100,8 @@ struct StageImmersiveView: View {
                     // Locked nodes (roofs, decks, tents) can be selected but not moved.
                     guard rig.beginDrag(id, startPinch: start) else { return }
                 }
-                rig.updateDrag(pinch: SIMD3<Double>(value.convert(value.location3D, from: .local, to: rig.renderer.root)))
+                let pinch = value.convert(value.location3D, from: .local, to: rig.renderer.root)
+                rig.updateDrag(pinch: SIMD3<Double>(pinch), rayOrigin: pointingOrigin())
             }
             .onEnded { _ in
                 rig.endDrag()
@@ -138,6 +142,14 @@ struct StageImmersiveView: View {
             rig.detach()
             head.stop()
         }
+    }
+
+    /// At full size: the head, in model space, so the truss search is a ray from the eyes through
+    /// the dragged fixture (it finds a truss overhead). On the table, or without head tracking
+    /// (the simulator): nil, so the pinch point itself is the probe.
+    private func pointingOrigin() -> SIMD3<Double>? {
+        guard model.displayScale == .walk, rig.drag?.trussIndex != nil, let eye = head.currentHeadPosition() else { return nil }
+        return SIMD3<Double>(rig.renderer.root.convert(position: eye, from: nil))
     }
 
     /// Places the rig for the current scale mode around `pose`.
@@ -242,6 +254,16 @@ final class HeadTracker {
               let anchor = worldTracking.queryDeviceAnchor(atTimestamp: CACurrentMediaTime()),
               anchor.isTracked else { return nil }
         return StagePresentation.pose(fromDevice: anchor.originFromAnchorTransform, fallbackYaw: fallbackYaw)
+    }
+
+    /// The head's position in the space (the immersive space's origin frame), or nil if tracking
+    /// isn't running yet.
+    func currentHeadPosition() -> SIMD3<Float>? {
+        guard worldTracking.state == .running,
+              let anchor = worldTracking.queryDeviceAnchor(atTimestamp: CACurrentMediaTime()),
+              anchor.isTracked else { return nil }
+        let c = anchor.originFromAnchorTransform.columns.3
+        return SIMD3(c.x, c.y, c.z)
     }
 
     /// Waits up to about 2 seconds for the first tracked pose.
