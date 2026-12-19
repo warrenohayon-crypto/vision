@@ -1,11 +1,12 @@
 #!/bin/bash
 # Render the Mac/iPad viewport offscreen on this Mac (card F-09): the app's sources (all but the
-# `@main` app file) with VisionStageCore and VisionStageRender, plus AppTests/RenderViewport.swift.
+# `@main` app file) with the app's packages, plus AppTests/RenderViewport.swift.
 # It builds the 3D view's scene and renders it with RealityRenderer, draws the plan view with
 # ImageRenderer, writes viewport-3d.png and viewport-plan.png to <output dir>, and checks that
 # the rig is visible and that clicking selects.
 #
 # Usage: scripts/render-viewport.sh <output dir> [document.vstage]   (default document: the demo rig)
+# RV_MAIN=<file.swift> runs another check built the same way (e.g. AppTests/LiveInputE2E.swift).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ $# -ge 1 ] || { echo "usage: $0 <output dir> [document.vstage]" >&2; exit 2; }
@@ -31,11 +32,24 @@ extension Foundation.Bundle {
 }
 STUB
 lib VisionStageCore "$CORE/Sources/VisionStageCore" "$OUT/BundleStub.swift"
-lib VisionStageRender "$ROOT/Packages/VisionStageRender/Sources/VisionStageRender"
+# Every module the app imports (Model I/O only for the mesh importer: no vendored frameworks).
+libs=(-lVisionStageCore)
+for m in VisionStageInterchange VisionStageRender VisionStageDMX VisionStageMeshImport VisionStageRenderJob; do
+  dir="$ROOT/Packages/$m/Sources/$m"
+  [ -d "$dir" ] || continue
+  extra=()
+  if grep -rq "Bundle.module" "$dir"; then
+    printf 'import Foundation\nextension Foundation.Bundle { static let module: Bundle = Bundle(path: "%s/Resources") ?? .main }\n' "$dir" \
+      > "$OUT/${m}_BundleStub.swift"
+    extra+=("$OUT/${m}_BundleStub.swift")
+  fi
+  lib "$m" "$dir" "${extra[@]+"${extra[@]}"}"
+  libs+=(-l"$m")
+done
 
 xcrun -sdk macosx swiftc -parse-as-library -module-name RenderViewport -swift-version 5 \
   -target "$TARGET" -sdk "$SDK" -default-isolation MainActor -enable-upcoming-feature MemberImportVisibility \
-  -I "$OUT" -L "$OUT" -lVisionStageCore -lVisionStageRender -o "$OUT/RenderViewport" \
-  $(find "$ROOT/VisionStage" -name '*.swift' ! -name 'VisionStageApp.swift') "$ROOT/AppTests/RenderViewport.swift"
+  -I "$OUT" -L "$OUT" "${libs[@]}" -o "$OUT/RenderViewport" \
+  $(find "$ROOT/VisionStage" -name '*.swift' ! -name 'VisionStageApp.swift') "${RV_MAIN:-$ROOT/AppTests/RenderViewport.swift}"
 
 "$OUT/RenderViewport" "$@"
