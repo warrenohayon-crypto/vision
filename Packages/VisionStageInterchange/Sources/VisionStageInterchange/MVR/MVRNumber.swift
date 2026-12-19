@@ -14,8 +14,10 @@ import Foundation
 enum MVRNumber {
     /// `value × 10^shift` as plain decimal text (no exponent), from the shortest digits that
     /// round-trip `value`. Zero (either sign) is `0`; integers have no decimal point.
+    /// A non-finite value has no MVR text: it gives `0` (never a trap — FIX-B). Callers check
+    /// ``isWritable(_:)`` first and report what they leave out.
     static func decimal(_ value: Double, shift: Int = 0) -> String {
-        precondition(value.isFinite, "MVR numbers must be finite")
+        guard value.isFinite else { return "0" }
         if value == 0 { return "0" }
         var text = Substring(value.description)   // "-1.25e-07", "100.0", "0.001"
         let negative = text.first == "-"
@@ -47,6 +49,9 @@ enum MVRNumber {
         }
         return negative ? "-" + body : body
     }
+
+    /// True when `value` can be written (it is finite).
+    static func isWritable(_ value: Double) -> Bool { value.isFinite }
 
     /// Millimetre text for a length in metres.
     static func millimetres(_ metres: Double) -> String { decimal(metres, shift: 3) }

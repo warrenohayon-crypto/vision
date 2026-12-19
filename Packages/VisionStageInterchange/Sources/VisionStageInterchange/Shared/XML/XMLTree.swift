@@ -13,6 +13,21 @@ final class XNode {
         self.name = name; self.attributes = attributes
     }
 
+    /// Frees the subtree iteratively. The default release is recursive, one stack frame set per
+    /// level, and a file nesting a thousand elements overflowed the stack when its tree was
+    /// freed (FIX-B).
+    deinit {
+        guard !children.isEmpty else { return }
+        var pending = children
+        children = []
+        while var node = pending.popLast() {
+            if isKnownUniquelyReferenced(&node) {
+                pending.append(contentsOf: node.children)
+                node.children = []
+            }
+        }
+    }
+
     subscript(attribute: String) -> String? { attributes[attribute] }
 
     func child(_ name: String) -> XNode? { children.first { $0.name == name } }
@@ -30,15 +45,26 @@ final class XNode {
 
     /// Serializes the element again (attributes sorted, so the output is deterministic). Used to
     /// keep elements VisionStage does not interpret as opaque `foreignData`.
+    /// Iterative (an explicit stack), so a deeply nested element cannot overflow the stack.
     var xmlString: String {
-        var s = "<\(name)"
-        for key in attributes.keys.sorted() { s += " \(key)=\"\(Self.escape(attributes[key]!, attribute: true))\"" }
-        let t = trimmedText
-        if children.isEmpty && t.isEmpty { return s + "/>" }
-        s += ">"
-        if !t.isEmpty { s += Self.escape(t, attribute: false) }
-        for c in children { s += c.xmlString }
-        return s + "</\(name)>"
+        enum Step { case open(XNode), close(String) }
+        var s = ""
+        var steps: [Step] = [.open(self)]
+        while let step = steps.popLast() {
+            switch step {
+            case .close(let name): s += "</\(name)>"
+            case .open(let node):
+                s += "<\(node.name)"
+                for key in node.attributes.keys.sorted() { s += " \(key)=\"\(Self.escape(node.attributes[key]!, attribute: true))\"" }
+                let t = node.trimmedText
+                if node.children.isEmpty && t.isEmpty { s += "/>"; continue }
+                s += ">"
+                if !t.isEmpty { s += Self.escape(t, attribute: false) }
+                steps.append(.close(node.name))
+                for c in node.children.reversed() { steps.append(.open(c)) }
+            }
+        }
+        return s
     }
 
     static func escape(_ s: String, attribute: Bool) -> String {

@@ -132,10 +132,24 @@ struct MVRFragmentBuilder {
         }
     }
 
-    /// A scene matrix (node, geometry or layer) in model space, or nil if unreadable.
+    /// A scene matrix (node, geometry or layer) in model space, or nil if unreadable or absurd
+    /// (see ``isPlausible(_:)``).
     func sceneMatrix(_ text: String) -> StageTransform? {
-        if exactMillimetres { return MVRMatrix.parse(text, millimetresToMetres: true) }
-        return MVRMatrix.parse(text).map(conversion.transform)
+        let m = exactMillimetres ? MVRMatrix.parse(text, millimetresToMetres: true) : MVRMatrix.parse(text).map(conversion.transform)
+        guard let m, Self.isPlausible(m) else { return nil }
+        return m
+    }
+
+    /// Finite, an origin within ``EmbeddedMeshBuilder/maximumExtent`` and basis entries within
+    /// ±10⁶. Products of such matrices stay finite, so composing a file's nesting cannot overflow
+    /// to infinity (which would reach the renderer and trap there).
+    static func isPlausible(_ t: StageTransform) -> Bool {
+        let c = t.matrix.columns
+        for axis in [c.0, c.1, c.2] {
+            for i in 0..<3 where !(axis[i].isFinite && abs(axis[i]) <= 1e6) { return false }
+        }
+        for i in 0..<3 where !(c.3[i].isFinite && abs(c.3[i]) <= EmbeddedMeshBuilder.maximumExtent) { return false }
+        return true
     }
 
     /// A scene length (e.g. `ChainLength`) in metres.
@@ -237,12 +251,17 @@ struct MVRFragmentBuilder {
                 .filter(known.contains)
         }
         let cyclic = Self.edgesClosingCycles(edges)
+        let tooDeep = Self.edgesNestingTooDeep(edges, excluding: cyclic, maxDepth: Self.maxNestingDepth)
         for (id, e) in symdefs {
             var items: [GeometryItem] = []
             var symbolIndex = 0
             for g in e.child("ChildList")?.children ?? [] {
                 if g.name == "Symbol", let target = g["symdef"].flatMap(SymbolID.init(uuidString:)), cyclic.contains(Edge(from: id, to: target)) {
                     report.lost("symbol", message: "Symdef “\(e["name"] ?? "")” contains itself through nested symbols; that reference was dropped.", source: id.uuidString)
+                    continue
+                }
+                if g.name == "Symbol", let target = g["symdef"].flatMap(SymbolID.init(uuidString:)), tooDeep.contains(Edge(from: id, to: target)) {
+                    report.lost("symbol.nesting", message: "Symdef “\(e["name"] ?? "")” nests symbols more than \(Self.maxNestingDepth) levels deep; the reference that went deeper was dropped.", source: id.uuidString)
                     continue
                 }
                 if let item = try geometryItem(g, owner: "Symdef “\(e["name"] ?? "")”", ownerID: id.rawValue, symbolIndex: &symbolIndex) {
@@ -260,22 +279,65 @@ struct MVRFragmentBuilder {
     struct Edge: Hashable { var from: SymbolID; var to: SymbolID }
 
     /// Edges that close a cycle in the symbol graph (found by depth-first search in a stable order).
+    /// Iterative, with an explicit stack: a file can chain thousands of symdefs (FIX-B).
     static func edgesClosingCycles(_ edges: [SymbolID: [SymbolID]]) -> Set<Edge> {
         var state: [SymbolID: Int] = [:]   // 1 = on stack, 2 = done
         var closing = Set<Edge>()
-        func visit(_ s: SymbolID) {
-            state[s] = 1
-            for t in edges[s] ?? [] {
+        for root in edges.keys.sorted() where state[root] == nil {
+            state[root] = 1
+            var stack: [(symbol: SymbolID, next: Int)] = [(root, 0)]
+            while let top = stack.last {
+                let targets = edges[top.symbol] ?? []
+                guard top.next < targets.count else {
+                    state[top.symbol] = 2
+                    stack.removeLast()
+                    continue
+                }
+                stack[stack.count - 1].next += 1
+                let t = targets[top.next]
                 switch state[t] {
-                case 1?: closing.insert(Edge(from: s, to: t))
-                case nil: visit(t)
+                case 1?: closing.insert(Edge(from: top.symbol, to: t))
+                case nil:
+                    state[t] = 1
+                    stack.append((t, 0))
                 default: break
                 }
             }
-            state[s] = 2
         }
-        for s in edges.keys.sorted() where state[s] == nil { visit(s) }
         return closing
+    }
+
+    /// Edges (not in `excluding`, which must break every cycle) to drop so that no chain of
+    /// nested symbols is longer than `maxDepth`. Children are measured first (iterative
+    /// post-order); a reference to a symbol whose own chain is already `maxDepth` long is dropped.
+    /// Thousands of nested symdefs are legal XML but made the document's validation and bounds
+    /// quadratic (minutes for 20,000), so their nesting is capped like objects' (FIX-B).
+    static func edgesNestingTooDeep(_ edges: [SymbolID: [SymbolID]], excluding: Set<Edge>, maxDepth: Int) -> Set<Edge> {
+        var height: [SymbolID: Int] = [:]   // chain length below and including the symbol, once known
+        var dropped = Set<Edge>()
+        func targets(_ s: SymbolID) -> [SymbolID] { (edges[s] ?? []).filter { !excluding.contains(Edge(from: s, to: $0)) } }
+        for root in edges.keys.sorted() where height[root] == nil {
+            var stack: [(symbol: SymbolID, next: Int)] = [(root, 0)]
+            var visiting: Set<SymbolID> = [root]
+            while let top = stack.last {
+                let ts = targets(top.symbol)
+                if top.next < ts.count {
+                    stack[stack.count - 1].next += 1
+                    let t = ts[top.next]
+                    // `visiting` only guards against a cycle `excluding` failed to break.
+                    if height[t] == nil, visiting.insert(t).inserted { stack.append((t, 0)) }
+                    continue
+                }
+                stack.removeLast()
+                var h = 1
+                for t in ts {
+                    let th = height[t] ?? 0
+                    if th >= maxDepth { dropped.insert(Edge(from: top.symbol, to: t)) } else { h = max(h, th + 1) }
+                }
+                height[top.symbol] = h
+            }
+        }
+        return dropped
     }
 
     // MARK: Layers
@@ -324,21 +386,58 @@ struct MVRFragmentBuilder {
         "FixtureTypeId", "UserData",
     ]
 
+    /// Deepest object nesting kept (a layer's own objects are depth 1). Deeper objects are moved
+    /// up to the last kept level with their world placement, and reported. Real rigs nest a few
+    /// levels; a hostile file can nest thousands, which overflowed the stack here and would in
+    /// every recursive walk after it (export, rendering).
+    static let maxNestingDepth = 32
+
+    /// Reads a child list and everything under it, depth first in file order. Iterative (an
+    /// explicit stack of open lists), so nesting depth costs heap, not stack.
     mutating func readChildList(_ list: XNode?, parent: NodeParent, layer: LayerID, rootTransform: StageTransform, path: String) throws {
         guard let list else { return }
-        var siblingIndex: [String: Int] = [:]
-        for e in list.children {
+        struct OpenList {
+            var children: [XNode]
+            var next = 0
+            var siblingIndex: [String: Int] = [:]
+            var parent: NodeParent
+            var rootTransform: StageTransform
+            var path: String
+            var depth: Int
+        }
+        var stack = [OpenList(children: list.children, parent: parent, rootTransform: rootTransform, path: path, depth: 1)]
+        var flattened = 0
+        while let top = stack.last {
+            guard top.next < top.children.count else { stack.removeLast(); continue }
+            let e = top.children[top.next]
+            stack[stack.count - 1].next += 1
             guard Self.nodeElements.contains(e.name) else {
                 report.lost("element.\(e.name)", message: "<\(e.name)> “\(e["name"] ?? "")” is not an MVR object type and was skipped.", source: e["uuid"])
                 continue
             }
-            let n = siblingIndex[e.name, default: 0]
-            siblingIndex[e.name] = n + 1
-            try readNode(e, parent: parent, layer: layer, rootTransform: rootTransform, path: "\(path)/\(e.name)#\(n)")
+            let n = top.siblingIndex[e.name, default: 0]
+            stack[stack.count - 1].siblingIndex[e.name] = n + 1
+            let nodePath = "\(top.path)/\(e.name)#\(n)"
+            let (id, transform) = try readNode(e, parent: top.parent, layer: layer, rootTransform: top.rootTransform, path: nodePath)
+            guard let childList = e.child("ChildList") else { continue }
+            if top.depth < Self.maxNestingDepth {
+                stack.append(OpenList(children: childList.children, parent: .node(id), rootTransform: .identity, path: nodePath, depth: top.depth + 1))
+            } else {
+                // Too deep: the children become siblings of this object, placed where they were.
+                if !childList.children.isEmpty { flattened += 1 }
+                stack.append(OpenList(children: childList.children, parent: top.parent, rootTransform: transform, path: nodePath, depth: top.depth))
+            }
+        }
+        if flattened > 0 {
+            report.approximated("nesting", count: flattened,
+                                message: "Objects nested more than \(Self.maxNestingDepth) levels deep were moved up to level \(Self.maxNestingDepth), keeping their positions.")
         }
     }
 
-    mutating func readNode(_ e: XNode, parent: NodeParent, layer: LayerID, rootTransform: StageTransform, path: String) throws {
+    /// Reads one object (not its children: ``readChildList`` walks those) and returns its ID and
+    /// its transform relative to `parent`.
+    @discardableResult
+    mutating func readNode(_ e: XNode, parent: NodeParent, layer: LayerID, rootTransform: StageTransform, path: String) throws -> (NodeID, StageTransform) {
         nodeCounter += 1
         if nodeCounter % 500 == 0 { try progress.checkCancellation() }
         let name = e["name"] ?? e.name
@@ -413,7 +512,7 @@ struct MVRFragmentBuilder {
         keepUninterpreted(e, into: &node, label: label)
         try fragment.insert(node, into: parent)
         report.converted("object.\(e.name)")
-        try readChildList(e.child("ChildList"), parent: .node(id), layer: layer, rootTransform: .identity, path: path)
+        return (id, transform)
     }
 
     mutating func keepUninterpreted(_ e: XNode, into node: inout StageNode, label: String) {
@@ -648,13 +747,18 @@ struct MVRFragmentBuilder {
             let b = EmbeddedMeshBuilder.build(asset, key: ["mvr", "file", entry.name, EmbeddedMeshBuilder.contentHash(entry)], name: entry.name,
                                               fileName: entry.name, contentHash: EmbeddedMeshBuilder.contentHash(entry), conversion: meshConversion,
                                               recentreThreshold: options.meshRecentringThreshold, identity: asset.visionStage)
+            if let why = EmbeddedMeshBuilder.implausibility(b) {
+                report.lost("mesh", message: "“\(entry.name)” was not imported: \(why).", source: entry.name)
+                return nil
+            }
             fragment.meshes.upsert(b.mesh)
             for m in b.materials { fragment.materials.upsert(m) }
             report.converted("mesh", message: "“\(entry.name)”: \(asset.triangleCount) triangles.", source: entry.name)
             if let bounds = b.mesh.bounds {
-                let size = Double(simd_reduce_max(bounds.max - bounds.min))
+                // In Double: a Float difference can overflow to infinity (FIX-B).
+                let size = simd_reduce_max(SIMD3<Double>(bounds.max) - SIMD3<Double>(bounds.min))
                 if size > 200 && (ext == "glb" || ext == "gltf") {
-                    report.note("Mesh “\(entry.name)” is \(Int(size)) m across. If the exporter wrote glTF in millimetres, set the format setting mvr.gltfUnit to mm.", severity: .warning)
+                    report.note("Mesh “\(entry.name)” is \(Int(size.rounded())) m across. If the exporter wrote glTF in millimetres, set the format setting mvr.gltfUnit to mm.", severity: .warning)
                 }
             }
             built = b

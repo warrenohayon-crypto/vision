@@ -30,8 +30,15 @@ enum MVRMatrix {
         return t
     }
 
+    /// True when every component of the transform is finite, so ``text(_:)`` writes it exactly.
+    static func isWritable(_ t: StageTransform) -> Bool {
+        let c = t.matrix.columns
+        return [c.0, c.1, c.2, c.3].allSatisfy { v in (0..<4).allSatisfy { v[$0].isFinite } }
+    }
+
     /// The MVR text of a model-space transform: basis as is, origin in millimetres, both exact
-    /// (``MVRNumber``). The inverse of `parse(_:millimetresToMetres: true)`.
+    /// (``MVRNumber``). The inverse of `parse(_:millimetresToMetres: true)`. Check
+    /// ``isWritable(_:)`` first: non-finite components are written as 0.
     static func text(_ t: StageTransform) -> String {
         let c = t.mvrComponents()
         func triple(_ v: SIMD3<Double>, mm: Bool) -> String {
