@@ -18,7 +18,10 @@ import simd
 //   kg/m), plus the span's cable allowance (kg/m, user-entered, default 0), plus every item
 //   attached under one of its spans (fixtures, speakers, anything with a catalog weight) as a
 //   point load where it hangs along the run. Items attached under a point load that point
-//   directly (a bumper and its speakers under a hoist).
+//   directly (a bumper and its speakers under a hoist). A flown item attached to neither is
+//   counted on the nearest run it hangs under (within the attach tolerance in plan, at most
+//   ``Options/hangDepth`` below); otherwise it is flagged as flown but not rigged (amber), never
+//   silently dropped. Slings and bridles are loads, not rigging points.
 // - **Hoist self-weight** is assumed motor-up: the hoist body hangs from the structure above,
 //   so it adds to the anchor load, not to the hook load. A motor-down (climbing) hoist puts its
 //   own weight on the truss instead; enter it as a cable allowance if needed.
@@ -42,11 +45,15 @@ public struct RiggingAnalysis: Sendable, Equatable {
         public var attachTolerance: Double
         /// Utilisation at or above which a point is flagged as near its limit.
         public var cautionFraction: Double
+        /// How far below a run's axis a flown item that is not attached in the hierarchy may hang
+        /// and still count as a load on that run, metres.
+        public var hangDepth: Double
 
         public init(includeHidden: Bool = true, jointTolerance: Double = 0.05, attachTolerance: Double = 0.3,
-                    cautionFraction: Double = 0.8) {
+                    cautionFraction: Double = 0.8, hangDepth: Double = 1.5) {
             self.includeHidden = includeHidden; self.jointTolerance = jointTolerance
             self.attachTolerance = attachTolerance; self.cautionFraction = cautionFraction
+            self.hangDepth = hangDepth
         }
     }
 
@@ -173,12 +180,17 @@ public struct RiggingAnalysis: Sendable, Equatable {
         case idlePoint(NodeID)
         /// Truss spans closer than 30° to vertical that are not analysed.
         case verticalSpansSkipped(count: Int)
+        /// Flown items with no rigging above them (no span, no point, nothing nearby): their
+        /// weight is in no point load.
+        case flownItemsNotRigged(count: Int)
+        /// Flown items counted on a run by position (not attached to it in the hierarchy).
+        case itemsAttachedByPosition(count: Int)
 
         public var severity: Severity {
             switch self {
             case .overloaded, .uplift, .unsupportedRun, .unstableRun, .runOverRating: .red
-            case .nearLimit, .noRating, .runIncomplete, .jointIgnored: .amber
-            case .idlePoint, .verticalSpansSkipped: .green
+            case .nearLimit, .noRating, .runIncomplete, .jointIgnored, .flownItemsNotRigged: .amber
+            case .idlePoint, .verticalSpansSkipped, .itemsAttachedByPosition: .green
             }
         }
     }
@@ -186,6 +198,8 @@ public struct RiggingAnalysis: Sendable, Equatable {
     public var points: [Point]
     public var runs: [Run]
     public var issues: [Issue]
+    /// Flown items that no rigging carries (see ``Issue/flownItemsNotRigged(count:)``).
+    public var unriggedFlownItems: [NodeID]
 
     /// Sum of hook design loads, kg.
     public var totalDesignLoad: Double { points.reduce(0) { $0 + $1.designLoad } }
@@ -215,7 +229,9 @@ public struct RiggingAnalysis: Sendable, Equatable {
         var supportIDs: [NodeID] = []
         for item in items where included(item.id) {
             let node = item.node
-            if node.kind.parametric?.typeID == .support { supportIDs.append(node.id); continue }
+            // Slings and bridles (catalog `spanset`) are support objects too, but they hang from a
+            // point: they are loads, not rigging points.
+            if node.kind.parametric?.typeID == .support, item.product?.shape != .spanset { supportIDs.append(node.id); continue }
             guard let section = TrussSection.resolve(node, catalog: catalog) else { continue }
             let w = world[node.id] ?? node.transform
             let a = w.apply(toPoint: SIMD3(-section.length / 2, 0, 0)), b = w.apply(toPoint: SIMD3(section.length / 2, 0, 0))
@@ -320,6 +336,8 @@ public struct RiggingAnalysis: Sendable, Equatable {
         var runMissing = [[NodeID]](repeating: [], count: geometries.count)
         var direct: [NodeID: Double] = [:]
         var directMissing: [NodeID: [NodeID]] = [:]
+        var positionAttached = 0
+        var unrigged: [NodeID] = []
         let supportSet = Set(supportIDs)
         for item in items where included(item.id) {
             let id = item.id
@@ -341,6 +359,30 @@ public struct RiggingAnalysis: Sendable, Equatable {
                 }
             } else if let pt = carrier.point {
                 if let w = weight(id) { direct[pt, default: 0] += w } else { directMissing[pt, default: []].append(id) }
+            } else if item.isFlown {
+                // Flown but not attached in the hierarchy (MVR imports, placed by position): on the
+                // nearest run whose axis it hangs under or sits on, else reported as not rigged.
+                let p = (world[id] ?? item.node.transform).translation
+                var best: (run: Int, distance: Double, x: Double)?
+                for (ri, r) in geometries.enumerated() {
+                    let sAxis = simd_dot(p - r.origin, r.dir)
+                    guard sAxis >= r.minS - tol, sAxis <= r.maxS + tol else { continue }
+                    let onAxis = r.origin + sAxis * r.dir
+                    let plan = simd_length(SIMD2(p.x - onAxis.x, p.y - onAxis.y))
+                    guard plan <= options.attachTolerance + r.profile / 2,
+                          p.z <= onAxis.z + r.profile + 0.1, p.z >= onAxis.z - options.hangDepth else { continue }
+                    if best == nil || plan < best!.distance { best = (ri, plan, min(max(sAxis - r.minS, 0), r.maxS - r.minS)) }
+                }
+                if let best {
+                    positionAttached += 1
+                    if let w = weight(id) {
+                        runPoints[best.run].append(BeamStatics.PointLoad(position: best.x, force: w)); runAttached[best.run] += w
+                    } else {
+                        runMissing[best.run].append(id)
+                    }
+                } else {
+                    unrigged.append(id)
+                }
             }
         }
 
@@ -468,6 +510,9 @@ public struct RiggingAnalysis: Sendable, Equatable {
             points[id] = p
         }
         if verticalSkipped > 0 { issues.append(.verticalSpansSkipped(count: verticalSkipped)) }
+        if positionAttached > 0 { issues.append(.itemsAttachedByPosition(count: positionAttached)) }
+        if !unrigged.isEmpty { issues.append(.flownItemsNotRigged(count: unrigged.count)) }
+        self.unriggedFlownItems = unrigged
 
         self.points = supportIDs.map { points[$0]! }
         self.runs = runs

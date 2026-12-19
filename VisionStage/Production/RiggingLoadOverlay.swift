@@ -90,7 +90,7 @@ final class RiggingLoadOverlay {
     }
 
     private func makeLabel() -> ModelEntity {
-        let text = String(localized: "Rigging loads: estimate only, not a structural calculation")
+        let text = String(localized: "Estimate — not a structural calculation; must be verified by a qualified rigger/engineer.")
         let mesh = MeshResource.generateText(text, extrusionDepth: 0.001, font: .systemFont(ofSize: 0.1, weight: .semibold),
                                              alignment: .center)
         let e = ModelEntity(mesh: mesh, materials: [UnlitMaterial(color: .white)])

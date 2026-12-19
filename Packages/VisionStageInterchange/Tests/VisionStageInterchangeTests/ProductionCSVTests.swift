@@ -98,3 +98,18 @@ struct ProductionCSVTests {
         #expect(try records(Data(contentsOf: powerURL))[0][0] == ProductionEstimate.power)
     }
 }
+
+@Suite("Rigging CSV flags (P1-02)")
+struct ProductionCSVFlagTests {
+    @Test func unriggedFlownItemsAreReported() throws {
+        var doc = StageDocument()
+        let layer = DesignLayer(name: "L")
+        doc.layers.append(layer)
+        _ = try doc.add(StageNode(name: "Lonely spot", kind: catalog.product(id: "robe-megapointe")!.makeNodeKind(),
+                                  transform: StageTransform(translation: SIMD3(0, 0, 7)), layerID: layer.id))
+        let (data, report) = RiggingCSVExporter.exportData(doc)
+        let r = try records(data)
+        #expect(r.last?.last?.contains("1 flown item(s) have no rigging point or truss above them") == true)
+        #expect(report.notes.contains { $0.text.hasPrefix("1 flown item(s)") && $0.severity == .warning })
+    }
+}

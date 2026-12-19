@@ -374,7 +374,12 @@ private struct RiggingTab: View {
         let unrated = a.points.filter { $0.workingLoadLimit == nil }.count
         if unrated > 0 { texts.append(String(localized: "Rigging points without a working load limit: \(unrated)")) }
         for issue in a.issues {
-            if case .verticalSpansSkipped(let n) = issue { texts.append(String(localized: "Vertical truss spans not analysed: \(n)")) }
+            switch issue {
+            case .verticalSpansSkipped(let n): texts.append(String(localized: "Vertical truss spans not analysed: \(n)"))
+            case .flownItemsNotRigged(let n): texts.append(String(localized: "Flown items with no rigging point or truss above them (not in any load): \(n)"))
+            case .itemsAttachedByPosition(let n): texts.append(String(localized: "Flown items counted on a truss by position (not attached to it): \(n)"))
+            default: break
+            }
         }
         return texts
     }
@@ -405,6 +410,7 @@ private struct RiggingTab: View {
                 } header: {
                     Text(verbatim: node.name)
                 }
+                .id(id)   // fresh fields per node, so a pending entry never lands on the next selection
             } else if TrussSection.resolve(node, catalog: .bundled) != nil {
                 Section {
                     ProductionNumberField(title: "Cable Allowance", unit: "kg/m",
@@ -424,6 +430,7 @@ private struct RiggingTab: View {
                 } header: {
                     Text(verbatim: node.name)
                 }
+                .id(id)
             }
         }
     }
@@ -621,6 +628,7 @@ private struct PowerTab: View {
             } header: {
                 Text(verbatim: node.name)
             }
+            .id(id)
         }
     }
 }

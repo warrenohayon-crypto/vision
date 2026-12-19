@@ -87,11 +87,18 @@ public enum RiggingReportCSV {
                  .designLoad: .decimal(run.totalLoad, fractionDigits: 1), .status: .text(statusText(run.status)),
                  .notes: .text(notes.joined(separator: "; "))])
         }
+        var totalNotes = ["Design load = larger of the continuous-beam and cut-at-points values, plus loads hung directly; anchor load adds the hoist's own weight (motor-up)."]
+        if !analysis.unriggedFlownItems.isEmpty {
+            totalNotes.append("\(analysis.unriggedFlownItems.count) flown item(s) have no rigging point or truss above them and are in no load.")
+        }
+        for case .itemsAttachedByPosition(let n) in analysis.issues {
+            totalNotes.append("\(n) flown item(s) counted on a truss by position (not attached to it).")
+        }
         row([.section: "Total", .name: "All points", .directLoad: .decimal(analysis.points.reduce(0) { $0 + $1.directLoad }, fractionDigits: 1),
              .designLoad: .decimal(analysis.totalDesignLoad, fractionDigits: 1),
              .hoistWeight: .decimal(analysis.points.reduce(0) { $0 + $1.selfWeight }, fractionDigits: 1),
              .anchorLoad: .decimal(analysis.totalAnchorLoad, fractionDigits: 1),
-             .notes: "Design load = larger of the continuous-beam and cut-at-points values, plus loads hung directly; anchor load adds the hoist's own weight (motor-up)."])
+             .notes: .text(totalNotes.joined(separator: " "))])
         return csv
     }
 }
@@ -186,6 +193,10 @@ public struct RiggingCSVExporter: Exporter {
         if analysis.points.isEmpty { report.note("No rigging points (hoists or support objects) in the document.") }
         let over = analysis.points.filter { $0.status == .overloaded }.count
         if over > 0 { report.note("\(over) rigging point(s) over their working load limit.", severity: .warning) }
+        if !analysis.unriggedFlownItems.isEmpty {
+            report.note("\(analysis.unriggedFlownItems.count) flown item(s) have no rigging point or truss above them and are in no load.",
+                        severity: .warning)
+        }
         if analysis.runs.contains(where: { $0.kind == .unsupported || $0.kind == .unstable }) {
             report.note("Some truss runs have fewer than two rigging points.", severity: .warning)
         }

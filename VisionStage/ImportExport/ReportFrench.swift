@@ -254,6 +254,8 @@ nonisolated enum ReportFrench {
         (#"No rigging points \(hoists or support objects\) in the document\."#,
          "Aucun point d’accroche (moteur ou support) dans le document."),
         (#"(\d+) rigging point\(s\) over their working load limit\."#, "$1 point(s) d’accroche au-delà de leur CMU."),
+        (#"(\d+) flown item\(s\) have no rigging point or truss above them and are in no load\."#,
+         "$1 élément(s) suspendu(s) sans point d’accroche ni structure au-dessus : compté(s) dans aucune charge."),
         (#"Some truss runs have fewer than two rigging points\."#, "Certaines lignes de structure ont moins de deux points d’accroche."),
         (#"(\d+) circuit\(s\) over their breaker rating\."#, "$1 circuit(s) au-delà du calibre de leur disjoncteur."),
         (#"(\d+) device\(s\) are not assigned to a circuit\."#, "$1 appareil(s) sans circuit attribué."),

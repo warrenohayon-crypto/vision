@@ -79,6 +79,20 @@ struct BeamStaticsTests {
         #expect(near(r.segmentReactions, [80.0 / 3, 80.0 / 3, 80.0 / 3]))
     }
 
+    @Test func fourPointContinuousUniformLoad() {
+        // Three equal spans L = 2, w = 5 (wL = 10): beam tables give 0.4, 1.1, 1.1, 0.4 wL.
+        // Three-moment: 2·M1·4 + M2·2 = −2·(5·8/4) and symmetric → M1 = M2 = −wL²/10 = −2.
+        let r = BeamStatics.solve(supports: [0, 2, 4, 6], points: [], distributed: [UDL(start: 0, end: 6, intensity: 5)])
+        #expect(near(r.reactions, [4, 11, 11, 4]))
+        #expect(near(r.supportMoments, [0, -2, -2, 0]))
+        // Unequal: P = 100 at the middle of the second of three spans (2, 4, 2) — check against
+        // Clapeyron by hand: 2·M1·6 + 4·M2 = −100·2·(16 − 4)/4 = −600, symmetric → M1 = M2 = −37.5.
+        // R0 = 0 + (−37.5)/2 = −18.75 (uplift); R1 = 18.75 + 50 = 68.75.
+        let u = BeamStatics.solve(supports: [0, 2, 6, 8], points: [PL(position: 4, force: 100)], distributed: [])
+        #expect(near(u.supportMoments, [0, -37.5, -37.5, 0]))
+        #expect(near(u.reactions, [-18.75, 68.75, 68.75, -18.75]))
+    }
+
     @Test func manySupportsStayInEquilibrium() {
         let supports = [0.0, 2.5, 4, 7.25, 9]
         let points = [PL(position: 1, force: 40), PL(position: 3, force: 22), PL(position: 8.5, force: 61), PL(position: 9.6, force: 15)]
@@ -287,6 +301,34 @@ struct RiggingAnalysisTests {
         #expect(after.runs[0].kind == .simplySupported)
         #expect(after.points.map(\.continuousLoad).allSatisfy { near($0, 16.5) })
         #expect(after.points.allSatisfy { $0.status == .noRating })
+    }
+
+    @Test func slingsAreLoadsNotPoints() throws {
+        var (doc, layer, spans, hoists) = try twoSpanRun()
+        let before = RiggingAnalysis(document: doc, catalog: catalog).point(hoists[0])!.designLoad
+        // A 0.5 kg round sling at the hoist's position, as a child of the span.
+        _ = try place("generique-elingue-ronde-2-m", "Sling", at: SIMD3(-1.5, 0, 0.1), in: &doc, layer: layer, under: spans[0])
+        let r = RiggingAnalysis(document: doc, catalog: catalog)
+        #expect(r.points.count == 2)
+        #expect(near(r.point(hoists[0])!.designLoad, before + 0.5))
+    }
+
+    @Test func flownItemsOutsideTheHierarchyAreCountedOrFlagged() throws {
+        var (doc, layer, _, hoists) = try twoSpanRun()
+        // A spot hung 30 cm under the run at x = 1.5, top level (an MVR import): on the run by position.
+        _ = try place(spot, "Loose spot", at: SIMD3(1.5, 0, 7.7), in: &doc, layer: layer)
+        var r = RiggingAnalysis(document: doc, catalog: catalog)
+        #expect(near(r.runs[0].attachedWeight, 22))
+        // 22 kg at 4.5 m of 6 m: 5.5 left, 16.5 right, on top of 16.5 each.
+        #expect(near(r.point(hoists[0])!.continuousLoad, 22))
+        #expect(near(r.point(hoists[1])!.continuousLoad, 33))
+        #expect(r.issues.contains(.itemsAttachedByPosition(count: 1)))
+        // A spot flown far from any truss: flagged, never silently dropped.
+        let far = try place(spot, "Far spot", at: SIMD3(10, 10, 7), in: &doc, layer: layer)
+        r = RiggingAnalysis(document: doc, catalog: catalog)
+        #expect(r.unriggedFlownItems == [far])
+        #expect(r.issues.contains(.flownItemsNotRigged(count: 1)))
+        #expect(r.worstSeverity == .amber)
     }
 
     @Test func largeTrussRigFormsRunsQuickly() throws {

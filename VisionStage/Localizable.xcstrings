@@ -4238,6 +4238,26 @@
         }
       }
     },
+    "Flown items counted on a truss by position (not attached to it): %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éléments suspendus comptés sur une structure d’après leur position (non rattachés) : %lld"
+          }
+        }
+      }
+    },
+    "Flown items with no rigging point or truss above them (not in any load): %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éléments suspendus sans point d’accroche ni structure au-dessus (comptés dans aucune charge) : %lld"
+          }
+        }
+      }
+    },
     "Focus Point" : {
       "localizations" : {
         "fr" : {
@@ -7579,16 +7599,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Points d’accroche"
-          }
-        }
-      }
-    },
-    "Rigging loads: estimate only, not a structural calculation" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Charges d’accroche : estimation seulement, pas un calcul de structure"
           }
         }
       }
