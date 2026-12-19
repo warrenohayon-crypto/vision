@@ -7,7 +7,7 @@ import VisionStageInterchange
 /// FIX-B: the review's hostile mesh files (`Fixtures/Repros`, from build/review-01/fuzz/mesh-repro).
 /// Each crashed GLTFKit2, hung Assimp, or trapped a precondition. The checks run in every build;
 /// the full imports exercise whichever loaders this build has.
-@Suite("Mesh import hardening")
+@Suite("Mesh import hardening", .serialized)
 struct MeshImportHardeningTests {
     static func repro(_ name: String) throws -> URL {
         try Fixture.url("Repros/\(name)")
@@ -22,16 +22,18 @@ struct MeshImportHardeningTests {
     /// File → part of the reason GLTFPreflight gives.
     static let gltfRepros: [(String, String)] = [
         ("cubes_glb-flip-37.glb", "JSON"),
-        ("cubes_gltf-num-31.gltf", "accessor 2 has an invalid count"),
+        ("cubes_gltf-num-31.gltf", "accessor 2"),
         ("cubes_gltf-num-35.gltf", "buffer 0 has no length"),
-        ("glb-acc0-count2147483647.glb", "accessor 0 has an invalid count"),
+        ("glb-acc0-count2147483647.glb", "accessor 0"),
         ("glb-acc0-off1000000000.glb", "accessor 0 reads past the end"),
         ("glb-acc0-sparse-huge.glb", "sparse"),
         ("glb-acc0-sparse-oob.glb", "sparse index"),
-        ("glb-acc2-count2147483648.glb", "accessor 2 has an invalid count"),
+        ("glb-acc2-count2147483648.glb", "accessor 2"),
         ("glb-buf-len0.glb", "buffer 0 has no length"),
         ("glb-ext-meshopt.glb", "meshopt"),
         ("glb-ext-meshopt2.glb", "meshopt"),
+        // A good header and a corrupt payload: GLTFKit2 dereferenced null decoding it.
+        ("glb-ext-meshopt-goodheader.glb", "meshopt"),
         ("gltf-buf-len0.gltf", "buffer 0 has no length"),
     ]
 
@@ -44,6 +46,7 @@ struct MeshImportHardeningTests {
             Issue.record("\(name) passed the preflight")
         } catch let failure as GLTFPreflight.Failure {
             #expect(failure.reason.contains(expected), "\(name): \(failure.reason)")
+            #expect(failure.unsupported == name.contains("meshopt"), "\(name)")
         }
     }
 
@@ -121,7 +124,7 @@ struct MeshImportHardeningTests {
         refuses("<COLLADA><float_array count=\"-1\"/></COLLADA>", "count")
         refuses("<COLLADA><p>1 2 x</p></COLLADA>", "x")
         refuses("<COLLADA><p>1 99999999999</p></COLLADA>", "too large")
-        refuses("<COLLADA><vcount>16777216 1</vcount></COLLADA>", "vcount")
+        refuses("<COLLADA><vcount>134217728 1</vcount></COLLADA>", "vcount")
         refuses("<COLLADA><vcount>-3</vcount></COLLADA>", "-3")
         refuses(String(repeating: "<node>", count: 300) + String(repeating: "</node>", count: 300), "nests")
     }
@@ -169,20 +172,34 @@ struct MeshImportHardeningTests {
     }
 
     /// The whole import, with whichever loaders this build has: a clean error, or a scene with
-    /// only finite numbers. Before FIX-B these crashed, hung, or trapped.
-    @Test(arguments: allRepros)
+    /// only finite numbers. Before FIX-B these crashed, hung, or trapped. When the loader that
+    /// reads a repro is built in, the refusal must be the preflight's (not the watchdog's, which
+    /// would leave a thread spinning), so removing a preflight call fails this test.
+    @Test(.timeLimit(.minutes(1)), arguments: allRepros)
     func reproImportsCleanlyOrFails(_ name: String) async throws {
         let url = try Self.repro(name)
+        let ext = url.pathExtension
+        let expected: String? =
+            MeshImportLoaders.hasGLTF && (ext == "glb" || ext == "gltf") ? Self.gltfRepros.first { $0.0 == name }?.1
+            : MeshImportLoaders.hasAssimp ? Self.daeRepros.first { $0.0 == name }?.1 : nil
+        let abandoned = AssimpWatchdog.abandonedCount
         let result: ImportResult
         do {
             result = try await Fixture.registry.importFile(at: url, options: ImportOptions())
-        } catch is InterchangeError {
-            return // a clean refusal, or no loader for this format in this build
+        } catch let error as InterchangeError {
+            if let expected {
+                let reason: String
+                switch error {
+                case .malformed(_, let r): reason = r
+                case .unsupported(let r): reason = r
+                default: Issue.record("\(name): \(error)"); return
+                }
+                #expect(reason.contains(expected), "\(name): \(reason)")
+                #expect(AssimpWatchdog.abandonedCount == abandoned, "\(name) timed out")
+            }
+            return // otherwise: a clean refusal, or no loader for this format in this build
         }
-        // Repros the preflight refuses must not get this far when the loader that reads them is built in.
-        let ext = url.pathExtension
-        if MeshImportLoaders.hasGLTF, ext == "glb" || ext == "gltf" { Issue.record("\(name) imported") }
-        if MeshImportLoaders.hasAssimp, Self.daeRepros.contains(where: { $0.0 == name }) { Issue.record("\(name) imported") }
+        #expect(expected == nil, "\(name) imported")
         for mesh in result.fragment.meshes.sortedByID {
             #expect(mesh.positions.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite }, "\(name): non-finite vertex")
         }

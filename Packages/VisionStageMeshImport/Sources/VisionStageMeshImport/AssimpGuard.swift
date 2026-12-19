@@ -38,7 +38,7 @@ public enum AssimpGuard {
 /// - every `count` attribute and every `<vcount>` sum must be at most ``maximumCount``.
 public enum COLLADAPreflight {
     public static let maximumDepth = 256
-    public static let maximumCount = 1 << 24
+    public static let maximumCount = 1 << 27
 
     public struct Failure: Error, Equatable, CustomStringConvertible {
         public var reason: String
@@ -97,7 +97,7 @@ public enum COLLADAPreflight {
             if let count = attributes["count"] {
                 let t = count.trimmingCharacters(in: .whitespaces)
                 guard t.utf8.allSatisfy({ $0 >= 0x30 && $0 <= 0x39 }), !t.isEmpty, t.count <= 10, let n = Int(t), n <= COLLADAPreflight.maximumCount else {
-                    return stop(parser, "<\(elementName)> has count “\(count.prefix(20))”, which is not a usable count")
+                    return stop(parser, "<\(elementName)> has count “\(count.prefix(20))”, which is not a count VisionStage can read (at most \(COLLADAPreflight.maximumCount))")
                 }
             }
             let name = COLLADAPreflight.local(elementName)
@@ -115,7 +115,7 @@ public enum COLLADAPreflight {
             switch COLLADAPreflight.checkIntegers(c.text, element: c.name) {
             case .failure(let f): stop(parser, f.reason)
             case .success(let sum):
-                if c.name == "vcount", sum > COLLADAPreflight.maximumCount { stop(parser, "<vcount> adds up to more than \(COLLADAPreflight.maximumCount)") }
+                if c.name == "vcount", sum > COLLADAPreflight.maximumCount { stop(parser, "<vcount> adds up to more than the \(COLLADAPreflight.maximumCount) vertices VisionStage reads") }
             }
         }
 

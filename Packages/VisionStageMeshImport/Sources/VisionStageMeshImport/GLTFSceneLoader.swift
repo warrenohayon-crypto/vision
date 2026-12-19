@@ -22,7 +22,7 @@ public struct GLTFSceneLoader: MeshSceneLoader {
         // GLTFKit2 trusts accessors and buffers (FIX-B): check them first. From bytes there is
         // no folder, so an external buffer cannot be read and the file is refused.
         do { try GLTFPreflight.check(data) } catch let failure as GLTFPreflight.Failure {
-            throw InterchangeError.malformed(fileName: fileName, reason: failure.reason)
+            throw failure.interchangeError(fileName: fileName)
         }
         let asset: GLTFAsset
         do {
@@ -49,7 +49,7 @@ public struct GLTFSceneLoader: MeshSceneLoader {
                 return try? Data(contentsOf: resolved, options: .mappedIfSafe)
             }
         } catch let failure as GLTFPreflight.Failure {
-            throw InterchangeError.malformed(fileName: url.lastPathComponent, reason: failure.reason)
+            throw failure.interchangeError(fileName: url.lastPathComponent)
         }
         let asset: GLTFAsset
         do {

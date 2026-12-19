@@ -63,7 +63,9 @@ public struct AssimpSceneLoader: MeshSceneLoader {
     /// The size cap, and for COLLADA the checks that keep Assimp's known loops out (``AssimpGuard``).
     private func preflight(_ data: Data, fileName: String, format: InterchangeFormat) throws {
         try AssimpGuard.checkSize(data.count, fileName: fileName)
-        guard format.id == InterchangeFormat.dae.id else { return }
+        // Also COLLADA content under another name, in case Assimp picks its reader by content.
+        let looksLikeCOLLADA = data.prefix(4096).range(of: Data("<COLLADA".utf8)) != nil
+        guard format.id == InterchangeFormat.dae.id || looksLikeCOLLADA else { return }
         do { try COLLADAPreflight.check(data) } catch let failure as COLLADAPreflight.Failure {
             throw InterchangeError.malformed(fileName: fileName, reason: failure.reason)
         }

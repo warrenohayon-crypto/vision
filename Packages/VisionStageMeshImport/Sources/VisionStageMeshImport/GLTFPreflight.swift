@@ -1,33 +1,42 @@
 import Foundation
+import VisionStageInterchange
 
 /// Checks a glTF 2.0 file's JSON against its actual buffers before GLTFKit2 sees it (FIX-B).
 ///
 /// GLTFKit2 trusts the file: `GLTFPackedDataForAccessor` copies `count × stride` bytes from
 /// wherever an accessor points, sparse indices are written without a bounds check, a zero-length
 /// buffer is read as if it held data, and its meshopt decoder `assert`s on a bad header (which
-/// aborts the app; the release framework keeps its asserts). Every one of those crashed the app
-/// from a 2 KB file in the review's fuzzing. So nothing reaches GLTFKit2 unless:
+/// aborts the app; the release framework keeps its asserts) and dereferences null when a payload
+/// with a good header fails to decode. Every one of those crashed the app from a 2 KB file in the
+/// review's fuzzing. So nothing reaches GLTFKit2 unless:
 ///
 /// - every buffer has `byteLength ≥ 1` and its bytes are really there (GLB `BIN` chunk, `data:`
 ///   URI, or a file `resolve` returns); a meshopt fallback buffer may have no bytes;
 /// - every buffer view lies inside its buffer, with a legal `byteStride`;
-/// - every meshopt-compressed view (`EXT_meshopt_compression`) has its payload inside its source
-///   buffer, a legal mode, stride, count and filter, `count × byteStride` within the view, and
-///   the header byte GLTFKit2 asserts on;
+/// - no buffer view is meshopt-compressed (`EXT_`/`KHR_meshopt_compression`): a payload can only
+///   be validated by decoding it, and GLTFKit2 does not export the decoder, so such files are
+///   refused as unsupported (``Failure/unsupported``);
 /// - every accessor's elements (`byteOffset + stride × (count − 1) + elementSize`) lie inside its
 ///   view, and every sparse index (read from the buffer) is below the accessor's count;
-/// - counts stay below ``maximumElementCount``.
+/// - accessors GLTFKit2 materialises without reading real bytes (no buffer view, sparse) stay
+///   below ``maximumElementCount`` and ``maximumAccessorBytes``.
 ///
 /// All arithmetic is overflow-checked. This is always compiled (it needs no GLTFKit2), so it is
 /// tested in every build.
 public enum GLTFPreflight {
     public struct Failure: Error, Equatable, CustomStringConvertible {
         public var reason: String
+        /// The file may be valid but uses something VisionStage cannot read safely (meshopt).
+        public var unsupported = false
         public var description: String { reason }
+
+        /// The error an importer reports for `fileName`.
+        public func interchangeError(fileName: String) -> InterchangeError {
+            unsupported ? .unsupported("\(fileName): \(reason)") : .malformed(fileName: fileName, reason: reason)
+        }
     }
 
-    /// Most elements one accessor may hold (16 M: far above any stage model, far below what
-    /// would exhaust memory when GLTFKit2 materialises it).
+    /// Most elements of an accessor GLTFKit2 materialises without real bytes behind it (16 M).
     public static let maximumElementCount = 1 << 24
 
     /// Most bytes one accessor may unpack to (256 MB): an accessor without a buffer view is
@@ -152,7 +161,7 @@ public enum GLTFPreflight {
             func bufferLength(_ i: Int) -> Int { int(buffers[i]["byteLength"]) ?? 0 }
 
             // Buffer views.
-            struct View { var buffer: Int; var offset: Int; var length: Int; var stride: Int?; var compressed: Bool }
+            struct View { var buffer: Int; var offset: Int; var length: Int; var stride: Int? }
             var parsed: [View] = []
             for (i, v) in views.enumerated() {
                 guard let buffer = int(v["buffer"]), buffer < buffers.count else { throw fail("buffer view \(i) names no buffer") }
@@ -166,14 +175,13 @@ public enum GLTFPreflight {
                     guard let s = int(v["byteStride"]), (4...252).contains(s), s % 4 == 0 else { throw fail("buffer view \(i) has an invalid byteStride") }
                     stride = s
                 }
-                let ext = (v["extensions"] as? [String: Any])?["EXT_meshopt_compression"]
-                if let ext {
-                    guard let m = ext as? [String: Any] else { throw fail("buffer view \(i) has an invalid meshopt extension") }
-                    try checkMeshopt(m, view: i, viewLength: length, buffers: buffers, bufferBytes: bufferBytes)
-                } else if bufferBytes[buffer] == nil {
-                    throw fail("buffer view \(i) reads a buffer that has no data")
+                let extensions = v["extensions"] as? [String: Any]
+                if extensions?["EXT_meshopt_compression"] != nil || extensions?["KHR_meshopt_compression"] != nil {
+                    throw Failure(reason: "buffer view \(i) uses meshopt compression, which VisionStage cannot read safely yet; export the model without meshopt compression",
+                                  unsupported: true)
                 }
-                parsed.append(View(buffer: buffer, offset: offset, length: length, stride: stride, compressed: ext != nil))
+                if bufferBytes[buffer] == nil { throw fail("buffer view \(i) reads a buffer that has no data") }
+                parsed.append(View(buffer: buffer, offset: offset, length: length, stride: stride))
             }
 
             // Accessors.
@@ -182,8 +190,12 @@ public enum GLTFPreflight {
                       let type = a["type"] as? String, let elementSize = elementSize(type: type, componentSize: componentSize) else {
                     throw fail("accessor \(i) has an invalid type")
                 }
-                guard let count = int(a["count"]), count >= 1, count <= maximumElementCount,
-                      let total = mul(count, elementSize), total <= maximumAccessorBytes else { throw fail("accessor \(i) has an invalid count") }
+                guard let count = int(a["count"]), count >= 1, let total = mul(count, elementSize) else { throw fail("accessor \(i) has an invalid count") }
+                // An accessor read from real bytes is bounded by the file itself (checked below);
+                // one GLTFKit2 materialises (no buffer view, sparse) is capped.
+                if a["bufferView"] == nil || a["sparse"] != nil, count > maximumElementCount || total > maximumAccessorBytes {
+                    throw fail("accessor \(i) is too large (more than \(maximumElementCount) elements or \(maximumAccessorBytes >> 20) MB to unpack)")
+                }
                 let offset = a["byteOffset"] == nil ? 0 : int(a["byteOffset"])
                 guard let offset else { throw fail("accessor \(i) has an invalid byteOffset") }
                 if a["bufferView"] != nil {
@@ -198,48 +210,13 @@ public enum GLTFPreflight {
                     throw fail("accessor \(i) has an offset but no buffer view")
                 }
                 if let sparse = a["sparse"] {
-                    try checkSparse(sparse, accessor: i, count: count, elementSize: elementSize, views: parsed.map { ($0.buffer, $0.offset, $0.length, $0.compressed) },
+                    try checkSparse(sparse, accessor: i, count: count, elementSize: elementSize, views: parsed.map { ($0.buffer, $0.offset, $0.length) },
                                     bufferBytes: bufferBytes)
                 }
             }
         }
 
-        func checkMeshopt(_ m: [String: Any], view: Int, viewLength: Int, buffers: [[String: Any]], bufferBytes: [Data?]) throws {
-            func bad(_ what: String) -> Failure { fail("buffer view \(view): meshopt \(what)") }
-            guard let source = int(m["buffer"]), source < buffers.count, let bytes = bufferBytes[source] else { throw bad("source buffer has no data") }
-            let offset = m["byteOffset"] == nil ? 0 : int(m["byteOffset"])
-            guard let offset, let length = int(m["byteLength"]), length >= 1, let end = add(offset, length), end <= bytes.count else {
-                throw bad("data lies outside its buffer")
-            }
-            guard let stride = int(m["byteStride"]), let count = int(m["count"]), count >= 1, count <= maximumElementCount,
-                  let decoded = mul(stride, count), decoded <= viewLength else {
-                throw bad("count × byteStride does not fit the view")
-            }
-            let filter = m["filter"] as? String ?? "NONE"
-            let header = bytes[bytes.startIndex + offset]
-            switch m["mode"] as? String {
-            case "ATTRIBUTES":
-                guard stride % 4 == 0, (4...256).contains(stride) else { throw bad("byteStride \(stride) is invalid for attributes") }
-                guard header == 0xA0 else { throw bad("data does not start with a vertex header") }
-                switch filter {
-                case "NONE": break
-                case "OCTAHEDRAL": guard stride == 4 || stride == 8 else { throw bad("octahedral filter needs byteStride 4 or 8") }
-                case "QUATERNION": guard stride == 8 else { throw bad("quaternion filter needs byteStride 8") }
-                case "EXPONENTIAL": break   // stride % 4 == 0, checked above
-                default: throw bad("filter \(filter) is unknown")
-                }
-            case "TRIANGLES":
-                guard stride == 2 || stride == 4, count % 3 == 0, filter == "NONE" else { throw bad("triangles need byteStride 2 or 4 and a count divisible by 3") }
-                guard header == 0xE1 else { throw bad("data does not start with an index header") }
-            case "INDICES":
-                guard stride == 2 || stride == 4, filter == "NONE" else { throw bad("indices need byteStride 2 or 4") }
-                guard header == 0xD1 else { throw bad("data does not start with an index sequence header") }
-            default:
-                throw bad("mode is unknown")
-            }
-        }
-
-        func checkSparse(_ value: Any, accessor i: Int, count: Int, elementSize: Int, views: [(buffer: Int, offset: Int, length: Int, compressed: Bool)],
+        func checkSparse(_ value: Any, accessor i: Int, count: Int, elementSize: Int, views: [(buffer: Int, offset: Int, length: Int)],
                          bufferBytes: [Data?]) throws {
             func bad(_ what: String) -> Failure { fail("accessor \(i): sparse \(what)") }
             guard let sparse = value as? [String: Any], let n = int(sparse["count"]), n >= 1, n <= count,
@@ -262,7 +239,7 @@ public enum GLTFPreflight {
             }
             // The index values themselves: GLTFKit2 writes element `index` without checking it.
             let view = views[iv]
-            guard !view.compressed, let bytes = bufferBytes[view.buffer] else { throw bad("indices cannot be checked") }
+            guard let bytes = bufferBytes[view.buffer] else { throw bad("indices cannot be checked") }
             let base = bytes.startIndex + view.offset + indexOffset
             var previous = -1
             for k in 0..<n {
