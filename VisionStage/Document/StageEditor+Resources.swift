@@ -36,10 +36,18 @@ extension StageEditor {
     /// plus each held file a wall of `document` (or of one of its symbols) shows. Content only an
     /// undone edit referenced is left out.
     func resourceFiles(for document: StageDocument) -> [String: Data] {
-        var names = openedResourceNames
-        names.formUnion(Self.ledContentNames(in: document))
+        Self.resourceFiles(for: document, library: resourceLibrary, opened: openedResourceNames)
+    }
+
+    /// ``resourceFiles(for:)`` on any thread, from a copy of the library.
+    nonisolated static func resourceFiles(for document: StageDocument, library: [String: Data], opened: Set<String>) -> [String: Data] {
+        pick(opened.union(ledContentNames(in: document)), from: library)
+    }
+
+    /// The files of `library` named in `names`.
+    nonisolated static func pick(_ names: Set<String>, from library: [String: Data]) -> [String: Data] {
         var files: [String: Data] = [:]
-        for name in names { if let data = resourceLibrary[name] { files[name] = data } }
+        for name in names { if let data = library[name] { files[name] = data } }
         return files
     }
 

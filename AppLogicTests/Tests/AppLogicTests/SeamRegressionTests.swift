@@ -224,3 +224,61 @@ struct ImportReviewStalenessTests {
         #expect(!editor.store.document.sceneRootIDs.isEmpty)
     }
 }
+
+@MainActor
+@Suite("Saving during a drag, off the main thread (FIX-C)")
+struct SaveSnapshotTests {
+    /// Review: an autosave during an open 3D drag wrote the mid-drag position and marked it saved;
+    /// a cancelled drag then left the document clean with the cancelled position on disk.
+    @Test func anAutosaveDuringADragWritesThePreDragState() throws {
+        let file = StageFileDocument(package: VStagePackage(document: try SampleDocuments.festivalDemo()))
+        let editor = file.editor
+        let undo = UndoManager(); undo.groupsByEvent = false
+        editor.undoManager = undo
+        let before = editor.store.document
+        let id = before.sceneRootIDs[0]
+        let move = try #require(Drafting.translateCommand([id], by: SIMD3(3, 0, 0), in: before))
+        editor.update(move, interaction: "drag")
+        #expect(editor.store.document != before)
+
+        let snapshot = file.makeSnapshot()
+        var saved = snapshot.package.document
+        saved.info.modifiedAt = before.info.modifiedAt
+        #expect(saved == before, "the autosave wrote the mid-drag state")
+        let background = try #require(file.backgroundSnapshot())
+        #expect(background.savePoint == snapshot.savePoint)
+        editor.markSaved(at: snapshot.savePoint)
+
+        // Cancelled: back to what is on disk, clean.
+        editor.cancelInteraction("drag")
+        #expect(editor.store.document == before)
+        #expect(!editor.store.isDirty)
+
+        // Finished: one undo step, edited, and the next save writes the move.
+        editor.update(move, interaction: "drag2")
+        grouped(undo) { editor.endInteraction("drag2") }
+        #expect(editor.store.isDirty)
+        #expect(undo.canUndo)
+        #expect(file.makeSnapshot().package.document.node(id)?.transform == editor.store.document.node(id)?.transform)
+    }
+
+    /// Review: `snapshot` blocked on the main thread when called from another thread. That path
+    /// now reads the copy the editor keeps current: every change, GDTF and LED files included.
+    @Test func theBackgroundCopyFollowsEveryChange() throws {
+        let file = StageFileDocument(package: VStagePackage(document: try SampleDocuments.festivalDemo()))
+        let editor = file.editor
+        editor.addLEDWall(LEDWallParameters(columns: 2, rows: 2))
+        let wall = try #require(editor.selectedID)
+        let name = try #require(editor.setLEDWallContent(wall, data: Data([1, 2, 3]), fileName: "p.png"))
+        editor.addGDTFFiles(["extra.gdtf": Data([9])])
+        let main = file.makeSnapshot()
+        let background = try #require(file.backgroundSnapshot())
+        var a = main.package.document, b = background.package.document
+        a.info.modifiedAt = nil; b.info.modifiedAt = nil
+        #expect(a == b)
+        #expect(background.savePoint == main.savePoint)
+        #expect(background.package.textures[name] == Data([1, 2, 3]))
+        #expect(background.package.textures == main.package.textures)
+        #expect(background.package.gdtfFiles == main.package.gdtfFiles)
+    }
+}

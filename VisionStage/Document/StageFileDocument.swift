@@ -22,8 +22,10 @@ extension UTType {
 /// **Threads.** SwiftUI creates, reads and writes documents off the main actor, so the reading
 /// and writing parts here are `nonisolated` and work on `Sendable` values only. The editor (and
 /// its `@MainActor` `DocumentStore`) is created on the main actor the first time a view asks for
-/// it. `snapshot` hops to the main actor to copy the document; the copy is encoded in
-/// `fileWrapper(snapshot:configuration:)`, off the main actor.
+/// it. `snapshot` copies the document on the main actor; called on another thread it takes the
+/// copy the editor keeps up to date (``StageEditor/onSaveSourceChange``) instead of waiting for
+/// the main actor, which could deadlock if the main thread waits for that save. The copy is
+/// encoded in `fileWrapper(snapshot:configuration:)`, off the main actor.
 ///
 /// **Edited state.** SwiftUI marks the document edited, and autosaves it, from the window's
 /// `UndoManager`; ``StageEditor`` registers each step of the store's history on it.
@@ -45,12 +47,21 @@ nonisolated final class StageFileDocument: ReferenceFileDocument, @unchecked Sen
     let readProblems: [VStageReadProblem]
 
     @MainActor private var editorStorage: StageEditor?
+    /// The editor's ``StageEditor/saveSource``, refreshed on the main actor after every change,
+    /// for saves that start on another thread.
+    private let latestSaveSource = LockedValue<StageEditor.SaveSource?>(nil)
 
     /// The document's editor (store, selection, undo bridge). Created on first use.
     @MainActor var editor: StageEditor {
         if let editorStorage { return editorStorage }
         let editor = StageEditor(document: opened.document, gdtfFiles: opened.gdtfFiles, resources: opened.textures)
         editorStorage = editor
+        let latest = latestSaveSource
+        editor.onSaveSourceChange = { [weak editor] in
+            guard let editor else { return }
+            latest.set(editor.saveSource)
+        }
+        latest.set(editor.saveSource)
         return editor
     }
 
@@ -107,18 +118,26 @@ nonisolated final class StageFileDocument: ReferenceFileDocument, @unchecked Sen
         if Thread.isMainThread {
             return MainActor.assumeIsolated { makeSnapshot() }
         }
+        if let source = latestSaveSource.value {
+            return Snapshot(package: source.package(), savePoint: source.savePoint)
+        }
+        // No editor yet: no window has shown the document, so the main thread isn't waiting on
+        // a save of it.
         return DispatchQueue.main.sync { MainActor.assumeIsolated { makeSnapshot() } }
     }
 
-    /// The package to save: the editor's document, the opened textures with the LED wall content
-    /// the document names (D1-02), and the GDTF files the document needs (those of the opened
-    /// package and of its imports, I-08b).
+    /// The package to save: the editor's document (as it was before an open drag, see
+    /// ``StageEditor/saveSource``), the opened textures with the LED wall content the document
+    /// names (D1-02), and the GDTF files the document needs (those of the opened package and of
+    /// its imports, I-08b).
     @MainActor func makeSnapshot() -> Snapshot {
-        var doc = editor.store.document
-        // The writer never stamps times (F-03): the save time is the app's job.
-        doc.info.modifiedAt = Date()
-        return Snapshot(package: VStagePackage(document: doc, textures: editor.resourceFiles(for: doc), gdtfFiles: editor.gdtfFiles(for: doc)),
-                        savePoint: editor.store.savePoint)
+        let source = editor.saveSource
+        return Snapshot(package: source.package(), savePoint: source.savePoint)
+    }
+
+    /// What a save started off the main actor writes (tests).
+    func backgroundSnapshot() -> Snapshot? {
+        latestSaveSource.value.map { Snapshot(package: $0.package(), savePoint: $0.savePoint) }
     }
 
     /// The folder wrapper of `package` as a `.vstage` (the same path on every platform).
@@ -140,4 +159,13 @@ nonisolated final class StageFileDocument: ReferenceFileDocument, @unchecked Sen
         let build = info?["CFBundleVersion"] as? String ?? "0"
         return "\(version) (\(build))"
     }()
+}
+
+/// A value shared between threads behind a lock.
+nonisolated final class LockedValue<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: Value
+    init(_ value: Value) { stored = value }
+    var value: Value { lock.withLock { stored } }
+    func set(_ value: Value) { lock.withLock { stored = value } }
 }

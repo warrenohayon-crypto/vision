@@ -67,20 +67,26 @@ final class StageEditor {
     /// registered on the undo manager when it ends, so a cancelled one leaves nothing behind.
     @ObservationIgnored private var openInteraction: (key: AnyHashable, actionName: String)?
     @ObservationIgnored private var observer: DocumentStore.ObserverToken?
+    /// The store's save point when ``document`` was last refreshed (the state before an open
+    /// interaction while one runs).
+    @ObservationIgnored private(set) var refreshedSavePoint: DocumentStore.SavePoint
+    /// Called on the main actor whenever ``saveSource`` may have changed (the document file keeps
+    /// a copy for saves that start off the main actor).
+    @ObservationIgnored var onSaveSourceChange: (() -> Void)?
 
     /// The original `.gdtf` files the document's fixture types came from, by
     /// ``GDTFFixtureType/fileName`` (card I-08b): those of the opened package, then every file an
     /// import brought in. Additive and outside the undo history: what is saved and exported is
     /// chosen by ``gdtfFiles(for:)``, so undoing an import drops its files from the next save
     /// without forgetting them for redo.
-    @ObservationIgnored private(set) var gdtfLibrary: [String: Data]
+    @ObservationIgnored private(set) var gdtfLibrary: [String: Data] { didSet { onSaveSourceChange?() } }
     /// The files of the opened package, written back whether or not a fixture type names them.
     @ObservationIgnored private let openedGDTFNames: Set<String>
 
     /// The package's resource files (`textures/`) by name: those of the opened package, then
     /// every image or video given to an LED wall (card D1-02). Additive and outside the undo
     /// history, like ``gdtfLibrary``; ``resourceFiles(for:)`` chooses what is saved.
-    @ObservationIgnored var resourceLibrary: [String: Data]
+    @ObservationIgnored var resourceLibrary: [String: Data] { didSet { onSaveSourceChange?() } }
     /// The resource files of the opened package, written back whether or not a wall names them.
     @ObservationIgnored let openedResourceNames: Set<String>
     /// Where ``resourceURL(_:)`` writes resource files for the renderer, made on first use.
@@ -93,6 +99,7 @@ final class StageEditor {
         resourceLibrary = resources
         openedResourceNames = Set(resources.keys)
         document = store.document
+        refreshedSavePoint = store.savePoint
         observer = store.addChangeObserver { [weak self] _ in self?.storeChanged() }
         refresh()
     }
@@ -113,11 +120,47 @@ final class StageEditor {
     /// package, plus each held file a fixture type of `document` names. A file only an undone
     /// import referenced is left out, so nothing dangling is saved.
     func gdtfFiles(for document: StageDocument) -> [String: Data] {
-        var names = openedGDTFNames
+        Self.gdtfFiles(for: document, library: gdtfLibrary, opened: openedGDTFNames)
+    }
+
+    /// ``gdtfFiles(for:)`` on any thread, from a copy of the library.
+    nonisolated static func gdtfFiles(for document: StageDocument, library: [String: Data], opened: Set<String>) -> [String: Data] {
+        var names = opened
         for type in document.fixtureTypes.values where !type.fileName.isEmpty { names.insert(type.fileName) }
-        var files: [String: Data] = [:]
-        for name in names { if let data = gdtfLibrary[name] { files[name] = data } }
-        return files
+        return pick(names, from: library)
+    }
+
+    // MARK: Saving
+
+    /// Everything a save needs, as values: built on the main actor, encoded on any thread.
+    nonisolated struct SaveSource: Sendable {
+        var document: StageDocument
+        var savePoint: DocumentStore.SavePoint
+        var gdtfLibrary: [String: Data]
+        var openedGDTFNames: Set<String>
+        var resourceLibrary: [String: Data]
+        var openedResourceNames: Set<String>
+
+        /// The package to write, stamped with the save time (the writer never stamps times, F-03).
+        func package(modifiedAt: Date = Date()) -> VStagePackage {
+            var doc = document
+            doc.info.modifiedAt = modifiedAt
+            return VStagePackage(document: doc,
+                                 textures: StageEditor.resourceFiles(for: doc, library: resourceLibrary, opened: openedResourceNames),
+                                 gdtfFiles: StageEditor.gdtfFiles(for: doc, library: gdtfLibrary, opened: openedGDTFNames))
+        }
+    }
+
+    /// What a save writes now. During an open interaction (a drag) that is the document as it was
+    /// before it, with that state's save point: an autosave then can't write a position the drag
+    /// may still cancel and mark it saved (the drag adds its undo step, and makes the document
+    /// edited, only when it ends).
+    var saveSource: SaveSource {
+        let inInteraction = store.isCoalescing
+        return SaveSource(document: inInteraction ? document : store.document,
+                          savePoint: inInteraction ? refreshedSavePoint : store.savePoint,
+                          gdtfLibrary: gdtfLibrary, openedGDTFNames: openedGDTFNames,
+                          resourceLibrary: resourceLibrary, openedResourceNames: openedResourceNames)
     }
 
     // MARK: Commands
@@ -287,8 +330,10 @@ final class StageEditor {
 
     private func refresh() {
         document = store.document
+        refreshedSavePoint = store.savePoint
         canUndo = store.canUndo
         canRedo = store.canRedo
         isDirty = store.isDirty
+        onSaveSourceChange?()
     }
 }
