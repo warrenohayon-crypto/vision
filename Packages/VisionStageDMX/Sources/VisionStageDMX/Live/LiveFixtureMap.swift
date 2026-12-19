@@ -26,7 +26,7 @@ public struct LiveFixtureMap: Sendable {
         public var slots: [DMXAddress] {
             layout.channels.flatMap { ch -> [DMXAddress] in
                 guard let base = addresses[ch.dmxBreak] else { return [] }
-                return ch.offsets.compactMap { DMXAddress(absolute: base.absolute + $0 - 1) }
+                return ch.offsets.compactMap { $0 > Int.min ? base.advanced(by: $0 - 1) : nil }
             }
         }
     }

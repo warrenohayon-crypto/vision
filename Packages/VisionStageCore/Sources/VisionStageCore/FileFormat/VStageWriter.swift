@@ -9,6 +9,9 @@ public struct VStageWriter: Sendable {
     public init(appVersion: String = "unknown") { self.appVersion = appVersion }
 
     /// Encodes the package to its files (relative path → bytes). Pure: touches no file system.
+    /// Resources with names that cannot be stored are left out and listed in
+    /// ``VStageFileContents/skippedResources``; GDTF files are stored under
+    /// ``VStageFormat/gdtfResourceName(forFileName:)``.
     public func fileContents(of package: VStagePackage) throws -> VStageFileContents {
         var files: [String: Data] = [:]
 
@@ -21,17 +24,27 @@ public struct VStageWriter: Sendable {
             meshEntries.append(.init(name: mesh.id.uuidString, path: path, byteCount: data.count, crc32: CRC32.hex(data)))
         }
 
-        func resources(_ map: [String: Data], in directory: String) throws -> [VStageManifest.FileEntry] {
-            try map.keys.sorted().map { name in
-                guard VStageFormat.isValidResourceName(name) else { throw VStageError.invalidResourceName(name) }
-                let data = map[name]!
+        // A resource whose name cannot be stored is skipped and listed, never thrown: one bad name
+        // (an imported GDTFSpec with a folder in it, say) must not make the document unsaveable.
+        var skipped: [String] = []
+        func resources(_ map: [String: Data], in directory: String, storedName: (String) -> String) -> [VStageManifest.FileEntry] {
+            var entries: [VStageManifest.FileEntry] = []
+            var taken = Set<String>()
+            for key in map.keys.sorted() {
+                let name = storedName(key)
+                guard VStageFormat.isStorableResourceName(name), taken.insert(name).inserted else {
+                    skipped.append("\(directory)/\(key)")
+                    continue
+                }
+                let data = map[key]!
                 let path = "\(directory)/\(name)"
                 files[path] = data
-                return .init(name: name, path: path, byteCount: data.count, crc32: CRC32.hex(data))
+                entries.append(.init(name: name, path: path, byteCount: data.count, crc32: CRC32.hex(data)))
             }
+            return entries.sorted { $0.path < $1.path }
         }
-        let textureEntries = try resources(package.textures, in: VStageFormat.texturesDirectory)
-        let gdtfEntries = try resources(package.gdtfFiles, in: VStageFormat.gdtfDirectory)
+        let textureEntries = resources(package.textures, in: VStageFormat.texturesDirectory) { $0 }
+        let gdtfEntries = resources(package.gdtfFiles, in: VStageFormat.gdtfDirectory, storedName: VStageFormat.gdtfResourceName(forFileName:))
 
         var document = package.document
         document.meshes = IDTable()
@@ -45,7 +58,7 @@ public struct VStageWriter: Sendable {
         } catch {
             throw VStageError.cannotEncode(String(describing: error))
         }
-        return VStageFileContents(files: files)
+        return VStageFileContents(files: files, skippedResources: skipped)
     }
 
     /// Writes the package to `url` (a `.vstage` directory). The package is built in a temporary

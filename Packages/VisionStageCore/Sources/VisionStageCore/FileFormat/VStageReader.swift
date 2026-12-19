@@ -95,7 +95,17 @@ public struct VStageReader: Sendable {
             return map
         }
         let textures = resources(manifest.textures)
-        let gdtfFiles = resources(manifest.gdtf)
+        let storedGDTF = resources(manifest.gdtf)
+        // Stored GDTF names are keyed back by the fixture types' file names (the writer made
+        // unsafe ones safe: ``VStageFormat/gdtfResourceName(forFileName:)``). A file no type names
+        // keeps its stored name.
+        var gdtfFiles: [String: Data] = [:]
+        var claimed = Set<String>()
+        for type in document.fixtureTypes.sortedByID where !type.fileName.isEmpty {
+            let stored = VStageFormat.gdtfResourceName(forFileName: type.fileName)
+            if let data = storedGDTF[stored] { gdtfFiles[type.fileName] = data; claimed.insert(stored) }
+        }
+        for (name, data) in storedGDTF where !claimed.contains(name) && gdtfFiles[name] == nil { gdtfFiles[name] = data }
 
         for path in files.keys.sorted() where !listed.contains(path) { problems.append(.unlistedFile(path)) }
 

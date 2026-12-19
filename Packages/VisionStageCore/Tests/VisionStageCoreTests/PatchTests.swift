@@ -162,11 +162,11 @@ struct PatchReportTests {
         #expect(report.issues(for: high) == [.invalidAddress(PatchSlot(high), universe: 1, address: 513)])
         #expect(report.issues(for: noUniverse).map(\.code) == [.invalidAddress])
         #expect(report.issues(for: huge).map(\.code) == [.invalidAddress])
-        // A valid but absurd universe: no trap, no absolute address.
-        #expect(report.issues(for: farUniverse).isEmpty)
+        // An absurd universe (past DMXAddress.maximumUniverse, FIX-B): invalid, no trap, no absolute address.
+        #expect(report.issues(for: farUniverse).map(\.code) == [.invalidAddress])
         #expect(report.entries.first { $0.nodeID == farUniverse }?.absoluteAddress == nil)
-        #expect(report.universes.map(\.universe) == [Int.max])
-        #expect(report.entries.filter { $0.nodeID != farUniverse }.allSatisfy { $0.absoluteAddress == nil && $0.lastChannel == nil })
+        #expect(report.universes.isEmpty)
+        #expect(report.entries.allSatisfy { $0.absoluteAddress == nil && $0.lastChannel == nil })
     }
 
     @Test func unknownFootprintCountsAsOneChannel() throws {

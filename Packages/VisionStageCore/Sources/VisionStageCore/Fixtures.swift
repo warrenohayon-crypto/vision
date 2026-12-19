@@ -13,16 +13,42 @@ public struct DMXAddress: Sendable, Hashable, Codable {
         self.dmxBreak = dmxBreak; self.universe = universe; self.address = address
     }
 
+    /// The highest universe number (sACN's limit; Art-Net's 32,768 port-addresses are fewer).
+    /// Bounding it keeps ``absolute`` far from integer overflow.
+    public static let maximumUniverse = 63_999
+
+    /// The largest ``absolute`` of a valid address.
+    public static let maximumAbsolute = maximumUniverse * channelsPerUniverse
+
     /// From an absolute 1-based address: universe = (n−1)/512 + 1, address = (n−1)%512 + 1.
     /// (R-01 marks the MVR absolute form's base as unverified; this is the documented assumption.)
+    /// Nil outside 1...``maximumAbsolute``.
     public init?(dmxBreak: Int = 0, absolute: Int) {
-        guard absolute >= 1 else { return nil }
+        guard (1...Self.maximumAbsolute).contains(absolute) else { return nil }
         self.init(dmxBreak: dmxBreak, universe: (absolute - 1) / Self.channelsPerUniverse + 1,
                   address: (absolute - 1) % Self.channelsPerUniverse + 1)
     }
 
-    public var absolute: Int { (universe - 1) * Self.channelsPerUniverse + address }
-    public var isValid: Bool { universe >= 1 && (1...Self.channelsPerUniverse).contains(address) && dmxBreak >= 0 }
+    /// The 1-based address over all universes. Exact for a valid address; for an invalid one
+    /// (from a hand-edited file) the arithmetic saturates instead of trapping.
+    public var absolute: Int {
+        let (base, o1) = (universe &- 1).multipliedReportingOverflow(by: Self.channelsPerUniverse)
+        let (sum, o2) = base.addingReportingOverflow(address)
+        if o1 || o2 || universe == .min { return universe > 0 ? .max : .min }
+        return sum
+    }
+
+    public var isValid: Bool {
+        (1...Self.maximumUniverse).contains(universe) && (1...Self.channelsPerUniverse).contains(address) && dmxBreak >= 0
+    }
+
+    /// The address `channels` slots further on (`advanced(by: 0)` is this one), or nil when this
+    /// address is invalid or the result would be past the last universe.
+    public func advanced(by channels: Int) -> DMXAddress? {
+        guard isValid else { return nil }
+        let (n, overflow) = absolute.addingReportingOverflow(channels)
+        return overflow ? nil : DMXAddress(dmxBreak: dmxBreak, absolute: n)
+    }
 }
 
 /// A fixture's DMX patch: one address per DMX break. A fixture with no patch has `patch == nil`.

@@ -234,9 +234,8 @@ struct FileFormatTests {
         contents.files["manifest.json"] = try manifestJSON(contents) { $0["formatVersion"] = 99 }
         #expect(throws: VStageError.newerFormatVersion(99)) { try reader.read(contents) }
 
-        #expect(throws: VStageError.invalidResourceName("../evil")) {
-            try writer.fileContents(of: VStagePackage(document: StageDocument(), textures: ["../evil": Data()]))
-        }
+        // An unsafe resource name is skipped and listed, not thrown (FIX-B; ResourceNameSafetyTests).
+        #expect(try writer.fileContents(of: VStagePackage(document: StageDocument(), textures: ["../evil": Data()])).skippedResources == ["textures/../evil"])
         #expect(throws: VStageError.self) { try reader.read(contentsOf: URL(fileURLWithPath: "/nonexistent/x.vstage")) }
     }
 
