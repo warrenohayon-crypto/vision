@@ -91,15 +91,17 @@ A sandboxed Blender's kernel cache lives in **our container**, not in the user's
 
 The UI shows "Preparing the renderer… The first render can take a few minutes." Later renders reuse the cache. A pre-warm on first launch is a possible follow-up.
 
-## Measurements (Apple M4, 10-core GPU, Blender 5.2.2, warm kernel cache, not sandboxed, `swift test`)
+## Measurements (Apple M4, 10-core GPU, Blender 5.2.2)
 
-| Render | Time (launch to PNG) |
-|---|---|
-| Festival demo, 640×360, 32 spp, haze, OIDN | 3.8 s |
-| Festival demo, 640×360, 64 spp, haze, OIDN | 4.5 s |
-| Cancel during sampling (1280×720, 4096 spp) | process gone 0.21 s after cancel |
+| Render | Where | Time (launch to PNG) |
+|---|---|---|
+| Festival demo, 64×36, 1 spp: **first render, cold kernel cache** | sandboxed harness app | **179 s** (about 173 s preparing the renderer) |
+| Festival demo, **1920×1080, 128 spp**, haze, OIDN, warm cache | sandboxed harness app | **34.9 s** (33 s sampling); 27 lights, 1.2 MB GLB, translation 0.02 s |
+| Festival demo, 640×360, 32 spp, haze, OIDN, warm cache | `swift test` (not sandboxed) | 3.8 s |
+| Festival demo, 640×360, 64 spp, haze, OIDN, warm cache | `swift test` | 4.5 s |
+| Cancel during sampling (1280×720, 4096 spp) | `swift test` | process gone 0.21 s after cancel |
 
-The sandboxed and 1080p timings are in the X1-01 report (`docs/notes/X1-01-festival-1080p.png` when it's small enough to commit).
+The "sandboxed harness app" is a minimal `.app` signed ad hoc with the app's sandbox entitlements. It runs `RenderSceneBuilder` and `BlenderRenderJob` exactly as the app does. The real app's UI was built (xcodebuild) but not clicked through.
 
 Scene translation of the festival demo (about 230 nodes) takes well under a second. Tests: `cd Packages/VisionStageRenderJob && swift test`. End-to-end, opt-in:
 
