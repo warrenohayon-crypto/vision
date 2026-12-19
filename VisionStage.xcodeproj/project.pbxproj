@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		E7FB930A273114FFEF832650 /* VisionStageDMX in Frameworks */ = {isa = PBXBuildFile; productRef = 0D36D4C125829B16ED981EFE /* VisionStageDMX */; };
+		D4010A01B00C1E0000000001 /* VisionStageGeometry in Frameworks */ = {isa = PBXBuildFile; productRef = D4010A01B00C1E0000000003 /* VisionStageGeometry */; };
 		B408BE1BB8E7BDD5F7DDE0F1 /* VisionStageRenderJob in Frameworks */ = {isa = PBXBuildFile; productRef = B3AA37DC972910CBF0155B83 /* VisionStageRenderJob */; };
 		6AD4DF4E91B52E58DB6F8272 /* VisionStageMeshImport in Frameworks */ = {isa = PBXBuildFile; productRef = DAA931E270EE102F0143E60A /* VisionStageMeshImport */; };
 		126C7BEF29848075B4B92BF7 /* VisionStageRender in Frameworks */ = {isa = PBXBuildFile; productRef = 29E680EB127048DF14645761 /* VisionStageRender */; };
@@ -17,6 +18,7 @@
 
 /* Begin PBXFileReference section */
 		4EC9824B0779B45FDD756DE5 /* VisionStageDMX */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = VisionStageDMX; sourceTree = "<group>"; };
+		D4010A01B00C1E0000000002 /* VisionStageGeometry */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = VisionStageGeometry; sourceTree = "<group>"; };
 		F1A51C19101649D1902903C2 /* VisionStageRenderJob */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = VisionStageRenderJob; sourceTree = "<group>"; };
 		C79508ADDBE373DBB8E39668 /* VisionStageMeshImport */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = VisionStageMeshImport; sourceTree = "<group>"; };
 		4936D80731842BEEEBC2338E /* VisionStageRender */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = VisionStageRender; sourceTree = "<group>"; };
@@ -52,6 +54,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E7FB930A273114FFEF832650 /* VisionStageDMX in Frameworks */,
+				D4010A01B00C1E0000000001 /* VisionStageGeometry in Frameworks */,
 				B408BE1BB8E7BDD5F7DDE0F1 /* VisionStageRenderJob in Frameworks */,
 				6AD4DF4E91B52E58DB6F8272 /* VisionStageMeshImport in Frameworks */,
 				126C7BEF29848075B4B92BF7 /* VisionStageRender in Frameworks */,
@@ -84,6 +87,7 @@
 			isa = PBXGroup;
 			children = (
 				4EC9824B0779B45FDD756DE5 /* VisionStageDMX */,
+				D4010A01B00C1E0000000002 /* VisionStageGeometry */,
 				F1A51C19101649D1902903C2 /* VisionStageRenderJob */,
 				C79508ADDBE373DBB8E39668 /* VisionStageMeshImport */,
 				4936D80731842BEEEBC2338E /* VisionStageRender */,
@@ -114,6 +118,7 @@
 			name = VisionStage;
 			packageProductDependencies = (
 				0D36D4C125829B16ED981EFE /* VisionStageDMX */,
+				D4010A01B00C1E0000000003 /* VisionStageGeometry */,
 				B3AA37DC972910CBF0155B83 /* VisionStageRenderJob */,
 				DAA931E270EE102F0143E60A /* VisionStageMeshImport */,
 				29E680EB127048DF14645761 /* VisionStageRender */,
@@ -438,6 +443,10 @@
 		0D36D4C125829B16ED981EFE /* VisionStageDMX */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = VisionStageDMX;
+		};
+		D4010A01B00C1E0000000003 /* VisionStageGeometry */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = VisionStageGeometry;
 		};
 		B3AA37DC972910CBF0155B83 /* VisionStageRenderJob */ = {
 			isa = XCSwiftPackageProductDependency;

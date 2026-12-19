@@ -26,6 +26,7 @@ let package = Package(
         .package(path: "../Packages/VisionStageCore"),
         .package(path: "../Packages/VisionStageInterchange"),
         .package(path: "../Packages/VisionStageMeshImport"),
+        .package(path: "../Packages/VisionStageGeometry"),
     ],
     targets: [
         .target(
@@ -34,6 +35,7 @@ let package = Package(
                 .product(name: "VisionStageCore", package: "VisionStageCore"),
                 .product(name: "VisionStageInterchange", package: "VisionStageInterchange"),
                 .product(name: "VisionStageMeshImport", package: "VisionStageMeshImport"),
+                .product(name: "VisionStageGeometry", package: "VisionStageGeometry"),
             ],
             swiftSettings: appSettings
         ),
@@ -44,6 +46,7 @@ let package = Package(
                 .product(name: "VisionStageCore", package: "VisionStageCore"),
                 .product(name: "VisionStageInterchange", package: "VisionStageInterchange"),
                 .product(name: "VisionStageMeshImport", package: "VisionStageMeshImport"),
+                .product(name: "VisionStageGeometry", package: "VisionStageGeometry"),
             ],
             swiftSettings: appSettings
         ),

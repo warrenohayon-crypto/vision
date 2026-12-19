@@ -33,6 +33,7 @@ struct VisionStageApp: App {
         // Present menu (P3-02): Mac, and iPad with a keyboard.
         .commands { PresentationMenuCommands() }
         #endif
+        .commands { ModelingCommands() }
         #if os(macOS)
         // File > New from the demo rig (the Mac has no document launch screen).
         .commands { DemoDocumentCommands() }
