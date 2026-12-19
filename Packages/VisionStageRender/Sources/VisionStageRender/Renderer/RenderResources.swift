@@ -211,14 +211,18 @@ extension Curve2D {
         case let .line(start, end):
             return [f(start), f(end)]
         case let .arc(center, radius, startAngle, endAngle):
-            var sweep = (endAngle - startAngle).truncatingRemainder(dividingBy: 360)
-            if sweep <= 0 { sweep += 360 }
-            let steps = max(2, Int((Double(n) * sweep / 360).rounded(.up)))
+            // Angles from a damaged file can be huge or NaN: reduce each one before subtracting
+            // and cap the step count, so this never traps (review-01 #1).
+            let n = min(max(n, 4), 4_096)
+            let sweep = Curve2D.sweepDegrees(start: startAngle, end: endAngle)
+            let start = Curve2D.reducedDegrees(startAngle)
+            let steps = min(max(2, Int((Double(n) * sweep / 360).rounded(.up))), n)
             return (0...steps).map { i in
-                let a = (startAngle + sweep * Double(i) / Double(steps)) * .pi / 180
+                let a = (start + sweep * Double(i) / Double(steps)) * .pi / 180
                 return f(center + radius * SIMD2(cos(a), sin(a)))
             }
         case let .circle(center, radius):
+            let n = min(max(n, 4), 4_096)
             return (0...n).map { i in
                 let a = 2 * Double.pi * Double(i) / Double(n)
                 return f(center + radius * SIMD2(cos(a), sin(a)))

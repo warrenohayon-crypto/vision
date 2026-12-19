@@ -233,7 +233,9 @@ extension StageDocument {
             case .known(let c, _): channels = c
             case .unknown(let reason): issues.append(.unknownFootprint(e.slot, reason: reason))
             }
-            let end = a.address + channels - 1
+            // A footprint from a damaged file can be Int.max (or ≤ 0): keep the arithmetic in range.
+            let span = min(max(channels, 1), DMXAddress.channelsPerUniverse * 2)
+            let end = a.address + span - 1
             if end > DMXAddress.channelsPerUniverse {
                 issues.append(.exceedsUniverse(e.slot, universe: a.universe, address: a.address, footprint: channels))
             }
