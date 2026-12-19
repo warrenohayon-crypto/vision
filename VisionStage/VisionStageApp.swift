@@ -28,6 +28,7 @@ struct VisionStageApp: App {
         .commands { ImportExportCommands() }
         .commands { PatchCommands() }
         .commands { LiveInputCommands() }
+        .commands { LooksCuesCommands() }
         #if os(macOS)
         // File > New from the demo rig (the Mac has no document launch screen).
         .commands { DemoDocumentCommands() }

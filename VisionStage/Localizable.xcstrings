@@ -58,6 +58,17 @@
         }
       }
     },
+    "%@ s" : {
+      "comment" : "A fade time in seconds, short.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ s"
+          }
+        }
+      }
+    },
     "%@, %@, %@ m: the file lands in the same place even if it has changed." : {
       "localizations" : {
         "en" : {
@@ -243,6 +254,86 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld définitions ajoutées (maillages, matériaux, types d’appareil…)"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld fixtures" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fixture"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fixtures"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld projecteur"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld projecteurs"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld fixtures selected" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fixture selected"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld fixtures selected"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld projecteur sélectionné"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld projecteurs sélectionnés"
                 }
               }
             }
@@ -1037,6 +1128,17 @@
         }
       }
     },
+    "Add Cue" : {
+      "comment" : "Undo action name: a cue was added to the cue list.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un cue"
+          }
+        }
+      }
+    },
     "Add Dimension" : {
       "comment" : "Undo action name.",
       "localizations" : {
@@ -1090,6 +1192,16 @@
         }
       }
     },
+    "Add a cue that plays this look after the current cue" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un cue qui joue cet état après le cue en cours"
+          }
+        }
+      }
+    },
     "Add lighting fixtures from the library to patch them." : {
       "localizations" : {
         "fr" : {
@@ -1116,6 +1228,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter à la scène"
+          }
+        }
+      }
+    },
+    "Add to Selection" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter à la sélection"
           }
         }
       }
@@ -2018,6 +2140,16 @@
         }
       }
     },
+    "Clear" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer"
+          }
+        }
+      }
+    },
     "Clear the search" : {
       "localizations" : {
         "fr" : {
@@ -2049,6 +2181,16 @@
         }
       }
     },
+    "Clicking fixtures in the 3D view, plan or patch sheet adds or removes them" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquer sur des projecteurs dans la vue 3D, le plan ou la feuille de patch les ajoute ou les retire"
+          }
+        }
+      }
+    },
     "Close" : {
       "localizations" : {
         "fr" : {
@@ -2071,6 +2213,16 @@
         }
       }
     },
+    "Close the panel" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermer le panneau"
+          }
+        }
+      }
+    },
     "Cold Sparks" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -2078,6 +2230,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Étincelles froides"
+          }
+        }
+      }
+    },
+    "Colour" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couleur"
           }
         }
       }
@@ -2229,6 +2391,36 @@
         }
       }
     },
+    "Cue List" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conduite"
+          }
+        }
+      }
+    },
+    "Cue Name" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom du cue"
+          }
+        }
+      }
+    },
+    "Current: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En cours : %@"
+          }
+        }
+      }
+    },
     "Custom Item" : {
       "localizations" : {
         "fr" : {
@@ -2320,12 +2512,44 @@
         }
       }
     },
+    "Delay" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Délai"
+          }
+        }
+      }
+    },
     "Delete" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimer"
+          }
+        }
+      }
+    },
+    "Delete Cue" : {
+      "comment" : "Undo action name: cues were deleted from the cue list.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le cue"
+          }
+        }
+      }
+    },
+    "Delete Look" : {
+      "comment" : "Undo action name: a stored look was deleted.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer l’état"
           }
         }
       }
@@ -2347,6 +2571,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimer cet élément"
+          }
+        }
+      }
+    },
+    "Delete this look and its cues" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer cet état et ses cues"
           }
         }
       }
@@ -2641,6 +2875,17 @@
         }
       }
     },
+    "Edit Cue" : {
+      "comment" : "Undo action name: a cue's timing or name was changed.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le cue"
+          }
+        }
+      }
+    },
     "Edit Deck" : {
       "localizations" : {
         "fr" : {
@@ -2868,6 +3113,36 @@
         }
       }
     },
+    "Fade" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fondu"
+          }
+        }
+      }
+    },
+    "Fade back to the previous cue" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenir en fondu au cue précédent"
+          }
+        }
+      }
+    },
+    "Fade every fixture back to its designed state" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ramener en fondu chaque projecteur à son état dessiné"
+          }
+        }
+      }
+    },
     "Feet" : {
       "localizations" : {
         "fr" : {
@@ -2884,6 +3159,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fichier"
+          }
+        }
+      }
+    },
+    "Fire the next cue (Space)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancer le cue suivant (Espace)"
           }
         }
       }
@@ -3027,6 +3312,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Point de focus"
+          }
+        }
+      }
+    },
+    "Follow" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enchaînement"
           }
         }
       }
@@ -3180,6 +3475,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "GDTF : %@"
+          }
+        }
+      }
+    },
+    "GO" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GO"
           }
         }
       }
@@ -3582,6 +3887,16 @@
         }
       }
     },
+    "Intensity" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intensité"
+          }
+        }
+      }
+    },
     "Interface" : {
       "localizations" : {
         "fr" : {
@@ -3649,6 +3964,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rejoindre les groupes multicast sACN"
+          }
+        }
+      }
+    },
+    "Jump to Cue" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aller au cue"
+          }
+        }
+      }
+    },
+    "Jump to this cue" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aller à ce cue"
           }
         }
       }
@@ -3997,6 +4332,16 @@
         }
       }
     },
+    "Load this look into the programmer to edit it" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charger cet état dans le programmeur pour le modifier"
+          }
+        }
+      }
+    },
     "Loading the scene…" : {
       "localizations" : {
         "fr" : {
@@ -4057,6 +4402,67 @@
         }
       }
     },
+    "Look" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "État"
+          }
+        }
+      }
+    },
+    "Look %lld" : {
+      "comment" : "Default name of a stored look, with its number.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "État %lld"
+          }
+        }
+      }
+    },
+    "Look Name" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom de l’état"
+          }
+        }
+      }
+    },
+    "Looks" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "États"
+          }
+        }
+      }
+    },
+    "Looks & Cues" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "États et cues"
+          }
+        }
+      }
+    },
+    "Looks & Cues…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "États et cues…"
+          }
+        }
+      }
+    },
     "Low Edge Height" : {
       "localizations" : {
         "fr" : {
@@ -4094,6 +4500,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Serveurs médias"
+          }
+        }
+      }
+    },
+    "Merge the programmer's values into this look" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fusionner les valeurs du programmeur dans cet état"
           }
         }
       }
@@ -4208,6 +4624,37 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Déplacer"
+          }
+        }
+      }
+    },
+    "Move Cue" : {
+      "comment" : "Undo action name: cues were reordered in the cue list.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacer le cue"
+          }
+        }
+      }
+    },
+    "Move Down" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descendre"
+          }
+        }
+      }
+    },
+    "Move Up" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monter"
           }
         }
       }
@@ -4354,6 +4801,16 @@
         }
       }
     },
+    "Next: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivant : %@"
+          }
+        }
+      }
+    },
     "No Export Formats" : {
       "localizations" : {
         "fr" : {
@@ -4410,6 +4867,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pas de nombre de canaux : indiquez-le dans la feuille de patch"
+          }
+        }
+      }
+    },
+    "No cues yet. Set a look with the programmer, then Record Cue." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun cue. Réglez un état avec le programmeur, puis Enregistrer un cue."
           }
         }
       }
@@ -4571,6 +5038,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Objets remplacés"
+          }
+        }
+      }
+    },
+    "Off" : {
+      "comment" : "Strobe switched off.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêt"
           }
         }
       }
@@ -4742,6 +5220,36 @@
         }
       }
     },
+    "Pan %lld°, tilt %lld°" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pan %1$lld°, tilt %2$lld°"
+          }
+        }
+      }
+    },
+    "Pan / Tilt" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pan / Tilt"
+          }
+        }
+      }
+    },
+    "Pan and tilt" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pan et tilt"
+          }
+        }
+      }
+    },
     "Patch" : {
       "localizations" : {
         "fr" : {
@@ -4902,6 +5410,26 @@
         }
       }
     },
+    "Play" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jouer"
+          }
+        }
+      }
+    },
+    "Playback" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restitution"
+          }
+        }
+      }
+    },
     "Point Source" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -5044,6 +5572,26 @@
         }
       }
     },
+    "Program looks and play a cue list" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programmer des états et jouer une conduite"
+          }
+        }
+      }
+    },
+    "Programmer" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programmeur"
+          }
+        }
+      }
+    },
     "Projection Screens" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -5105,6 +5653,16 @@
         }
       }
     },
+    "Recall" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rappeler"
+          }
+        }
+      }
+    },
     "Receive Live DMX" : {
       "localizations" : {
         "fr" : {
@@ -5123,6 +5681,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recentrer"
+          }
+        }
+      }
+    },
+    "Record Cue" : {
+      "comment" : "Undo action name: a look and a cue playing it were stored.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer un cue"
           }
         }
       }
@@ -5168,6 +5737,26 @@
         }
       }
     },
+    "Release" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relâcher"
+          }
+        }
+      }
+    },
+    "Release All" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout relâcher"
+          }
+        }
+      }
+    },
     "Remove Stair Point" : {
       "localizations" : {
         "fr" : {
@@ -5178,12 +5767,33 @@
         }
       }
     },
+    "Remove every programmer value (playback shows again)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer toutes les valeurs du programmeur (la restitution réapparaît)"
+          }
+        }
+      }
+    },
     "Rename" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Renommer"
+          }
+        }
+      }
+    },
+    "Rename Look" : {
+      "comment" : "Undo action name: a stored look was renamed.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renommer l’état"
           }
         }
       }
@@ -5380,6 +5990,16 @@
         }
       }
     },
+    "Save what is on stage (programmer over playback) as a new look" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer ce qui est en scène (programmeur sur restitution) comme nouvel état"
+          }
+        }
+      }
+    },
     "Saving…" : {
       "localizations" : {
         "fr" : {
@@ -5430,6 +6050,16 @@
         }
       }
     },
+    "Seconds" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secondes"
+          }
+        }
+      }
+    },
     "Select" : {
       "comment" : "Drafting tool: select and move objects.",
       "localizations" : {
@@ -5447,6 +6077,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tout sélectionner"
+          }
+        }
+      }
+    },
+    "Select None" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne rien sélectionner"
           }
         }
       }
@@ -5911,6 +6551,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pas : %lld"
+          }
+        }
+      }
+    },
+    "Stop setting this on the selected fixtures" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne plus régler ceci sur les projecteurs sélectionnés"
+          }
+        }
+      }
+    },
+    "Store Look" : {
+      "comment" : "Undo action name: a look was stored.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer l’état"
+          }
+        }
+      }
+    },
+    "Store what is on stage as a new look and add a cue for it" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer ce qui est en scène comme nouvel état et lui ajouter un cue"
+          }
+        }
+      }
+    },
+    "Stored looks appear here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les états enregistrés apparaissent ici."
+          }
+        }
+      }
+    },
+    "Strobe" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stroboscope"
           }
         }
       }
@@ -6484,6 +7175,27 @@
         }
       }
     },
+    "Update" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour"
+          }
+        }
+      }
+    },
+    "Update Look" : {
+      "comment" : "Undo action name: a stored look was updated from the programmer.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour l’état"
+          }
+        }
+      }
+    },
     "Used" : {
       "localizations" : {
         "fr" : {
@@ -6781,6 +7493,16 @@
         }
       }
     },
+    "Zoom" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom"
+          }
+        }
+      }
+    },
     "Zoom %@°" : {
       "localizations" : {
         "fr" : {
@@ -6952,6 +7674,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inconnu"
+          }
+        }
+      }
+    },
+    "delay %@ s" : {
+      "comment" : "A cue's delay in seconds, short.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "délai %@ s"
+          }
+        }
+      }
+    },
+    "follow %@ s" : {
+      "comment" : "A cue's auto-follow time in seconds, short.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "enchaînement %@ s"
           }
         }
       }
@@ -7557,6 +8301,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Projecteur sans nom"
+          }
+        }
+      }
+    },
+    "s" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "s"
+          }
+        }
+      }
+    },
+    "s after GO" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "s après le GO"
           }
         }
       }
