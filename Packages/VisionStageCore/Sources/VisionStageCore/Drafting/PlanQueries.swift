@@ -149,6 +149,23 @@ extension PlanDisplayList {
         return out
     }
 
+    /// The curve handle of `owner` (a free-geometry node) at page point `p`, for attaching a
+    /// dimension to what a snap found. Nil when no handle of its own curves is there (a crossing,
+    /// a grid point, symbol content).
+    public func anchor(at p: SIMD2<Double>, owner: NodeID, document: StageDocument, tolerance: Double = 1e-6) -> LinearDimension.Anchor? {
+        guard let node = document.node(owner), let curves = node.kind.geometry?.curves?.curves,
+              let world = document.worldTransform(of: owner) else { return nil }
+        for (i, curve) in curves.enumerated() {
+            for handle in curve.handles + [.start, .end] {
+                guard let local = curve.point(at: handle) else { continue }
+                if simd_distance(projection.project(world.apply(toPoint: SIMD3(local.x, local.y, 0))), p) <= tolerance {
+                    return LinearDimension.Anchor(nodeID: owner, curveIndex: i, handle: handle)
+                }
+            }
+        }
+        return nil
+    }
+
     /// The best snap for page point `p`, using F-05's engine on the geometry near it.
     /// `settings.tolerance` is in page metres; a grid in `settings` is a page grid (z = 0).
     public func snap(_ p: SIMD2<Double>, document: StageDocument, settings: SnapSettings,
@@ -198,20 +215,5 @@ public enum Drafting {
         let d = toward - from
         let len = simd_length(d)
         return from + (len > 1e-12 ? d / len : SIMD2(1, 0)) * length
-    }
-
-    /// A counter-clockwise arc through three points (start, a point on the arc, end), or nil when
-    /// they are collinear.
-    public static func arc(through a: SIMD2<Double>, _ b: SIMD2<Double>, _ c: SIMD2<Double>) -> Curve2D? {
-        let d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y))
-        guard abs(d) > 1e-12 else { return nil }
-        let a2 = simd_length_squared(a), b2 = simd_length_squared(b), c2 = simd_length_squared(c)
-        let center = SIMD2((a2 * (b.y - c.y) + b2 * (c.y - a.y) + c2 * (a.y - b.y)) / d,
-                           (a2 * (c.x - b.x) + b2 * (a.x - c.x) + c2 * (b.x - a.x)) / d)
-        let r = simd_distance(center, a)
-        func deg(_ p: SIMD2<Double>) -> Double { atan2(p.y - center.y, p.x - center.x) * 180 / .pi }
-        // Counter-clockwise when b lies left of a→c (d > 0); otherwise swap the ends.
-        return d > 0 ? .arc(center: center, radius: r, startAngle: deg(a), endAngle: deg(c))
-                     : .arc(center: center, radius: r, startAngle: deg(c), endAngle: deg(a))
     }
 }

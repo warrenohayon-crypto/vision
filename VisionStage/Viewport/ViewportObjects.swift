@@ -4,7 +4,7 @@
 //
 //  The document window's 3D scene on Mac and iPad (card F-09): the `SpaceRig` (the document
 //  renderer, selection outline and label, as in the visionOS space) plus a camera and a light,
-//  and what the plan view needs from the renderer (node footprints).
+//  and what the plan view needs from the renderer (the corners of each object's box).
 //
 
 #if !os(visionOS)
@@ -28,11 +28,11 @@ final class ViewportObjects: ObservableObject {
     }
     /// False until the camera has been framed on the document once.
     var hasFramedCamera = false
-    /// The plan view's zoom and position; nil until the plan view first fits the document.
-    var plan: PlanViewTransform?
+    /// The plan view's zoom and position per projection; missing until that view first fits the document.
+    var plan: [PlanProjection: PlanViewTransform] = [:]
 
     private weak var editor: StageEditor?
-    private var footprintCache: (revision: Int, footprints: [PlanFootprint])?
+    private var cornerCache: (revision: Int, corners: [NodeID: [SIMD3<Double>]])?
 
     init() {
         scene.name = "viewport"
@@ -66,14 +66,14 @@ final class ViewportObjects: ObservableObject {
     func attach(_ editor: StageEditor) {
         guard self.editor !== editor else { return }
         self.editor = editor
-        footprintCache = nil
+        cornerCache = nil
         rig.attach(editor)
     }
 
     func detach() {
         rig.detach()
         editor = nil
-        footprintCache = nil
+        cornerCache = nil
     }
 
     // MARK: Camera
@@ -165,30 +165,33 @@ final class ViewportObjects: ObservableObject {
         return lo.x.isFinite ? (lo, hi) : nil
     }
 
-    /// Each visible node seen from above (model space). Nodes with a box give its outline; nodes
-    /// without one (focus points, lights, empty groups) give a point, unless they have children,
-    /// which are drawn themselves. Cached per document revision.
-    func planFootprints() -> [PlanFootprint] {
-        guard let editor, let doc = rig.renderer.document else { return [] }
+    /// The world corners of each visible node's box (the physical objects, without beams), for the
+    /// plan and elevations to outline (D2-01). Nodes that draw only 2D content are left out (the
+    /// plan draws their curves and text itself); nodes without a box give their origin, unless
+    /// they have children, which are drawn themselves. Cached per document revision.
+    func objectCorners() -> [NodeID: [SIMD3<Double>]] {
+        guard let editor else { return [:] }
         let revision = editor.store.revision
-        if let cache = footprintCache, cache.revision == revision { return cache.footprints }
-        let world = doc.worldTransforms()
-        var result: [PlanFootprint] = []
+        if let cache = cornerCache, cache.revision == revision { return cache.corners }
+        let doc = editor.store.document
+        var result: [NodeID: [SIMD3<Double>]] = [:]
         for id in doc.visibleSceneNodeIDs() {
-            guard let node = doc.node(id) else { continue }
+            guard let node = doc.node(id), !PlanDisplayList.isPurely2D(node, in: doc) else { continue }
             if let entity = rig.renderer.entity(for: id), let b = rig.renderer.selectionBounds(for: id), !b.isEmpty {
-                let corners = Self.corners(of: b).map { SIMD3<Double>(entity.convert(position: $0, to: rig.renderer.root)) }
-                if let f = PlanGeometry.footprint(id: id, corners: corners) { result.append(f) }
-            } else if node.childIDs.isEmpty, let p = world[id]?.translation {
-                result.append(PlanFootprint(id: id, outline: [SIMD2(p.x, p.y)], bottom: p.z, top: p.z))
+                result[id] = Self.corners(of: b).map { SIMD3<Double>(entity.convert(position: $0, to: rig.renderer.root)) }
+            } else if node.childIDs.isEmpty, let p = doc.worldTransform(of: id)?.translation {
+                switch node.kind {
+                case .geometry, .group: continue
+                default: result[id] = [p]
+                }
             }
         }
-        footprintCache = (revision, result)
+        cornerCache = (revision, result)
         return result
     }
 
-    /// Forgets the cached footprints (after the renderer finished pending work).
-    func invalidateFootprints() { footprintCache = nil }
+    /// Forgets the cached footprints and corners (after the renderer finished pending work).
+    func invalidateFootprints() { cornerCache = nil }
 
     private static func corners(of b: BoundingBox) -> [SIMD3<Float>] {
         var result: [SIMD3<Float>] = []

@@ -78,16 +78,6 @@ struct CurveGeometryTests {
         #expect(abs(area - abs(CurveMath.signedArea(u))) < 1e-9)
     }
 
-    @Test func threePointArc() throws {
-        let arc = try #require(Drafting.arc(through: SIMD2(1, 0), SIMD2(0, 1), SIMD2(-1, 0)))
-        #expect(near(arc.point(at: .center)!, .zero, 1e-12))
-        #expect(near(arc.point(at: .mid)!, SIMD2(0, 1), 1e-12))
-        // Clockwise picks give the same arc drawn counter-clockwise from the other end.
-        let cw = try #require(Drafting.arc(through: SIMD2(-1, 0), SIMD2(0, 1), SIMD2(1, 0)))
-        #expect(near(cw.point(at: .mid)!, SIMD2(0, 1), 1e-12))
-        #expect(Drafting.arc(through: .zero, SIMD2(1, 1), SIMD2(2, 2)) == nil)
-    }
-
     @Test func orthoAndTypedDistance() {
         #expect(Drafting.ortho(from: SIMD2(1, 1), to: SIMD2(4, 2)) == SIMD2(4, 1))
         #expect(Drafting.ortho(from: SIMD2(1, 1), to: SIMD2(1.5, -3)) == SIMD2(1, -3))
@@ -282,6 +272,10 @@ struct PlanSnappingTests {
         let excluded = list.snap(SIMD2(4.1, 0.05), document: doc,
                                  settings: SnapSettings(enabledKinds: [.endpoint], tolerance: 0.2), excluding: [a])
         #expect(excluded == nil)
+        // The snapped end maps back to the curve handle, for attaching dimensions.
+        let anchor = try #require(list.anchor(at: SIMD2(end.point.x, end.point.y), owner: a, document: doc))
+        #expect(anchor == LinearDimension.Anchor(nodeID: a, curveIndex: 0, handle: .end))
+        #expect(list.anchor(at: SIMD2(1, 0), owner: a, document: doc) == nil)
     }
 
     @Test func gridSnapsInPageSpace() throws {
