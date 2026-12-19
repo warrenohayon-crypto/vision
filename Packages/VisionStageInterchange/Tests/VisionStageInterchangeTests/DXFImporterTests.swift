@@ -507,32 +507,86 @@ struct DXFTextTests {
 }
 
 /// Timing only, no assertion on time; run with `DXF_PERF=1 swift test -c release --filter DXFPerformance`.
+/// Each test prints import, finisher (includes `validate()`), a separate `validate()` and the merge
+/// of the fragment into an empty document (`ImportMergeCommand`), then its undo and redo.
 @Suite("DXF import: performance", .enabled(if: ProcessInfo.processInfo.environment["DXF_PERF"] != nil))
 struct DXFPerformanceTests {
+    static let header = "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1032\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n"
+
+    static func line(_ i: Int, handle h: inout Int) -> String {
+        h += 1
+        let x = Double(i % 500) * 100, y = Double(i / 500) * 100
+        return "0\nLINE\n5\n\(String(h, radix: 16))\n8\nL\(i % 20)\n10\n\(x)\n20\n\(y)\n30\n0.0\n11\n\(x + 500)\n21\n\(y + 300)\n31\n0.0\n"
+    }
+
+    static func measure(_ label: String, _ data: Data) throws -> ImportResult {
+        let start = Date()
+        var result = try DXFImporter.importData(data, fileName: "perf.dxf")
+        let imported = Date()
+        try ImportFinisher.finish(&result, options: ImportOptions())
+        let finished = Date()
+        let issues = result.fragment.validate()
+        let validated = Date()
+        var document = StageDocument()
+        let command = ImportMergeCommand(result, options: ImportOptions())
+        let applied = try command.apply(to: &document)
+        let merged = Date()
+        #expect(document.nodeCount == result.fragment.nodeCount)
+        _ = try applied.inverse.apply(to: &document)
+        let undone = Date()
+        #expect(document.nodeCount == 0)
+        _ = try command.apply(to: &document)
+        let redone = Date()
+        #expect(document.nodeCount == result.fragment.nodeCount)
+        print(String(format: "DXF perf (%@): %.1f MB, import %.3f s, finisher %.3f s, validate %.3f s, merge %.3f s, undo %.3f s, redo %.3f s, %d nodes, %d issues",
+                     label, Double(data.count) / 1e6, imported.timeIntervalSince(start), finished.timeIntervalSince(imported),
+                     validated.timeIntervalSince(finished), merged.timeIntervalSince(validated), undone.timeIntervalSince(merged),
+                     redone.timeIntervalSince(undone), result.fragment.nodeCount, issues.count))
+        return result
+    }
+
     @Test func twoHundredThousandEntities() throws {
-        var text = "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1032\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n"
+        var text = Self.header + "0\nSECTION\n2\nENTITIES\n"
         text.reserveCapacity(25_000_000)
         var h = 0x100
-        for i in 0..<150_000 {
-            h += 1
-            let x = Double(i % 500) * 100, y = Double(i / 500) * 100
-            text += "0\nLINE\n5\n\(String(h, radix: 16))\n8\nL\(i % 20)\n10\n\(x)\n20\n\(y)\n30\n0.0\n11\n\(x + 500)\n21\n\(y + 300)\n31\n0.0\n"
-        }
+        for i in 0..<150_000 { text += Self.line(i, handle: &h) }
         for i in 0..<50_000 {
             h += 1
             let x = Double(i % 250) * 200, y = Double(i / 250) * 150
             text += "0\n3DFACE\n5\n\(String(h, radix: 16))\n8\nF\(i % 5)\n10\n\(x)\n20\n\(y)\n30\n0\n11\n\(x + 100)\n21\n\(y)\n31\n0\n12\n\(x + 100)\n22\n\(y + 100)\n32\n50\n13\n\(x)\n23\n\(y + 100)\n33\n50\n"
         }
         text += "0\nENDSEC\n0\nEOF\n"
-        let data = Data(text.utf8)
-        let start = Date()
-        var result = try DXFImporter.importData(data, fileName: "perf.dxf")
-        let imported = Date()
-        try ImportFinisher.finish(&result, options: ImportOptions())
-        let finished = Date()
-        print(String(format: "DXF perf: %.1f MB, import %.3f s, finisher %.3f s, %d nodes", Double(data.count) / 1e6,
-                     imported.timeIntervalSince(start), finished.timeIntervalSince(imported), result.fragment.nodeCount))
+        let result = try Self.measure("flat", Data(text.utf8))
         #expect(result.report.tally("entity.LINE").converted == 150_000)
         #expect(result.report.tally("entity.3DFACE").converted == 50_000)
+    }
+
+    /// 150,000 LINEs inside one named block, placed once: every line is inserted into one symbol.
+    @Test func oneHugeBlock() throws {
+        var text = Self.header + "0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n5\nF0\n8\n0\n2\nBIG\n70\n0\n10\n0.0\n20\n0.0\n30\n0.0\n3\nBIG\n"
+        text.reserveCapacity(20_000_000)
+        var h = 0x100
+        for i in 0..<150_000 { text += Self.line(i, handle: &h) }
+        text += "0\nENDBLK\n5\nF1\n8\n0\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nINSERT\n5\nF2\n8\n0\n2\nBIG\n10\n0.0\n20\n0.0\n30\n0.0\n0\nENDSEC\n0\nEOF\n"
+        let result = try Self.measure("one block", Data(text.utf8))
+        #expect(result.report.tally("entity.LINE").converted == 150_000)
+        #expect(result.fragment.symbols.count == 1)
+        #expect(result.fragment.symbols.values.first?.rootNodeIDs.count == 150_000)
+    }
+
+    /// 2,000 lines in block A, 2,000 INSERTs of A in block B, B placed once: every insert into B
+    /// checks that it does not create a symbol cycle.
+    @Test func nestedBlocks() throws {
+        var text = Self.header + "0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n5\nF0\n8\n0\n2\nA\n70\n0\n10\n0.0\n20\n0.0\n30\n0.0\n3\nA\n"
+        var h = 0x100
+        for i in 0..<2_000 { text += Self.line(i, handle: &h) }
+        text += "0\nENDBLK\n5\nF1\n8\n0\n0\nBLOCK\n5\nF3\n8\n0\n2\nB\n70\n0\n10\n0.0\n20\n0.0\n30\n0.0\n3\nB\n"
+        for i in 0..<2_000 {
+            h += 1
+            text += "0\nINSERT\n5\n\(String(h, radix: 16))\n8\n0\n2\nA\n10\n\(Double(i) * 1000)\n20\n0.0\n30\n0.0\n"
+        }
+        text += "0\nENDBLK\n5\nF4\n8\n0\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nINSERT\n5\nF2\n8\n0\n2\nB\n10\n0.0\n20\n0.0\n30\n0.0\n0\nENDSEC\n0\nEOF\n"
+        let result = try Self.measure("nested blocks", Data(text.utf8))
+        #expect(result.fragment.symbols.count == 2)
     }
 }

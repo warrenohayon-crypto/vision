@@ -110,10 +110,17 @@ private struct MergePlanner {
     /// Where nodes go that the placement sends to "the target": the existing layer, a document
     /// layer with the new layer's name (so a re-import reuses it), or ``ImportMergeCommand/newLayerID``.
     var targetLayerID: LayerID
+    /// Layer lookups by ID (the per-node checks would otherwise scan the layer lists).
+    let fragmentLayers: [LayerID: DesignLayer]
+    let documentLayerIDs: Set<LayerID>
+    /// Elevations of ``layers`` once they are resolved.
+    var resolvedElevations: [LayerID: Double] = [:]
 
     init(command: ImportMergeCommand, document: StageDocument) {
         self.command = command; self.document = document; self.fragment = command.fragment
         self.targetLayerID = command.newLayerID
+        self.fragmentLayers = Dictionary(command.fragment.layers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        self.documentLayerIDs = Set(document.layers.map(\.id))
     }
 
     mutating func run() throws -> ImportMergePlan {
@@ -124,7 +131,7 @@ private struct MergePlanner {
         matchByName()
         try planTables()
         try planSymbols()
-        for root in fragment.sceneRootIDs { try planSubtree(root, parent: .scene) }
+        for root in fragment.sceneRootIDs { try planSubtree(root, parent: .scene, inSymbol: false) }
         return ImportMergePlan(commands: commands, summary: summary)
     }
 
@@ -199,6 +206,7 @@ private struct MergePlanner {
             }
         }
         if layers != document.layers { edit.layers = layers }
+        resolvedElevations = Dictionary(layers.map { ($0.id, $0.elevation) }, uniquingKeysWith: { first, _ in first })
 
         // Classes (never the built-in None class).
         classes = document.classes
@@ -256,13 +264,13 @@ private struct MergePlanner {
     func resolvedSourceLayer(_ id: LayerID?) -> LayerID? {
         guard let id else { return nil }
         if let mapped = summary.layerMapping[id] { return mapped }
-        if fragment.layer(id) != nil || document.layer(id) != nil { return id }
+        if fragmentLayers[id] != nil || documentLayerIDs.contains(id) { return id }
         return nil
     }
 
     func elevation(of id: LayerID?) -> Double {
         guard let id else { return 0 }
-        return layers.first { $0.id == id }?.elevation ?? 0
+        return resolvedElevations[id] ?? 0
     }
 
     // MARK: Symbols
@@ -282,20 +290,16 @@ private struct MergePlanner {
             }
         }
         for s in symbols {
-            for root in s.rootNodeIDs { try planSubtree(root, parent: .symbol(s.id)) }
+            for root in s.rootNodeIDs { try planSubtree(root, parent: .symbol(s.id), inSymbol: true) }
         }
     }
 
     // MARK: Nodes
 
-    mutating func planSubtree(_ id: NodeID, parent: NodeParent) throws {
+    /// `inSymbol`: the subtree is symbol content (passed down rather than looked up per node).
+    mutating func planSubtree(_ id: NodeID, parent: NodeParent, inSymbol: Bool) throws {
         guard let source = fragment.node(id) else { return }
         let existing = document.node(id)
-        let inSymbol: Bool = {
-            if case .symbol = parent { return true }
-            if case .node(let p) = parent { return fragment.container(of: p).map { $0 != .scene } ?? false }
-            return false
-        }()
 
         var node = source
         // Class.
@@ -314,7 +318,7 @@ private struct MergePlanner {
         }
         // A scene root keeps its world height when it changes layer (elevation differs).
         if parent == .scene {
-            let sourceElevation = source.layerID.flatMap { fragment.layer($0)?.elevation } ?? 0
+            let sourceElevation = source.layerID.flatMap { fragmentLayers[$0]?.elevation } ?? 0
             let delta = sourceElevation - elevation(of: node.layerID)
             if delta != 0 { node.transform = StageTransform(translation: SIMD3(0, 0, delta)) * node.transform }
         }
@@ -334,14 +338,14 @@ private struct MergePlanner {
             summary.addedNodes.append(id)
         }
 
-        for child in source.childIDs { try planSubtree(child, parent: .node(id)) }
+        for child in source.childIDs { try planSubtree(child, parent: .node(id), inSymbol: inSymbol) }
     }
 
     func resolvedSourceLayerForContent(_ id: LayerID?) -> LayerID? {
         guard case .sourceLayers = options.layerPlacement else { return nil }
         guard let id else { return nil }
         if let mapped = summary.layerMapping[id] { return mapped }
-        return layers.contains { $0.id == id } ? id : nil
+        return resolvedElevations[id] != nil ? id : nil
     }
 
     static func sameOwnProperties(_ a: StageNode, _ b: StageNode) -> Bool {

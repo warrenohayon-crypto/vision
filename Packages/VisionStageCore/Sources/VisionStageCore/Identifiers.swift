@@ -25,8 +25,21 @@ public struct StageID<Tag>: Hashable, Comparable, Sendable, Codable, CustomStrin
     public var description: String { rawValue.uuidString }
 
     /// Order by the canonical (upper-case) UUID string, so encoded tables are deterministic.
+    ///
+    /// Compared as the 16 UUID bytes, most significant first, without building strings: each
+    /// byte is two hex digits at fixed positions and `0-9` sort before `A-F`, so the byte order is
+    /// the string order (checked by a test).
     public static func < (lhs: StageID, rhs: StageID) -> Bool {
-        lhs.rawValue.uuidString < rhs.rawValue.uuidString
+        let l = lhs.halves, r = rhs.halves
+        return l.high != r.high ? l.high < r.high : l.low < r.low
+    }
+
+    /// The UUID as two big-endian integers (bytes 0–7 and 8–15).
+    private var halves: (high: UInt64, low: UInt64) {
+        withUnsafeBytes(of: rawValue.uuid) { raw in
+            (UInt64(bigEndian: raw.loadUnaligned(fromByteOffset: 0, as: UInt64.self)),
+             UInt64(bigEndian: raw.loadUnaligned(fromByteOffset: 8, as: UInt64.self)))
+        }
     }
 
     public init(from decoder: any Decoder) throws {

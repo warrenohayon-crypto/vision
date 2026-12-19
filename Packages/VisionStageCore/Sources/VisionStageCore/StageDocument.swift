@@ -67,9 +67,11 @@ public struct StageDocument: Sendable, Equatable, Codable {
     /// The node keeps its ID; inserting an ID that already exists throws, it never duplicates.
     public mutating func insert(_ node: StageNode, into parent: NodeParent = .scene, at index: Int? = nil) throws {
         guard !nodes.contains(node.id) else { throw DocumentError.duplicateNodeID(node.id) }
-        guard let siblings = childIDs(of: parent) else { throw DocumentError.unknownParent(parent) }
-        let index = index ?? siblings.count
-        guard (0...siblings.count).contains(index) else { throw DocumentError.indexOutOfRange(index) }
+        // Only the count is read here: holding the sibling array across `modifyChildIDs` would
+        // give it a second owner and make the insert copy the whole list.
+        guard let count = childCount(of: parent) else { throw DocumentError.unknownParent(parent) }
+        let index = index ?? count
+        guard (0...count).contains(index) else { throw DocumentError.indexOutOfRange(index) }
         if case .symbol(let symbolID)? = rootContainer(of: parent) {
             try checkNoSymbolCycle(references: Self.symbolReferences(of: node.kind), into: symbolID)
         }
@@ -91,19 +93,18 @@ public struct StageDocument: Sendable, Equatable, Codable {
     @discardableResult
     public mutating func removeNode(_ id: NodeID) throws -> NodeSubtree {
         guard let node = nodes[id] else { throw DocumentError.unknownNode(id) }
-        let index = childIDs(of: node.parent)?.firstIndex(of: id) ?? 0
         let ids = subtreeIDs(of: id)
         let removed = ids.compactMap { nodes[$0] }
         for nodeID in ids { nodes.remove(nodeID) }
-        modifyChildIDs(of: node.parent) { $0.removeAll { $0 == id } }
-        return NodeSubtree(rootID: id, parent: node.parent, index: index, nodes: removed)
+        let index = modifyChildIDs(of: node.parent) { Self.removeChild(id, from: &$0) } ?? nil
+        return NodeSubtree(rootID: id, parent: node.parent, index: index ?? 0, nodes: removed)
     }
 
     /// Puts back a subtree returned by ``removeNode(_:)`` at its recorded parent and index.
     public mutating func insertSubtree(_ subtree: NodeSubtree) throws {
         for node in subtree.nodes where nodes.contains(node.id) { throw DocumentError.duplicateNodeID(node.id) }
-        guard let siblings = childIDs(of: subtree.parent) else { throw DocumentError.unknownParent(subtree.parent) }
-        guard (0...siblings.count).contains(subtree.index) else { throw DocumentError.indexOutOfRange(subtree.index) }
+        guard let count = childCount(of: subtree.parent) else { throw DocumentError.unknownParent(subtree.parent) }
+        guard (0...count).contains(subtree.index) else { throw DocumentError.indexOutOfRange(subtree.index) }
         guard subtree.nodes.contains(where: { $0.id == subtree.rootID }) else { throw DocumentError.unknownNode(subtree.rootID) }
         if case .symbol(let symbolID)? = rootContainer(of: subtree.parent) {
             let refs = subtree.nodes.reduce(into: Set<SymbolID>()) { $0.formUnion(Self.symbolReferences(of: $1.kind)) }
@@ -122,7 +123,7 @@ public struct StageDocument: Sendable, Equatable, Codable {
     @discardableResult
     public mutating func moveNode(_ id: NodeID, to parent: NodeParent, at index: Int? = nil) throws -> (parent: NodeParent, index: Int) {
         guard let node = nodes[id] else { throw DocumentError.unknownNode(id) }
-        guard childIDs(of: parent) != nil else { throw DocumentError.unknownParent(parent) }
+        guard var count = childCount(of: parent) else { throw DocumentError.unknownParent(parent) }
         if case .node(let target) = parent {
             if target == id || isAncestor(id, of: target) { throw DocumentError.wouldCreateCycle(id) }
         }
@@ -133,16 +134,15 @@ public struct StageDocument: Sendable, Equatable, Codable {
             try checkNoSymbolCycle(references: refs, into: symbolID)
         }
         let oldParent = node.parent
-        let oldIndex = childIDs(of: oldParent)?.firstIndex(of: id) ?? 0
-        var destination = childIDs(of: parent) ?? []
-        if oldParent == parent { destination.removeAll { $0 == id } }
-        let index = index ?? destination.count
-        guard (0...destination.count).contains(index) else { throw DocumentError.indexOutOfRange(index) }
+        // Moving within the same parent: the index counts positions after the node is taken out.
+        if oldParent == parent, childIDs(of: parent)?.lastIndex(of: id) != nil { count -= 1 }
+        let index = index ?? count
+        guard (0...count).contains(index) else { throw DocumentError.indexOutOfRange(index) }
 
-        modifyChildIDs(of: oldParent) { $0.removeAll { $0 == id } }
+        let oldIndex = modifyChildIDs(of: oldParent) { Self.removeChild(id, from: &$0) } ?? nil
         modifyChildIDs(of: parent) { $0.insert(id, at: index) }
-        nodes[id]?.parent = parent
-        return (oldParent, oldIndex)
+        nodes.modify(id) { $0.parent = parent }
+        return (oldParent, oldIndex ?? 0)
     }
 
     /// Edits a node's own properties. `id`, `parent` and `childIDs` cannot be changed here
@@ -155,7 +155,10 @@ public struct StageDocument: Sendable, Equatable, Codable {
         node.parent = original.parent
         node.childIDs = original.childIDs
         if node.kind != original.kind, case .symbol(let symbolID)? = rootContainer(of: original.parent) {
-            try checkNoSymbolCycle(references: Self.symbolReferences(of: node.kind), into: symbolID)
+            // Only references the edit adds can create a cycle; checking the kept ones would walk
+            // their symbols' whole content on every edit.
+            let added = Self.symbolReferences(of: node.kind).subtracting(Self.symbolReferences(of: original.kind))
+            try checkNoSymbolCycle(references: added, into: symbolID)
         }
         nodes.upsert(node)
     }
@@ -163,7 +166,7 @@ public struct StageDocument: Sendable, Equatable, Codable {
     /// Sets the layer of a node and, optionally, of all its descendants.
     public mutating func setLayer(_ layerID: LayerID?, of id: NodeID, includingDescendants: Bool = true) throws {
         guard nodes.contains(id) else { throw DocumentError.unknownNode(id) }
-        for nid in includingDescendants ? subtreeIDs(of: id) : [id] { nodes[nid]?.layerID = layerID }
+        for nid in includingDescendants ? subtreeIDs(of: id) : [id] { nodes.modify(nid) { $0.layerID = layerID } }
     }
 
     // MARK: - Symbols
@@ -195,7 +198,8 @@ public struct StageDocument: Sendable, Equatable, Codable {
             throw DocumentError.symbolInUse(id)
         }
         var content: [NodeSubtree] = []
-        for root in definition.rootNodeIDs.reversed() { content.insert(try removeNode(root), at: 0) }
+        for root in definition.rootNodeIDs.reversed() { content.append(try removeNode(root)) }
+        content.reverse()
         symbols.remove(id)
         return RemovedSymbol(definition: definition, content: content)
     }
@@ -208,12 +212,45 @@ public struct StageDocument: Sendable, Equatable, Codable {
 
     // MARK: - Internals
 
-    private mutating func modifyChildIDs(of parent: NodeParent, _ body: (inout [NodeID]) -> Void) {
+    /// The number of children of a parent, or nil if the parent does not exist.
+    func childCount(of parent: NodeParent) -> Int? {
+        switch parent {
+        case .scene: sceneRootIDs.count
+        case .symbol(let id): symbols[id]?.rootNodeIDs.count
+        case .node(let id): nodes[id]?.childIDs.count
+        }
+    }
+
+    /// Edits a child list **in place** (no copy of the list, so appending is O(1) amortised).
+    /// Returns the body's result, or nil if the parent does not exist.
+    @discardableResult
+    private mutating func modifyChildIDs<R>(of parent: NodeParent, _ body: (inout [NodeID]) -> R) -> R? {
         switch parent {
         case .scene: body(&sceneRootIDs)
-        case .symbol(let id): if var s = symbols[id] { body(&s.rootNodeIDs); symbols.upsert(s) }
-        case .node(let id): if var n = nodes[id] { body(&n.childIDs); nodes.upsert(n) }
+        case .symbol(let id): symbols.modify(id) { body(&$0.rootNodeIDs) }
+        case .node(let id): nodes.modify(id) { body(&$0.childIDs) }
         }
+    }
+
+    /// Takes `id` out of a child list and returns its index, or nil if it is not listed.
+    ///
+    /// The structural methods list each child exactly once, so the search runs from the end and
+    /// stops at the entry: removing the last child (as undoing an append does) costs O(1), not a
+    /// scan of the whole list. A list read from a broken file that names a child twice
+    /// (``ValidationIssue/duplicateChildEntry(parent:child:)``) loses only the last entry.
+    static func removeChild(_ id: NodeID, from list: inout [NodeID]) -> Int? {
+        var index = list.endIndex
+        var examined = 0
+        defer { WorkProbe.count(examined) }
+        while index > list.startIndex {
+            index -= 1
+            examined += 1
+            if list[index] == id {
+                list.remove(at: index)
+                return index
+            }
+        }
+        return nil
     }
 
     /// The top-level container (`.scene` or `.symbol`) of a parent position, or nil if unknown.
@@ -231,22 +268,58 @@ public struct StageDocument: Sendable, Equatable, Codable {
     /// Symbols a node kind references directly (instances and inline symbol items).
     static func symbolReferences(of kind: NodeKind) -> Set<SymbolID> {
         var refs = Set<SymbolID>()
-        if case .symbolInstance(let s) = kind { refs.insert(s.symbolID) }
-        for item in kind.geometryItems { if case .symbol(let s) = item.source { refs.insert(s) } }
+        forEachSymbolReference(of: kind) { refs.insert($0) }
         return refs
+    }
+
+    /// Calls `body` for each symbol a node kind references directly (possibly more than once),
+    /// without building a set.
+    static func forEachSymbolReference(of kind: NodeKind, _ body: (SymbolID) -> Void) {
+        if case .symbolInstance(let s) = kind { body(s.symbolID) }
+        for item in kind.geometryItems { if case .symbol(let s) = item.source { body(s) } }
+    }
+
+    /// Calls `body` for the symbols referenced by a symbol's content (each node visited once;
+    /// `body` may see a symbol more than once). `seen` and `stack` are scratch storage, passed in
+    /// so repeated calls reuse their buffers.
+    func forEachContentReference(of definition: SymbolDefinition, seen: inout Set<NodeID>, stack: inout [NodeID],
+                                 _ body: (SymbolID) -> Void) {
+        // Fast path without a visited set: content built by the structural methods is a tree, so
+        // the walk visits at most `nodes.count` nodes. Only a broken file (a child listed twice or
+        // a loop in child lists) can exceed that; then walk again with the visited set.
+        var budget = nodes.count
+        var found: [SymbolID] = []
+        stack.removeAll(keepingCapacity: true)
+        stack.append(contentsOf: definition.rootNodeIDs)
+        while budget > 0, let id = stack.popLast() {
+            budget -= 1
+            guard let node = nodes[id] else { continue }
+            Self.forEachSymbolReference(of: node.kind) { found.append($0) }
+            stack.append(contentsOf: node.childIDs)
+        }
+        if stack.isEmpty {
+            found.forEach(body)
+            return
+        }
+        seen.removeAll(keepingCapacity: true)
+        stack.removeAll(keepingCapacity: true)
+        stack.append(contentsOf: definition.rootNodeIDs)
+        while let id = stack.popLast() {
+            guard seen.insert(id).inserted, let node = nodes[id] else { continue }
+            Self.forEachSymbolReference(of: node.kind, body)
+            stack.append(contentsOf: node.childIDs)
+        }
     }
 
     /// All symbols reachable from `symbol` through its content (excluding itself unless recursive).
     func symbolsReachable(from symbol: SymbolID) -> Set<SymbolID> {
         var visited = Set<SymbolID>()
-        var stack = [symbol]
-        while let s = stack.popLast() {
+        var symbolStack = [symbol]
+        var seen = Set<NodeID>(), stack: [NodeID] = []
+        while let s = symbolStack.popLast() {
             guard let def = symbols[s] else { continue }
-            for root in def.rootNodeIDs {
-                for nid in subtreeIDs(of: root) {
-                    guard let n = nodes[nid] else { continue }
-                    for ref in Self.symbolReferences(of: n.kind) where visited.insert(ref).inserted { stack.append(ref) }
-                }
+            forEachContentReference(of: def, seen: &seen, stack: &stack) { ref in
+                if visited.insert(ref).inserted { symbolStack.append(ref) }
             }
         }
         return visited
@@ -257,4 +330,14 @@ public struct StageDocument: Sendable, Equatable, Codable {
             throw DocumentError.symbolCycle(symbol)
         }
     }
+}
+
+/// Counts work in structural edits for complexity tests, per task, so parallel tests do not mix.
+/// Off (nil) outside tests; reading it costs one task-local lookup.
+enum WorkProbe {
+    final class Counter: @unchecked Sendable { var childEntriesExamined = 0 }
+    @TaskLocal static var counter: Counter?
+
+    /// Records child-list entries examined while looking for a child to remove.
+    static func count(_ examined: Int) { counter?.childEntriesExamined += examined }
 }

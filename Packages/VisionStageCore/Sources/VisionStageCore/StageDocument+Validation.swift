@@ -32,6 +32,9 @@ public enum ValidationIssue: Sendable, Equatable, Hashable {
 
 extension StageDocument {
     /// Checks tree consistency and every cross-reference. Empty means valid.
+    ///
+    /// Linear in the number of nodes (plus sorting the node IDs once): each node's container comes
+    /// from the tree walk, and symbol nesting is checked on a graph of symbols built in one pass.
     public func validate() -> [ValidationIssue] {
         var issues: [ValidationIssue] = []
 
@@ -45,32 +48,40 @@ extension StageDocument {
         }
 
         // Tree: every listed child exists and points back; every node is reachable exactly once.
-        var reached = Set<NodeID>()
-        func checkChildren(_ list: [NodeID], of parent: NodeParent) {
+        // A reached node's parent links lead to the container it was reached from, so `reached`
+        // also records each node's container (what `rootContainer(of:)` would return).
+        var reached: [NodeID: NodeParent] = [:]
+        reached.reserveCapacity(nodes.count)
+        func checkChildren(_ list: [NodeID], of parent: NodeParent, container: NodeParent) {
             var seen = Set<NodeID>()
             for child in list {
                 guard seen.insert(child).inserted else { issues.append(.duplicateChildEntry(parent: parent, child: child)); continue }
                 guard let n = nodes[child] else { issues.append(.missingChild(parent: parent, child: child)); continue }
                 guard n.parent == parent else { issues.append(.brokenParentLink(child)); continue }
-                guard reached.insert(child).inserted else { continue }
-                checkChildren(n.childIDs, of: .node(child))
+                guard reached.updateValue(container, forKey: child) == nil else { continue }
+                checkChildren(n.childIDs, of: .node(child), container: container)
             }
         }
-        checkChildren(sceneRootIDs, of: .scene)
-        for symbol in symbols.sortedByID { checkChildren(symbol.rootNodeIDs, of: .symbol(symbol.id)) }
-        let sortedNodes = nodes.sortedByID
-        for node in sortedNodes where !reached.contains(node.id) { issues.append(.unreachableNode(node.id)) }
+        checkChildren(sceneRootIDs, of: .scene, container: .scene)
+        let sortedSymbols = symbols.sortedByID
+        for symbol in sortedSymbols {
+            checkChildren(symbol.rootNodeIDs, of: .symbol(symbol.id), container: .symbol(symbol.id))
+        }
+        // Node IDs in order (sorting the IDs, not the nodes, which are large to move).
+        let sortedIDs = nodes.ids.sorted()
+        for id in sortedIDs where reached[id] == nil { issues.append(.unreachableNode(id)) }
 
         // Symbols must not contain themselves.
-        for symbol in symbols.sortedByID where symbolsReachable(from: symbol.id).contains(symbol.id) {
+        let reachableSymbols = allSymbolsReachable()
+        for symbol in sortedSymbols where reachableSymbols[symbol.id]?.contains(symbol.id) == true {
             issues.append(.symbolCycle(symbol.id))
         }
 
         // Per-node references.
         let layerIDs = Set(layers.map(\.id))
-        for node in sortedNodes {
-            let id = node.id
-            let inScene = rootContainer(of: node.parent) == .scene
+        for id in sortedIDs {
+            guard let node = nodes[id] else { continue }
+            let inScene = (reached[id] ?? rootContainer(of: node.parent)) == .scene
             if let layerID = node.layerID {
                 if !layerIDs.contains(layerID) { issues.append(.unknownLayer(id, layerID)) }
             } else if inScene {
@@ -102,6 +113,28 @@ extension StageDocument {
             }
         }
         return issues
+    }
+
+    /// ``symbolsReachable(from:)`` for every symbol, from one walk over all symbol content.
+    func allSymbolsReachable() -> [SymbolID: Set<SymbolID>] {
+        // Direct references of each symbol's content (the walk `symbolsReachable` does).
+        var direct: [SymbolID: Set<SymbolID>] = [:]
+        var seen = Set<NodeID>(), stack: [NodeID] = []
+        for def in symbols {
+            var refs = Set<SymbolID>()
+            forEachContentReference(of: def, seen: &seen, stack: &stack) { refs.insert($0) }
+            direct[def.id] = refs
+        }
+        var result: [SymbolID: Set<SymbolID>] = [:]
+        for def in symbols {
+            var visited = Set<SymbolID>()
+            var stack = [def.id]
+            while let s = stack.popLast() {
+                for ref in direct[s] ?? [] where visited.insert(ref).inserted { stack.append(ref) }
+            }
+            result[def.id] = visited
+        }
+        return result
     }
 
     private func checkMesh(_ item: GeometryItem, node: NodeID, into issues: inout [ValidationIssue]) {
