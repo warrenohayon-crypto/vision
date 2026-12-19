@@ -74,6 +74,10 @@ private struct SheetsEditorModifier: ViewModifier {
                 }
             }
             .focusedSceneValue(\.sheetsModel, model)
+            #if os(macOS)
+            // Print attaches its panel to this document's window, not whichever is in front.
+            .background(HostWindowReader { SheetPrinting.windows.setObject($0, forKey: model) })
+            #endif
             #if os(iOS)
             // iPad: the page needs the whole screen next to the list and the inspector.
             .fullScreenCover(isPresented: $model.isSheetPresented) {
@@ -104,6 +108,9 @@ extension View {
 
 enum SheetPrinting {
     #if os(macOS)
+    /// Each sheets model's document window (weak both ways).
+    static let windows = NSMapTable<SheetsModel, NSWindow>.weakToWeakObjects()
+
     /// Prints the current sheet (or an automatic sheet when there are none) at full size.
     static func print(_ model: SheetsModel) {
         let title = model.editor.document.info.title
@@ -121,7 +128,10 @@ enum SheetPrinting {
             }
             guard let operation = pdf.printOperation(for: info, scalingMode: .pageScaleNone, autoRotate: true) else { return }
             operation.jobTitle = title
-            if let window = NSApp.keyWindow {
+            // The menu's model is the focused document's: print on its window (on the sheets
+            // editor when that is open on it), not on whatever window happens to be key.
+            let documentWindow = windows.object(forKey: model)
+            if let window = documentWindow?.attachedSheet ?? documentWindow ?? NSApp.keyWindow {
                 operation.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
             } else {
                 operation.run()
@@ -130,6 +140,29 @@ enum SheetPrinting {
     }
     #endif
 }
+
+#if os(macOS)
+/// Reports the window its view is in (and nil when it leaves it).
+private struct HostWindowReader: NSViewRepresentable {
+    let onWindow: (NSWindow?) -> Void
+
+    final class Probe: NSView {
+        var onWindow: ((NSWindow?) -> Void)?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            onWindow?(window)
+        }
+    }
+
+    func makeNSView(context: Context) -> Probe {
+        let view = Probe()
+        view.onWindow = onWindow
+        return view
+    }
+
+    func updateNSView(_ view: Probe, context: Context) { view.onWindow = onWindow }
+}
+#endif
 
 /// A PDF for the save panel.
 struct SheetPDFFile: FileDocument {
