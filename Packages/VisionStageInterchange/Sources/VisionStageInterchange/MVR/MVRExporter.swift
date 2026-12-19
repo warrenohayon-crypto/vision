@@ -14,6 +14,9 @@ import VisionStageCore
 ///   `VideoScreen`, `Projector`; other parametric objects → `SceneObject`.
 /// - Node, layer, class, symbol and position IDs are written as the MVR UUIDs, so a receiving
 ///   application (and VisionStage on re-import) updates instead of duplicating.
+/// - Parametric parameters MVR has no element for go into VisionStage's own `UserData` block
+///   (``MVRUserData``), keyed by object UUID, so a re-import restores them; other applications see
+///   the plain geometry.
 /// - XML the importer kept as opaque data (`foreignData["mvr.<Element>"]`: `Connections`,
 ///   `Protocols`, `Sources`, `UserData`, unknown elements …) is written back unchanged, in its XSD
 ///   position where it has one.
@@ -76,6 +79,8 @@ struct MVRSceneWriter {
     /// Catalog product ID → mode name → GDTF breaks, for the placeholder GDTFs.
     var placeholders: [String: [String: Set<Int>]] = [:]
     var nodeCounter = 0
+    /// Parametric parameters for VisionStage's `UserData` block (``MVRUserData``).
+    var userDataEntries: [MVRUserData.Entry] = []
 
     static let fallbackLayerID = DeterministicID.make(LayerID.self, "mvr-export", "layer", "unassigned")
 
@@ -97,14 +102,17 @@ struct MVRSceneWriter {
 
         var root = XElement("GeneralSceneDescription", [("verMajor", "1"), ("verMinor", "6"), ("provider", "VisionStage"),
                                                         ("providerVersion", exporter.providerVersion)])
-        if let userData = document.foreignData["mvr.UserData"], userData.hasPrefix("<UserData") {
-            root.children.append(.raw(userData))
-            report.converted("element.UserData")
-        }
         var scene = XElement("Scene")
         scene.children.append(try auxData())
         try progress.report(0.1, phase: "Writing layers")
         scene.children.append(try layers())
+        // UserData comes before Scene (XSD): what an import kept from other applications, plus
+        // VisionStage's parametric parameters (PERF-02), collected while writing the layers.
+        let kept = document.foreignData["mvr.UserData"].flatMap { $0.hasPrefix("<UserData") ? $0 : nil }
+        if kept != nil { report.converted("element.UserData") }
+        if let userData = MVRUserData.userData(kept: kept, ours: try MVRUserData.dataElement(userDataEntries)) {
+            root.children.append(userData)
+        }
         root.children.append(scene)
         try addPlaceholderGDTFs()
 
@@ -376,10 +384,12 @@ struct MVRSceneWriter {
                 report.approximated("parametric.geometry", message: "\(label): drawn as a box from its size (the parametric shape is not part of MVR).",
                                     source: id.uuidString)
             }
-            put("Geometries", try geometryList("Geometries", items: items, owner: id.rawValue, label: label))
+            let geometries = try geometryList("Geometries", items: items, owner: id.rawValue, label: label)
+            put("Geometries", geometries)
+            userDataEntries.append(MVRUserData.Entry(id: id, geometryDigest: MVRUserData.digest(geometries), payload: MVRUserData.Payload(p)))
             let others = p.parameters.keys.filter { !(element == .support && $0 == "chainLength") }
             if !others.isEmpty || p.catalogProductID != nil {
-                report.approximated("parametric", message: "\(label): its parameters\(p.catalogProductID.map { " and catalog product \($0)" } ?? "") are not part of MVR (only its geometry is).",
+                report.approximated("parametric", message: "\(label): its parameters\(p.catalogProductID.map { " and catalog product \($0)" } ?? "") are kept for VisionStage in the file's UserData; other applications see only its geometry.",
                                     source: id.uuidString)
             }
             if let position = p.hangingPositionID, document.hangingPositions[position] != nil {

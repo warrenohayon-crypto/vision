@@ -198,9 +198,9 @@ struct MVRExporterTests {
             }
             let other = try #require(back.node(id), "\(node.name) missing")
             #expect(other.name == node.name)
-            if let p = node.kind.parametric, ![.truss, .support, .videoScreen, .projector].contains(p.typeID) {
-                // Decks, stairs … are SceneObjects in MVR: they come back as free geometry.
-                #expect(other.kind.tag == .geometry)
+            if case .parametric = node.kind {
+                // PERF-02: decks, stairs, trusses … come back with their parameters from VisionStage's UserData.
+                #expect(other.kind == node.kind, "\(node.name)")
             } else {
                 #expect(other.kind.tag == node.kind.tag)
             }
@@ -246,7 +246,11 @@ struct MVRExporterTests {
             let other = try #require(again.fragment.node(id))
             switch node.kind {
             case .parametric:
-                break   // parameters and catalog product are not part of MVR; the geometry is a box
+                // PERF-02: the parameters come back from VisionStage's UserData; only what MVR and the
+                // block do not carry (record fields) may change.
+                var same = other
+                same.records = node.records
+                #expect(same == node, "\(node.name) changed: \(node)\n→ \(other)")
             case .fixture(let f) where f.gdtf != nil:
                 // The demo rig's fixture types have no GDTF bytes: MVR keeps only the file name, so
                 // the re-import links the fixture to a placeholder type of that name. Nothing else changes.
@@ -468,8 +472,10 @@ struct MVRExporterTests {
                 #expect(back.node(id) == nil)
                 #expect(report.tally("object.\(node.kind.tag.rawValue)").lost >= 1)
             case .parametric(let p) where p.importedGeometry.isEmpty:
-                // Written as a box of its size, read back as an object with geometry.
-                #expect(back.node(id)?.kind.parametric?.importedGeometry.isEmpty == false || back.node(id)?.kind.tag == .geometry)
+                // Written as a box of its size (or the deck's pieces) for other applications; VisionStage
+                // reads its parameters back from the UserData and drops that geometry (PERF-02).
+                #expect(back.node(id)?.kind == node.kind)
+                #expect(report.tally("parametric").approximated >= 0)
             default: break
             }
         }

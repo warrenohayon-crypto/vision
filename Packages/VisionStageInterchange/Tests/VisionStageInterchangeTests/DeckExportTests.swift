@@ -36,7 +36,21 @@ struct DeckExportTests {
         let glbs = zip.entries.filter { $0.name.hasSuffix(".glb") }
         #expect(glbs.count == 1)
 
-        var result = try MVRImporter().importData(data, fileName: "deck.mvr", options: ImportOptions())
+        // VisionStage reads the deck's parameters back from its UserData block (PERF-02) …
+        let own = try MVRImporter().importData(data, fileName: "deck.mvr", options: ImportOptions())
+        #expect(own.fragment.nodes.values.first?.kind == .parametric(ParametricObject(typeID: .deck, parameters: deck.parameterValues)))
+        #expect(own.fragment.meshes.isEmpty)
+        // … another application sees only the geometry: read it without the block.
+        var files: [String: Data] = [:]
+        for e in zip.entries where !e.isDirectory { files[e.name] = try zip.read(e) }
+        let xml = String(decoding: files.removeValue(forKey: "GeneralSceneDescription.xml")!, as: UTF8.self)
+        let stripped = xml.replacingOccurrences(of: #"<UserData>[\s\S]*</UserData>"#, with: "", options: .regularExpression)
+        #expect(stripped != xml)
+        var z = ZipWriter()
+        try z.add("GeneralSceneDescription.xml", Data(stripped.utf8))
+        for (name, d) in files.sorted(by: { $0.key < $1.key }) { try z.add(name, d) }
+
+        var result = try MVRImporter().importData(try z.finish(), fileName: "deck.mvr", options: ImportOptions())
         try ImportFinisher.finish(&result, options: ImportOptions())
         let meshes = result.fragment.meshes.sortedByID
         #expect(meshes.count == 1)
