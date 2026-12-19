@@ -46,8 +46,12 @@ nonisolated struct StageTotals: Equatable {
             } else {
                 groundWeight += weight
             }
-            guard let product = item.product else { continue }
-            totalPower += product.power * item.units
+            // Catalog power times units, or a LED wall's or line array's derived power (D1-02).
+            if let power = item.totalPower {
+                totalPower += Int(power.rounded())
+            } else if let product = item.product {
+                totalPower += product.power * item.units
+            }
         }
     }
 

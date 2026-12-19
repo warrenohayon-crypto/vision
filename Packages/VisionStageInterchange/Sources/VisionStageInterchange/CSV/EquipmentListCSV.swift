@@ -36,8 +36,25 @@ public enum EquipmentListCSV {
         public var legTypes: [DeckParameters.LegType: String]
         /// The system of a deck without one.
         public var genericDeck: String
+        /// LED wall and line array rigging (D1-02).
+        public var riggingKinds: [EquipmentList.ParametricRiggingRow.Kind: String] = [
+            .ledHeaderBar: "LED header bar", .ledGroundBar: "LED ground-stack bar", .ledGroundBrace: "LED ground-stack brace",
+            .lineArrayFrame: "Line array flying frame",
+        ]
+        /// "LED cabinet %@ mm" for a generic cabinet ("500 × 500").
+        public var genericCabinet = "LED cabinet %@ mm"
+        /// "Pitch %@ mm" (D1-02).
+        public var pitch = "Pitch %@ mm"
+        /// "Typical %d W (estimate)".
+        public var typicalPower = "Typical %d W (estimate)"
+        /// The note on estimated rigging weights.
+        public var riggingEstimate = "Weight is an estimate"
+        /// "Dispersion %@° (estimate)" for line-array boxes.
+        public var dispersion = "Vertical dispersion %@° (estimate)"
 
-        public enum Section: String, CaseIterable, Sendable { case product, fixtureType, truss, deckPlatform, deckLeg, uncatalogued, total }
+        public enum Section: String, CaseIterable, Sendable {
+            case product, fixtureType, truss, deckPlatform, deckLeg, ledCabinet, lineArrayBox, parametricRigging, uncatalogued, total
+        }
 
         public static let english = Strings(
             headers: [
@@ -47,7 +64,8 @@ public enum EquipmentListCSV {
                 .unitPower: "Unit power (W)", .totalPower: "Total power (W)", .notes: "Notes",
             ],
             sections: [.product: "Product", .fixtureType: "Fixture type", .truss: "Truss",
-                       .deckPlatform: "Deck platform", .deckLeg: "Deck leg", .uncatalogued: "Uncatalogued", .total: "Total"],
+                       .deckPlatform: "Deck platform", .deckLeg: "Deck leg", .ledCabinet: "LED cabinet", .lineArrayBox: "Line array box",
+                       .parametricRigging: "Rigging", .uncatalogued: "Uncatalogued", .total: "Total"],
             categories: [.staging: "Staging", .lighting: "Lighting", .audio: "Audio", .video: "Video",
                          .truss: "Truss", .rigging: "Rigging", .sfx: "SFX", .control: "Control", .power: "Power",
                          .backline: "Backline", .venue: "Venue"],
@@ -122,6 +140,55 @@ public enum EquipmentListCSV {
             row(.deckLeg, [.category: .text(strings.categories[.staging]), .brand: .text(r.system.isEmpty ? strings.genericDeck : r.system),
                            .model: .text(strings.legTypes[r.type] ?? r.type.rawValue),
                            .length: .decimal(Double(r.centimetres) / 100, fractionDigits: 2), .quantity: .int(r.count)])
+        }
+        // LED wall cabinets, line-array boxes and their rigging (D1-02).
+        func number(_ v: Double) -> String {
+            var t = String(format: "%.2f", v)
+            while t.hasSuffix("0") { t.removeLast() }
+            if t.hasSuffix(".") { t.removeLast() }
+            return t
+        }
+        for r in list.ledCabinets {
+            let c = r.cabinet
+            var v: [Column: CSVWriter.Field] = [.category: .text(strings.categories[.video]), .quantity: .int(r.count)]
+            if let p = r.product {
+                v[.brand] = .text(p.brand); v[.model] = .text(p.model)
+            } else {
+                v[.brand] = .text(strings.genericDeck)
+                v[.model] = .text(String(format: strings.genericCabinet, "\(Int((c.width * 1000).rounded())) × \(Int((c.height * 1000).rounded()))"))
+            }
+            v[.unitWeight] = .decimal(c.weight > 0 ? c.weight : nil)
+            v[.totalWeight] = .decimal(c.weight > 0 ? r.totalWeight : nil)
+            v[.unitPower] = .int(c.maxPower > 0 ? Int(c.maxPower.rounded()) : nil)
+            v[.totalPower] = .int(c.maxPower > 0 ? Int(r.totalMaxPower.rounded()) : nil)
+            v[.notes] = .text([String(format: strings.pitch, number(c.pitch)), String(format: strings.typicalPower, Int(r.totalTypicalPower.rounded()))]
+                .joined(separator: "; "))
+            row(.ledCabinet, v)
+        }
+        for r in list.lineArrayBoxes {
+            let b = r.box
+            var v: [Column: CSVWriter.Field] = [.category: .text(strings.categories[.audio]), .quantity: .int(r.count), .placements: .int(r.arrays),
+                                                .flown: .int(r.count)]
+            v[.brand] = .text(r.product?.brand); v[.model] = .text(r.product?.model ?? b.id)
+            v[.unitWeight] = .decimal(b.weight > 0 ? b.weight : nil)
+            v[.totalWeight] = .decimal(b.weight > 0 ? b.weight * Double(r.count) : nil)
+            v[.unitPower] = .int(b.power > 0 ? Int(b.power.rounded()) : nil)
+            v[.totalPower] = .int(b.power > 0 ? Int((b.power * Double(r.count)).rounded()) : nil)
+            v[.notes] = .text(String(format: strings.dispersion, number(b.verticalDispersion)))
+            row(.lineArrayBox, v)
+        }
+        for r in list.parametricRigging {
+            var v: [Column: CSVWriter.Field] = [.category: .text(strings.categories[.rigging]), .quantity: .int(r.count)]
+            if let p = r.product {
+                v[.brand] = .text(p.brand); v[.model] = .text(p.model)
+            } else {
+                v[.model] = .text(strings.riggingKinds[r.kind] ?? r.kind.rawValue)
+            }
+            if r.lengthMillimetres > 0 { v[.length] = .decimal(Double(r.lengthMillimetres) / 1000, fractionDigits: 3) }
+            v[.unitWeight] = .decimal(r.unitWeight > 0 ? r.unitWeight : nil)
+            v[.totalWeight] = .decimal(r.unitWeight > 0 ? r.unitWeight * Double(r.count) : nil)
+            if r.isEstimate { v[.notes] = .text(strings.riggingEstimate) }
+            row(.parametricRigging, v)
         }
         for r in list.uncatalogued {
             var v = counts(r.counts)

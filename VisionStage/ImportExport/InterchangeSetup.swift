@@ -40,6 +40,7 @@ nonisolated enum AppInterchange {
         registry.register(PDFSheetExporter(products: RenderedProductGeometry(catalog: catalog),
                                            strings: SheetStrings.forLanguage(Bundle.main.preferredLocalizations.first),
                                            catalog: catalog))
+        registry.registerPixelMapExporter(catalog: catalog) // LED wall pixel map PNG (D1-02).
         return registry
     }
 

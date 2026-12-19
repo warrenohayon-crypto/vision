@@ -296,6 +296,16 @@ extension PlanDisplayList {
             } else {
                 for p in hull { include(p) }
             }
+            // Parametric LED walls and line arrays (D1-02) add their detail: the cabinets' faces
+            // along a curve, the boxes and the aiming line.
+            if case .parametric(let p) = node.kind, ParametricModel.isD1_02Object(p),
+               let model = ParametricModel.model(for: p), let world = document.worldTransform(of: node.id) {
+                var line = color; line.alpha = 0.9
+                let ls = style(line, weight: 0)
+                for segment in model.planSegments {
+                    addSegment(projection.project(world.apply(toPoint: segment.a)), projection.project(world.apply(toPoint: segment.b)), style: ls)
+                }
+            }
             endItem(node.id, kind: .object, segmentsFrom: s0, fillsFrom: f0, textsFrom: t0, outline: hull, depth: depth)
         }
 

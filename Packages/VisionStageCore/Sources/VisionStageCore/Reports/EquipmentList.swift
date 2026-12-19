@@ -9,7 +9,12 @@ import Foundation
 /// - ``truss``: truss pieces per type and length, the rigging view;
 /// - ``uncatalogued``: items without a known catalog product, grouped by kind and name;
 /// - ``deckPieces`` and ``deckLegs``: the platforms and legs of parametric decks (card D1-01), by
-///   size and leg length, the staging view. A deck is one item; its weight is its derived weight.
+///   size and leg length, the staging view. A deck is one item; its weight is its derived weight;
+/// - ``ledCabinets``, ``lineArrayBoxes`` and ``parametricRigging``: the cabinets of parametric LED
+///   walls by type, the boxes of parametric line arrays, and their header bars, ground bars, braces
+///   and flying frames (card D1-02). A catalog cabinet or box also appears in ``products``; a
+///   catalog flying frame is added to ``products`` too. An LED wall's or line array's weight and
+///   power are its derived figures (cabinets or boxes plus rigging).
 ///
 /// Fixtures and truss pieces with a catalog product appear both in ``products`` and in their own
 /// view, so the views must not be added together; ``totals`` counts each item once.
@@ -126,6 +131,45 @@ public struct EquipmentList: Sendable, Equatable {
         public var count: Int
     }
 
+    /// Cabinets of parametric LED walls of one type (card D1-02).
+    public struct LEDCabinetRow: Sendable, Equatable {
+        /// The catalog product, nil for a generic cabinet.
+        public var product: CatalogProduct?
+        public var cabinet: LEDWallParameters.Cabinet
+        public var count: Int
+        public var totalWeight: Double { cabinet.weight * Double(count) }
+        public var totalMaxPower: Double { cabinet.maxPower * Double(count) }
+        public var totalTypicalPower: Double { cabinet.typicalPower * Double(count) }
+    }
+
+    /// Boxes of parametric line arrays of one type (card D1-02).
+    public struct LineArrayBoxRow: Sendable, Equatable {
+        public var product: CatalogProduct?
+        public var box: LineArrayParameters.Box
+        public var count: Int
+        /// Arrays (nodes) these boxes hang in.
+        public var arrays: Int
+    }
+
+    /// Rigging of parametric LED walls and line arrays (card D1-02).
+    public struct ParametricRiggingRow: Sendable, Equatable {
+        public enum Kind: String, Sendable, Hashable, CaseIterable {
+            case ledHeaderBar, ledGroundBar, ledGroundBrace, lineArrayFrame
+        }
+        public var kind: Kind
+        /// The catalog product (flying frames), nil for estimated LED rigging.
+        public var product: CatalogProduct?
+        /// The frame's product ID, or "" for LED rigging.
+        public var productID: String
+        /// Bar length, millimetres; 0 when it does not apply.
+        public var lengthMillimetres: Int
+        public var count: Int
+        /// Kilograms each.
+        public var unitWeight: Double
+        /// True for estimated weights (LED rigging).
+        public var isEstimate: Bool
+    }
+
     public struct Totals: Sendable, Equatable {
         public var counts = Counts()
         /// Kilograms, items with a known weight only.
@@ -150,6 +194,9 @@ public struct EquipmentList: Sendable, Equatable {
     public var uncatalogued: [UncataloguedRow] = []
     public var deckPieces: [DeckPieceRow] = []
     public var deckLegs: [DeckLegRow] = []
+    public var ledCabinets: [LEDCabinetRow] = []
+    public var lineArrayBoxes: [LineArrayBoxRow] = []
+    public var parametricRigging: [ParametricRiggingRow] = []
     public var totals = Totals()
 
     /// True when some weights are missing, so the weight totals are lower bounds.
@@ -179,11 +226,57 @@ public struct EquipmentList: Sendable, Equatable {
         var pieces: [PieceKey: DeckPieceRow] = [:]
         struct LegKey: Hashable { var system: String; var type: DeckParameters.LegType; var centimetres: Int }
         var legs: [LegKey: DeckLegRow] = [:]
+        var cabinets: [LEDWallParameters.Cabinet: LEDCabinetRow] = [:]
+        var arrayBoxes: [LineArrayParameters.Box: LineArrayBoxRow] = [:]
+        struct RigKey: Hashable { var kind: ParametricRiggingRow.Kind; var id: String; var millimetres: Int; var weight: Double }
+        var rigging: [RigKey: ParametricRiggingRow] = [:]
 
         for item in items {
             let node = item.node
             totals.counts.add(item)
-            if let product = item.product {
+            if item.ledWall != nil || item.lineArray != nil {
+                // Parametric LED walls and line arrays (D1-02): cabinets or boxes plus rigging.
+                if let product = item.product {
+                    products[product.id, default: ProductRow(product: product, counts: Counts())].counts.add(item)
+                }
+                if let weight = item.totalWeight {
+                    if item.isFlown { totals.flownWeight += weight } else { totals.groundWeight += weight }
+                } else {
+                    totals.itemsWithoutWeight += 1
+                }
+                if let power = item.totalPower { totals.totalPower += Int(power.rounded()) } else { totals.itemsWithoutPower += 1 }
+                if let wall = item.ledWall {
+                    cabinets[wall.cabinet, default: LEDCabinetRow(product: item.product, cabinet: wall.cabinet, count: 0)].count += wall.cabinetCount
+                    for piece in wall.rigging {
+                        let kind: ParametricRiggingRow.Kind = switch piece.kind {
+                        case .headerBar: .ledHeaderBar
+                        case .groundBar: .ledGroundBar
+                        case .groundBrace: .ledGroundBrace
+                        }
+                        let key = RigKey(kind: kind, id: "", millimetres: piece.lengthMillimetres, weight: piece.unitWeight)
+                        rigging[key, default: ParametricRiggingRow(kind: kind, product: nil, productID: "", lengthMillimetres: piece.lengthMillimetres,
+                                                                   count: 0, unitWeight: piece.unitWeight, isEstimate: true)].count += piece.count
+                    }
+                }
+                if let array = item.lineArray {
+                    arrayBoxes[array.box, default: LineArrayBoxRow(product: item.product, box: array.box, count: 0, arrays: 0)].count += array.count
+                    arrayBoxes[array.box]?.arrays += 1
+                    if let frame = array.frame {
+                        let product = item.lineArrayFrameProduct
+                        let key = RigKey(kind: .lineArrayFrame, id: frame.id, millimetres: 0, weight: frame.weight)
+                        rigging[key, default: ParametricRiggingRow(kind: .lineArrayFrame, product: product, productID: frame.id,
+                                                                   lengthMillimetres: 0, count: 0, unitWeight: frame.weight,
+                                                                   isEstimate: false)].count += 1
+                        if let product {
+                            var row = products[product.id, default: ProductRow(product: product, counts: Counts())]
+                            row.counts.placements += 1
+                            row.counts.quantity += 1
+                            if item.isFlown { row.counts.flown += 1 } else { row.counts.ground += 1 }
+                            products[product.id] = row
+                        }
+                    }
+                }
+            } else if let product = item.product {
                 products[product.id, default: ProductRow(product: product, counts: Counts())].counts.add(item)
                 let weight = product.weight * Double(item.units)
                 if product.weight <= 0 {
@@ -267,6 +360,19 @@ public struct EquipmentList: Sendable, Equatable {
         }
         self.deckLegs = legs.values.sorted {
             ($0.system, $0.type.rawValue, $0.centimetres) < ($1.system, $1.type.rawValue, $1.centimetres)
+        }
+        self.ledCabinets = cabinets.values.sorted {
+            ($0.product == nil ? 0 : 1, $0.product?.brand ?? "", $0.product?.model ?? "", $0.cabinet.id)
+                < ($1.product == nil ? 0 : 1, $1.product?.brand ?? "", $1.product?.model ?? "", $1.cabinet.id)
+        }
+        self.lineArrayBoxes = arrayBoxes.values.sorted {
+            ($0.product?.brand ?? "", $0.product?.model ?? "", $0.box.id, $0.box.verticalDispersion)
+                < ($1.product?.brand ?? "", $1.product?.model ?? "", $1.box.id, $1.box.verticalDispersion)
+        }
+        let kindOrder = Dictionary(uniqueKeysWithValues: ParametricRiggingRow.Kind.allCases.enumerated().map { ($1, $0) })
+        self.parametricRigging = rigging.values.sorted {
+            (kindOrder[$0.kind] ?? 0, $0.productID, $0.lengthMillimetres, $0.unitWeight)
+                < (kindOrder[$1.kind] ?? 0, $1.productID, $1.lengthMillimetres, $1.unitWeight)
         }
         self.uncatalogued = others.values.sorted {
             ($0.kind.rawValue, $0.name, $0.unknownProductID ?? "") < ($1.kind.rawValue, $1.name, $1.unknownProductID ?? "")

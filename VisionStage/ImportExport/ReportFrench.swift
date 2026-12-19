@@ -265,6 +265,14 @@ nonisolated enum ReportFrench {
         (#"Some truss runs have fewer than two rigging points\."#, "Certaines lignes de structure ont moins de deux points d’accroche."),
         (#"(\d+) circuit\(s\) over their breaker rating\."#, "$1 circuit(s) au-delà du calibre de leur disjoncteur."),
         (#"(\d+) device\(s\) are not assigned to a circuit\."#, "$1 appareil(s) sans circuit attribué."),
+        // LED pixel map PNG (D1-02).
+        (#"“(.+)”: (\d+) × (\d+) pixels, (\d+) × (\d+) cabinets, from y = (\d+)\."#,
+         "« $1 » : $2 × $3 pixels, $4 × $5 dalles, à partir de y = $6."),
+        (#"There is no parametric LED wall to map in the exported scope\."#,
+         "Aucun mur LED paramétrique à cartographier dans la sélection exportée."),
+        (#"The pixel map would be (\d+) × (\d+) pixels, larger than this export allows\."#,
+         "La carte de pixels ferait $1 × $2 pixels, plus que ce que cet export permet."),
+        (#"The pixel map could not be encoded\."#, "La carte de pixels n’a pas pu être encodée."),
     ]
 
     private static let rules: [Rule] = table.map { pattern, template in

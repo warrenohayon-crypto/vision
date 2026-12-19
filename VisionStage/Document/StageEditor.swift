@@ -66,17 +66,28 @@ final class StageEditor {
     /// The files of the opened package, written back whether or not a fixture type names them.
     @ObservationIgnored private let openedGDTFNames: Set<String>
 
-    init(store: DocumentStore, gdtfFiles: [String: Data] = [:]) {
+    /// The package's resource files (`textures/`) by name: those of the opened package, then
+    /// every image or video given to an LED wall (card D1-02). Additive and outside the undo
+    /// history, like ``gdtfLibrary``; ``resourceFiles(for:)`` chooses what is saved.
+    @ObservationIgnored var resourceLibrary: [String: Data]
+    /// The resource files of the opened package, written back whether or not a wall names them.
+    @ObservationIgnored let openedResourceNames: Set<String>
+    /// Where ``resourceURL(_:)`` writes resource files for the renderer, made on first use.
+    @ObservationIgnored var resourceCacheFolder: URL?
+
+    init(store: DocumentStore, gdtfFiles: [String: Data] = [:], resources: [String: Data] = [:]) {
         self.store = store
         gdtfLibrary = gdtfFiles
         openedGDTFNames = Set(gdtfFiles.keys)
+        resourceLibrary = resources
+        openedResourceNames = Set(resources.keys)
         document = store.document
         observer = store.addChangeObserver { [weak self] _ in self?.storeChanged() }
         refresh()
     }
 
-    convenience init(document: StageDocument, gdtfFiles: [String: Data] = [:]) {
-        self.init(store: DocumentStore(document: document), gdtfFiles: gdtfFiles)
+    convenience init(document: StageDocument, gdtfFiles: [String: Data] = [:], resources: [String: Data] = [:]) {
+        self.init(store: DocumentStore(document: document), gdtfFiles: gdtfFiles, resources: resources)
     }
 
     // MARK: GDTF files

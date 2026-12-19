@@ -49,7 +49,7 @@ nonisolated final class StageFileDocument: ReferenceFileDocument, @unchecked Sen
     /// The document's editor (store, selection, undo bridge). Created on first use.
     @MainActor var editor: StageEditor {
         if let editorStorage { return editorStorage }
-        let editor = StageEditor(document: opened.document, gdtfFiles: opened.gdtfFiles)
+        let editor = StageEditor(document: opened.document, gdtfFiles: opened.gdtfFiles, resources: opened.textures)
         editorStorage = editor
         return editor
     }
@@ -108,13 +108,14 @@ nonisolated final class StageFileDocument: ReferenceFileDocument, @unchecked Sen
         return DispatchQueue.main.sync { MainActor.assumeIsolated { makeSnapshot() } }
     }
 
-    /// The package to save: the editor's document, the opened textures, and the GDTF files the
-    /// document needs (those of the opened package and of its imports, I-08b).
+    /// The package to save: the editor's document, the opened textures with the LED wall content
+    /// the document names (D1-02), and the GDTF files the document needs (those of the opened
+    /// package and of its imports, I-08b).
     @MainActor func makeSnapshot() -> Snapshot {
         var doc = editor.store.document
         // The writer never stamps times (F-03): the save time is the app's job.
         doc.info.modifiedAt = Date()
-        return Snapshot(package: VStagePackage(document: doc, textures: opened.textures, gdtfFiles: editor.gdtfFiles(for: doc)),
+        return Snapshot(package: VStagePackage(document: doc, textures: editor.resourceFiles(for: doc), gdtfFiles: editor.gdtfFiles(for: doc)),
                         savePoint: editor.store.savePoint)
     }
 

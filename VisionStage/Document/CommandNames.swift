@@ -41,6 +41,8 @@ enum CommandNames {
         case "Edit Sheet": String(localized: "Edit Sheet", comment: "Undo action name: a sheet's paper or title was changed.")
         case "Edit Sheets": String(localized: "Edit Sheets", comment: "Undo action name: the sheets were changed.")
         case "Edit Solid": String(localized: "Edit Solid", comment: "Undo action name: a modelled solid was changed.")
+        case "Edit LED Wall": String(localized: "Edit LED Wall", comment: "Undo action name: an LED wall's parameters were changed.")
+        case "Edit Line Array": String(localized: "Edit Line Array", comment: "Undo action name: a line array's parameters were changed.")
         case "Edit Layer": String(localized: "Edit Layer", comment: "Undo action name: a design layer was changed.")
         case "Edit Option": String(localized: "Edit Option", comment: "Undo action name: what a presentation option shows or hides was changed.")
         case "Edit Presentation": String(localized: "Edit Presentation", comment: "Undo action name: presentation views or options were changed.")

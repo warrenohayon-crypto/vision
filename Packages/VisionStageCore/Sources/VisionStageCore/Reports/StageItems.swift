@@ -65,6 +65,12 @@ public enum StageItems {
         public var isVisible: Bool
         /// A parametric deck's pieces and weight (card D1-01); nil for other items.
         public var deck: DeckSummary?
+        /// A parametric LED wall's cabinets, rigging, weight and power (card D1-02); nil for other items.
+        public var ledWall: LEDWallSummary?
+        /// A parametric line array's boxes, frame and weight (card D1-02); nil for other items.
+        public var lineArray: LineArraySummary?
+        /// A line array's flying frame as a catalog product, when the catalog knows it.
+        public var lineArrayFrameProduct: CatalogProduct?
 
         public var id: NodeID { node.id }
         /// The totals cannot be trusted for this item: no product, or a product of unknown weight
@@ -74,11 +80,30 @@ public enum StageItems {
         /// weight; nil when unknown.
         public var totalWeight: Double? {
             if let deck { return deck.weight }
+            if let ledWall { return ledWall.totalWeight }
+            if let lineArray { return lineArray.totalWeight }
             guard let product, product.weight > 0 else { return nil }
             return product.weight * Double(units)
         }
-        /// The catalog category, with parametric decks counted as staging.
-        public var category: CatalogCategory? { product?.category ?? (deck != nil ? .staging : nil) }
+        /// Watts for the whole item (maximum): the product's power times its units, or an LED wall's
+        /// or line array's derived power; nil when unknown or passive (0).
+        public var totalPower: Double? {
+            if let ledWall { return ledWall.maxPower > 0 ? ledWall.maxPower : nil }
+            if let lineArray { return lineArray.power > 0 ? lineArray.power : nil }
+            guard let product, product.power > 0 else { return nil }
+            return Double(product.power * units)
+        }
+        /// Watts for the whole item in typical use: an LED wall's typical power (an estimate),
+        /// otherwise ``totalPower``.
+        public var typicalPower: Double? {
+            if let ledWall { return ledWall.typicalPower > 0 ? ledWall.typicalPower : nil }
+            return totalPower
+        }
+        /// The catalog category, with parametric decks counted as staging, parametric LED walls as
+        /// video and line arrays as audio.
+        public var category: CatalogCategory? {
+            product?.category ?? (deck != nil ? .staging : ledWall != nil ? .video : lineArray != nil ? .audio : nil)
+        }
     }
 
     /// The document's items in scene (pre-order) order.
@@ -98,9 +123,12 @@ public enum StageItems {
             }
             let product = productID(of: node).flatMap { catalog.product(id: $0) }
             let deck = node.kind.parametric.flatMap(DeckParameters.init).map { $0.summary(catalog: catalog) }
+            let ledWall = node.kind.parametric.flatMap { LEDWallParameters($0, catalog: catalog) }?.summary
+            let lineArray = node.kind.parametric.flatMap { LineArrayParameters($0, catalog: catalog) }?.summary
             result.append(Item(node: node, product: product, units: units(of: node),
                                isFlown: isFlown(node, world: world[id] ?? node.transform, catalog: catalog),
-                               isVisible: visible.contains(id), deck: deck))
+                               isVisible: visible.contains(id), deck: deck, ledWall: ledWall, lineArray: lineArray,
+                               lineArrayFrameProduct: lineArray?.frame.flatMap { catalog.product(id: $0.id) }))
         }
         return result
     }

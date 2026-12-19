@@ -17,11 +17,14 @@ public struct ModelSpec: Sendable, Hashable {
     public var elevated: Bool
     /// A parametric deck (D1-01), drawn from its layout instead of ``shape``.
     public var deck: DeckParameters?
+    /// A parametric LED wall or line array (D1-02), drawn from its core model instead of ``shape``.
+    public var parametric: ParametricSpec?
 
     public init(shape: CatalogShape?, width: Float, height: Float, depth: Float, accent: RenderColor,
-                quantity: Int = 1, elevated: Bool = false, deck: DeckParameters? = nil) {
+                quantity: Int = 1, elevated: Bool = false, deck: DeckParameters? = nil, parametric: ParametricSpec? = nil) {
         self.shape = shape; self.width = width; self.height = height; self.depth = depth
         self.accent = accent; self.quantity = quantity; self.elevated = elevated; self.deck = deck
+        self.parametric = parametric
     }
 
     /// Lighting and SFX shapes (MVR fixtures): their hit and selection box is the product's own size,
@@ -36,7 +39,7 @@ public struct ModelSpec: Sendable, Hashable {
     var isStructural: Bool {
         // A parametric deck: its top, its legs and its rails are separate parts, so the air above
         // the top (performers, fixtures on stands) stays free for taps.
-        if deck != nil { return true }
+        if deck != nil || parametric != nil { return true }
         switch shape {
         case .roofSystem, .mobileStage, .tent: return true
         default: return HitRules.isLarge([width, height, depth])
@@ -74,6 +77,8 @@ enum ProductModels {
         let b = ModelBuilder(base: flip)
         if let deck = spec.deck {
             DeckShapes.build(DeckLayout(deck), b)
+        } else if let parametric = spec.parametric {
+            ParametricShapes.build(parametric.model, b)
         } else {
             ProductShapes.build(spec.shape, b, w: spec.width, h: spec.height, d: spec.depth,
                                 accent: spec.accent, quantity: max(1, spec.quantity), elevated: spec.elevated)
@@ -143,6 +148,18 @@ enum ProductModels {
             // edits don't rebuild it.
             return ModelSpec(shape: .stageDeck, width: Float(deck.width), height: Float(deck.maxHeight), depth: Float(deck.depth),
                              accent: RenderColor(white: 0), deck: deck)
+        }
+        // Parametric LED walls and line arrays (D1-02): the model is drawn from the parameters (the
+        // wall's content is a separate entity); the accent does not colour them.
+        if let wall = LEDWallParameters(p, catalog: catalog) {
+            let l = LEDWallLayout(wall)
+            return ModelSpec(shape: .ledPanel, width: Float(l.overallWidth), height: Float(l.topHeight), depth: Float(l.overallDepth),
+                             accent: RenderColor(white: 0), parametric: ParametricSpec.ledWall(wall).meshKey)
+        }
+        if let array = LineArrayParameters(p, catalog: catalog) {
+            let l = LineArrayLayout(array)
+            return ModelSpec(shape: .lineArrayBox, width: Float(l.overallWidth), height: Float(array.trimHeight),
+                             depth: Float(l.overallDepth), accent: RenderColor(white: 0), parametric: .lineArray(l.parameters))
         }
         let product = p.catalogProductID.flatMap { catalog.product(id: $0) }
         var (shape, size) = defaultShape(for: p.typeID)

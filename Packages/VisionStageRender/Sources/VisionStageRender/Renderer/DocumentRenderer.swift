@@ -106,6 +106,11 @@ public final class DocumentRenderer {
     var highlights: [NodeID: Entity] = [:]
     /// Real metres per model metre; see ``setDisplayScale(_:)``.
     public private(set) var displayScale: Float = 1
+    /// Where LED wall content files come from (D1-02; see `LEDContent.swift`).
+    var resourceURL: ((String) -> URL?)?
+    /// Loaded content images by resource name, and the looping video of each wall showing one.
+    var contentTextures: [String: TextureResource] = [:]
+    var contentVideos: [NodeID: LEDVideoPlayback] = [:]
 
     private static let signposter = OSSignposter(subsystem: "WeProds.VisionStage", category: .pointsOfInterest)
 
@@ -410,6 +415,7 @@ public final class DocumentRenderer {
         r.entity.removeFromParent()
         pendingCollision.removeValue(forKey: id)?.cancel()
         highlights.removeValue(forKey: id)?.removeFromParent()
+        contentVideos.removeValue(forKey: id)?.stop()
     }
 
     private func parentEntity(of node: StageNode, in doc: StageDocument, synced: inout Set<NodeID>) -> Entity? {
@@ -457,7 +463,7 @@ public final class DocumentRenderer {
         buildContent(r, in: doc)
     }
 
-    private func buildContent(_ r: NodeRecord, in doc: StageDocument) {
+    func buildContent(_ r: NodeRecord, in doc: StageDocument) {
         statistics.contentBuilds += 1
         beamDirty.insert(r.node.id)
         r.content?.removeFromParent()
