@@ -29,6 +29,7 @@ struct VisionStageApp: App {
         .commands { PatchCommands() }
         .commands { LiveInputCommands() }
         .commands { LooksCuesCommands() }
+        .commands { ProductionCommands() }
         #if !os(visionOS)
         // Present menu (P3-02): Mac, and iPad with a keyboard.
         .commands { PresentationMenuCommands() }
