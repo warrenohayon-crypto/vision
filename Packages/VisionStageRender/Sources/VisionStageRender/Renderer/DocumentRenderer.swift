@@ -32,8 +32,29 @@ public final class DocumentRenderer {
     public let options: RenderOptions
     public let catalog: ProductCatalog
     public private(set) var statistics = RenderStatistics()
-    /// The document as last rendered.
-    public private(set) var document: StageDocument?
+    /// Whether a document has been built (``load(_:)`` or ``attach(to:)``).
+    ///
+    /// The renderer does not keep the document itself (F-10): holding a second reference to the
+    /// store's `StageDocument` made every edit copy the whole node table (copy-on-write) in the store
+    /// and free the old copy here, about 1.4 ms per drag sample at 10,000 objects. It keeps only the
+    /// small tables it diffs.
+    public private(set) var isLoaded = false
+    /// The document on screen, when the renderer follows a store (``attach(to:)``): that store's
+    /// current document, which every change has already been applied to. `nil` before `attach`, or
+    /// when the renderer is driven with ``load(_:)`` and ``apply(_:to:origin:)`` directly (keep the
+    /// document yourself then). The store is held weakly, so this never adds a reference to the
+    /// document between edits.
+    public var document: StageDocument? { attachedStore?.document }
+    private weak var attachedStore: DocumentStore?
+    /// The class, material and fixture-type tables as last rendered (diffed by table edits).
+    private var lastTables = RenderedTables()
+    struct RenderedTables {
+        var classes = IDTable<StageClass>()
+        var materials = IDTable<StageMaterial>()
+        var fixtureTypes = IDTable<GDTFFixtureType>()
+        init() {}
+        init(_ doc: StageDocument) { classes = doc.classes; materials = doc.materials; fixtureTypes = doc.fixtureTypes }
+    }
 
     final class NodeRecord {
         let entity: Entity
@@ -44,6 +65,7 @@ public final class DocumentRenderer {
         var selectionBounds: BoundingBox
         var beams: [BeamHint]
         var specs: Set<ModelSpec> = []
+        var instanceSpec: ModelSpec?
         init(entity: Entity, node: StageNode, key: GeometryKey) {
             self.entity = entity; self.node = node; self.key = key
             self.selectionBounds = BoundingBox(); self.beams = []
@@ -60,6 +82,13 @@ public final class DocumentRenderer {
     private var versionCounter = 0
     private var pendingCollision: [NodeID: Task<Void, Never>] = [:]
     let beamLayer: BeamLayer
+    let instancer = ProductInstancer()
+    /// Nodes whose beams (and product instances) are recomputed at the end of the current update (see ``flushBeams()``).
+    var beamDirty = Set<NodeID>()
+    var beamsAllDirty = true
+    /// Fixture → the focus point its beams aim at, and the reverse (a moved focus point re-aims them).
+    private var beamFocus: [NodeID: NodeID] = [:]
+    private var fixturesByFocus: [NodeID: Set<NodeID>] = [:]
     var selection: Set<NodeID> = []
     var highlights: [NodeID: Entity] = [:]
     /// Real metres per model metre; see ``setDisplayScale(_:)``.
@@ -75,6 +104,7 @@ public final class DocumentRenderer {
         root.orientation = simd_quatf(angle: -.pi / 2, axis: [1, 0, 0])
         beamLayer = BeamLayer()
         root.addChild(beamLayer.entity)
+        root.addChild(instancer.entity)
         StageNodeComponent.registerComponent()
         HighlightComponent.registerComponent()
     }
@@ -99,42 +129,63 @@ public final class DocumentRenderer {
         for rootID in document.sceneRootIDs {
             createSubtree(rootID, under: root, in: document, visited: &visited)
         }
-        self.document = document
+        isLoaded = true
+        lastTables = RenderedTables(document)
         statistics.fullBuilds += 1
         statistics.nodeEntities = records.count
         sweepProductCache()
-        rebuildBeams()
+        resources.clearPreparedMeshes()
+        beamLayer.clear()
+        instancer.clear()
+        beamFocus.removeAll(); fixturesByFocus.removeAll()
+        beamsAllDirty = true
+        flushBeams()
         refreshSelection()
+    }
+
+    /// Builds `document`'s imported meshes off the main actor, concurrently (F-10). Await it before
+    /// ``load(_:)`` or ``attach(to:)`` (or before applying an import) and the build finds them cached:
+    /// a large venue mesh then no longer stalls the main thread. Optional; without it the meshes are
+    /// built synchronously on first use, as before.
+    public func prepare(_ document: StageDocument) async {
+        let state = Self.signposter.beginInterval("DocumentPrepare", id: Self.signposter.makeSignpostID(), "\(document.meshes.count) meshes")
+        defer { Self.signposter.endInterval("DocumentPrepare", state) }
+        // Only meshes the renderer does not already show at this content need building.
+        let needed = document.meshes.filter { lastMeshes[$0.id] != $0 }
+        await resources.prepareDocumentMeshes(Array(needed))
     }
 
     // MARK: - Incremental updates
 
     /// Applies one change. `document` is the document after the change (`store.document`).
     public func apply(_ change: DocumentChange, to document: StageDocument, origin: DocumentStore.Origin = .apply) {
-        guard origin != .replace, let old = self.document else { load(document); return }
-        guard !change.isEmpty else { self.document = document; return }
+        guard origin != .replace, isLoaded else { load(document); return }
+        guard !change.isEmpty else { lastTables = RenderedTables(document); return }
+        let old = lastTables
         let state = Self.signposter.beginInterval("DocumentUpdate", id: Self.signposter.makeSignpostID(),
                                                   "\(change.allNodeIDs.count) nodes")
         defer { Self.signposter.endInterval("DocumentUpdate", state) }
         let contentBuildsBefore = statistics.contentBuilds
         statistics.lastUpdateTransformWrites = 0
+        statistics.lastUpdateKeyChecks = 0
         let new = document
 
         // Versions of meshes and symbols (both feed geometry keys).
-        let meshesChanged = change.tables.contains(.meshes) ? refreshMeshVersions(new) : false
+        let meshesChanged: Set<MeshID> = change.tables.contains(.meshes) ? refreshMeshVersions(new) : []
         let touchesSymbols = !change.tables.isDisjoint(with: [.symbols, .classes, .materials, .meshes, .fixtureTypes])
             || change.allNodeIDs.contains { id in
-                if case .symbol? = old.container(of: id) { return true }
+                // Not rendered before (symbol content, or new) or symbol content now.
+                if records[id] == nil { return true }
                 if case .symbol? = new.container(of: id) { return true }
                 return false
             }
-        let symbolsChanged = touchesSymbols ? refreshSymbolVersions(new) : false
-        if meshesChanged { resources.forgetDocumentMeshes(except: Set(new.meshes.ids)) }
+        let symbolsChanged: Set<SymbolID> = touchesSymbols ? refreshSymbolVersions(new) : []
+        if !meshesChanged.isEmpty { resources.forgetDocumentMeshes(except: Set(new.meshes.ids)) }
 
         // 1. Removed nodes, and nodes that left the scene (moved into a symbol).
         for id in change.removed { dropRecord(id) }
         for id in change.changed where records[id] != nil && !new.isInScene(id) {
-            for sub in old.subtreeIDs(of: id) { dropRecord(sub) }
+            for sub in renderedSubtree(of: id) { dropRecord(sub) }
         }
 
         // 2. Added and changed scene nodes: create, reparent, transform, visibility, geometry.
@@ -142,17 +193,49 @@ public final class DocumentRenderer {
         for id in change.added.union(change.changed) where new.isInScene(id) {
             sync(id, in: new, synced: &synced)
         }
+        // Beams of everything under a synced node may have moved (descendants follow their parent).
+        for id in synced { beamDirty.formUnion(new.subtreeIDs(of: id)) }
 
-        // 3. Table-wide effects on nodes that were not listed.
+        // 3. Table-wide effects on nodes that were not listed. Only nodes that use a table entry that
+        //    actually changed get their geometry key recomputed (F-10).
         if change.tables.contains(.layers) || change.tables.contains(.sceneRoots) {
             for id in new.sceneRootIDs where !synced.contains(id) { if let r = records[id] { writeTransform(r, in: new) } }
+            beamsAllDirty = true
         }
-        if !change.tables.isDisjoint(with: [.layers, .classes]) {
-            for (id, r) in records where !synced.contains(id) { if let n = new.node(id) { r.entity.isEnabled = Self.isLocallyVisible(n, in: new) } }
+        let classDiff = change.tables.contains(.classes) ? Self.changedIDs(old.classes, new.classes) : []
+        let visibilityClasses = classDiff.filter { old.classes[$0]?.isVisible != new.classes[$0]?.isVisible }
+        if change.tables.contains(.layers) || !visibilityClasses.isEmpty {
+            let all = change.tables.contains(.layers)
+            for (id, r) in records where !synced.contains(id) && (all || visibilityClasses.contains(r.node.classID)) {
+                if let n = new.node(id) { r.entity.isEnabled = Self.isLocallyVisible(n, in: new) }
+            }
+            beamsAllDirty = true
         }
-        if meshesChanged || symbolsChanged || !change.tables.isDisjoint(with: [.classes, .materials, .fixtureTypes]) {
-            for (id, r) in records where !synced.contains(id) {
+        let materialDiff = change.tables.contains(.materials) ? Self.changedIDs(old.materials, new.materials) : []
+        let typeDiff = change.tables.contains(.fixtureTypes) ? Self.changedIDs(old.fixtureTypes, new.fixtureTypes) : []
+        var lookClasses = classDiff
+        if !materialDiff.isEmpty {
+            for c in new.classes where c.materialID.map(materialDiff.contains) == true { lookClasses.insert(c.id) }
+        }
+        if !(lookClasses.isEmpty && materialDiff.isEmpty && typeDiff.isEmpty && meshesChanged.isEmpty && symbolsChanged.isEmpty) {
+            func uses(_ n: StageNode) -> Bool {
+                if lookClasses.contains(n.classID) { return true }
+                if let t = n.kind.fixture?.gdtf?.fixtureTypeID, typeDiff.contains(t) { return true }
+                if case .symbolInstance(let s) = n.kind, symbolsChanged.contains(s.symbolID) { return true }
+                for item in n.kind.geometryItems {
+                    switch item.source {
+                    case .mesh(let ref):
+                        if meshesChanged.contains(ref.meshID) { return true }
+                        if ref.materials.contains(where: { $0.map(materialDiff.contains) ?? false }) { return true }
+                    case .symbol(let s):
+                        if symbolsChanged.contains(s) { return true }
+                    }
+                }
+                return false
+            }
+            for (id, r) in records where !synced.contains(id) && uses(r.node) {
                 guard let n = new.node(id) else { continue }
+                statistics.lastUpdateKeyChecks += 1
                 let key = geometryKey(for: n, in: new)
                 if key != r.key { rebuildContent(r, node: n, key: key, in: new) }
             }
@@ -163,11 +246,12 @@ public final class DocumentRenderer {
             for id in Array(records.keys) where !new.isInScene(id) { dropRecord(id) }
         }
 
-        self.document = new
+        lastTables = RenderedTables(new)
         statistics.nodeEntities = records.count
         statistics.lastUpdateContentBuilds = statistics.contentBuilds - contentBuildsBefore
         if statistics.lastUpdateContentBuilds > 0 || !change.removed.isEmpty { sweepProductCache() }
-        rebuildBeams()
+        if !meshesChanged.isEmpty { resources.clearPreparedMeshes() }
+        flushBeams()
         refreshSelection()
     }
 
@@ -175,6 +259,7 @@ public final class DocumentRenderer {
     @discardableResult
     public func attach(to store: DocumentStore) -> DocumentStore.ObserverToken {
         load(store.document)
+        attachedStore = store
         return store.addChangeObserver { [weak self, weak store] event in
             guard let self, let store else { return }
             self.apply(event.change, to: store.document, origin: event.origin)
@@ -275,8 +360,21 @@ public final class DocumentRenderer {
         }
     }
 
+    /// The scene nodes rendered under `id` (itself first), from the entity tree.
+    private func renderedSubtree(of id: NodeID) -> [NodeID] {
+        guard let r = records[id] else { return [] }
+        var out: [NodeID] = []
+        func visit(_ e: Entity) {
+            if let c = e.components[StageNodeComponent.self] { out.append(c.nodeID) }
+            for child in e.children where child.name != RenderEntityName.content { visit(child) }
+        }
+        visit(r.entity)
+        return out
+    }
+
     private func dropRecord(_ id: NodeID) {
         guard let r = records.removeValue(forKey: id) else { return }
+        beamDirty.insert(id)
         r.entity.removeFromParent()
         pendingCollision.removeValue(forKey: id)?.cancel()
         highlights.removeValue(forKey: id)?.removeFromParent()
@@ -323,6 +421,7 @@ public final class DocumentRenderer {
 
     private func buildContent(_ r: NodeRecord, in doc: StageDocument) {
         statistics.contentBuilds += 1
+        beamDirty.insert(r.node.id)
         r.content?.removeFromParent()
         pendingCollision.removeValue(forKey: r.node.id)?.cancel()
         let built = makeContent(for: r.node, in: doc)
@@ -331,6 +430,7 @@ public final class DocumentRenderer {
         r.selectionBounds = built.selectionBounds
         r.beams = built.beams
         r.specs = built.specs
+        r.instanceSpec = built.instanceSpec
         if let content = built.entity {
             content.name = RenderEntityName.content
             if built.hit != nil {
@@ -376,10 +476,10 @@ public final class DocumentRenderer {
     func meshVersions(_ id: MeshID) -> Int { meshVersionTable[id] ?? 0 }
     func symbolVersion(_ id: SymbolID) -> Int { symbolVersionTable[id] ?? 0 }
 
-    /// Bumps the version of every mesh whose data changed. Returns true if any did.
+    /// Bumps the version of every mesh whose data changed. Returns the meshes that changed.
     @discardableResult
-    private func refreshMeshVersions(_ doc: StageDocument) -> Bool {
-        var changed = false
+    private func refreshMeshVersions(_ doc: StageDocument) -> Set<MeshID> {
+        var changed = Set<MeshID>()
         var seen = Set<MeshID>()
         for mesh in doc.meshes {
             seen.insert(mesh.id)
@@ -387,19 +487,19 @@ public final class DocumentRenderer {
                 versionCounter += 1
                 meshVersionTable[mesh.id] = versionCounter
                 lastMeshes[mesh.id] = mesh
-                changed = true
+                changed.insert(mesh.id)
             }
         }
         for id in Array(lastMeshes.keys) where !seen.contains(id) {
-            lastMeshes[id] = nil; meshVersionTable[id] = nil; changed = true
+            lastMeshes[id] = nil; meshVersionTable[id] = nil; changed.insert(id)
         }
         return changed
     }
 
-    /// Bumps the version of every symbol whose look changed (nested symbols first). Returns true if any did.
+    /// Bumps the version of every symbol whose look changed (nested symbols first). Returns those symbols.
     @discardableResult
-    private func refreshSymbolVersions(_ doc: StageDocument) -> Bool {
-        var changed = false
+    private func refreshSymbolVersions(_ doc: StageDocument) -> Set<SymbolID> {
+        var changed = Set<SymbolID>()
         var done = Set<SymbolID>()
         func visit(_ id: SymbolID, stack: Set<SymbolID>) {
             guard !done.contains(id), !stack.contains(id), let def = doc.symbol(id) else { return }
@@ -418,12 +518,12 @@ public final class DocumentRenderer {
                 symbolVersionTable[id] = versionCounter
                 symbolSignatures[id] = sig
                 templates[id] = nil
-                changed = true
+                changed.insert(id)
             }
         }
         for s in doc.symbols { visit(s.id, stack: []) }
         for id in Array(symbolSignatures.keys) where doc.symbol(id) == nil {
-            symbolSignatures[id] = nil; symbolVersionTable[id] = nil; templates[id] = nil; changed = true
+            symbolSignatures[id] = nil; symbolVersionTable[id] = nil; templates[id] = nil; changed.insert(id)
         }
         return changed
     }
@@ -434,32 +534,94 @@ public final class DocumentRenderer {
     /// and redraws the beams with it. Until then beams are alpha-blended.
     public func prepareBeamMaterials() async {
         await beamLayer.prepareAdditive()
-        rebuildBeams()
     }
 
-    func rebuildBeams() {
-        guard options.beams == .simple, let doc = document else { beamLayer.clear(); return }
-        statistics.beamBuilds += 1
-        let world = doc.worldTransforms()
-        let visible = Set(doc.visibleSceneNodeIDs())
-        var beams: [BeamLayer.Beam] = []
-        for (id, r) in records where !r.beams.isEmpty && visible.contains(id) {
-            guard let m = world[id] else { continue }
-            let mf = simd_float4x4(m)
-            var target: SIMD3<Float>?
-            if let focusID = r.node.kind.fixture?.focusPointID, let fm = world[focusID] {
-                target = SIMD3<Float>(fm.translation)
-            }
-            for hint in r.beams {
-                var b = hint.transformed(by: mf)
-                if let target {
-                    let v = target - b.apex
-                    if simd_length(v) > 0.05 { b.direction = simd_normalize(v) }
-                }
-                beams.append(BeamLayer.Beam(hint: b))
+    /// Recomputes the beams of the nodes marked dirty during this update (moved subtrees, rebuilt
+    /// content, dropped nodes, fixtures aiming at a moved focus point; everything after a layer or
+    /// class-visibility change) and writes only their instance slots (F-10). F-07 recomputed every
+    /// world transform and regenerated one merged mesh of all beams after every change.
+    func flushBeams() {
+        let beamsOn = options.beams == .simple && isLoaded
+        var ids = beamDirty
+        if beamsAllDirty {
+            ids.formUnion(beamLayer.nodesWithBeams)
+            for (id, r) in records where !r.beams.isEmpty || r.instanceSpec != nil { ids.insert(id) }
+        }
+        if beamsOn {
+            for id in Array(ids) { if let fixtures = fixturesByFocus[id] { ids.formUnion(fixtures) } }
+        } else {
+            beamLayer.clear()
+        }
+        beamDirty.removeAll(); beamsAllDirty = false
+        statistics.lastUpdateBeamNodes = ids.count
+        guard !ids.isEmpty else { return }
+        if beamsOn {
+            statistics.beamBuilds += 1
+            var focusPositions: [NodeID: SIMD3<Float>] = [:]
+            for id in ids { updateBeams(id, focusPositions: &focusPositions) }
+            beamLayer.commit()
+        }
+        if options.instancing {
+            for id in ids { updateInstance(id) }
+            instancer.commit()
+        }
+    }
+
+    /// Places (or removes) a node's product instance at its current model-space transform.
+    private func updateInstance(_ id: NodeID) {
+        guard let r = records[id], let spec = r.instanceSpec, let content = r.content, r.entity.isEnabledInHierarchy else {
+            instancer.remove(id)
+            return
+        }
+        instancer.set(id, spec: spec, matrix: content.transformMatrix(relativeTo: root)) { instanceModel(spec) }
+    }
+
+    /// Nodes drawn as product instances (``RenderOptions/instancing``).
+    public var instancedNodeCount: Int { instancer.instanceCount }
+
+    private func updateBeams(_ id: NodeID, focusPositions: inout [NodeID: SIMD3<Float>]) {
+        guard let r = records[id], !r.beams.isEmpty, r.entity.isEnabledInHierarchy else {
+            setBeamFocus(of: id, to: nil)
+            beamLayer.set(id, beams: [])
+            return
+        }
+        let focusID = r.node.kind.fixture?.focusPointID
+        setBeamFocus(of: id, to: focusID)
+        let m = r.entity.transformMatrix(relativeTo: root)
+        var target: SIMD3<Float>?
+        if let focusID {
+            if let p = focusPositions[focusID] { target = p } else if let f = records[focusID] {
+                target = f.entity.transformMatrix(relativeTo: root).columns.3.xyz
+                focusPositions[focusID] = target
             }
         }
-        beamLayer.update(beams, resources: resources)
+        beamLayer.set(id, beams: r.beams.map { hint in
+            var b = hint.transformed(by: m)
+            if let target {
+                let v = target - b.apex
+                if simd_length(v) > 0.05 { b.direction = simd_normalize(v) }
+            }
+            return b
+        })
+    }
+
+    private func setBeamFocus(of id: NodeID, to focus: NodeID?) {
+        let old = beamFocus[id]
+        guard old != focus else { return }
+        if let old {
+            fixturesByFocus[old]?.remove(id)
+            if fixturesByFocus[old]?.isEmpty == true { fixturesByFocus[old] = nil }
+        }
+        beamFocus[id] = focus
+        if let focus { fixturesByFocus[focus, default: []].insert(id) }
+    }
+
+    /// IDs whose entry differs between two tables (added, removed or edited).
+    static func changedIDs<T: Identifiable & Equatable>(_ a: IDTable<T>, _ b: IDTable<T>) -> Set<T.ID> where T.ID: Hashable {
+        var out = Set<T.ID>()
+        for x in a where b[x.id] != x { out.insert(x.id) }
+        for x in b where a[x.id] == nil { out.insert(x.id) }
+        return out
     }
 
     /// Number of colour buckets (mesh parts) in the beam layer.

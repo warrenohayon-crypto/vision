@@ -17,8 +17,10 @@ public enum RenderEntityName {
     public static let content = "content"
     /// The selection outline (child of the node entity).
     public static let selection = "selection"
-    /// The merged beam layer (child of the root).
+    /// The beam layer (child of the root): one instanced entity per colour bucket.
     public static let beams = "beams"
+    /// Instanced products (child of the root, ``RenderOptions/instancing``): one entity per product spec.
+    public static let instances = "instances"
     public static func node(_ id: NodeID) -> String { "node_\(id.uuidString)" }
 }
 
@@ -27,9 +29,9 @@ public struct RenderOptions: Sendable, Equatable {
     public enum BeamStyle: Sendable, Equatable {
         /// No beams.
         case off
-        /// R-06 first version: one cone per fixture, merged into one mesh part per colour and drawn
-        /// additively once ``DocumentRenderer/prepareBeamMaterials()`` has run (alpha-blended before).
-        /// Rebuilt after every change; real beams (dimmer, pan/tilt, gobos, haze) are Phase 4.
+        /// R-06 first version: one cone per fixture, instanced per colour bucket and drawn additively
+        /// once ``DocumentRenderer/prepareBeamMaterials()`` has run (alpha-blended before). A change
+        /// rewrites only the moved beams (F-10); real beams (dimmer, pan/tilt, gobos, haze) are Phase 4.
         case simple
     }
 
@@ -43,13 +45,20 @@ public struct RenderOptions: Sendable, Equatable {
     public var highlightThickness: Float
     /// Smallest real-world outline thickness when shown scaled down (metres).
     public var minRealHighlightThickness: Float
+    /// Draw catalog products (parametric objects and fixtures with a product spec) as GPU instances,
+    /// one draw per product mesh part instead of one entity each (F-10; about 9× faster frames at
+    /// 10,000 objects on the Mac). Node entities keep their collision and input target for picking,
+    /// but the `content` entity has no `ModelComponent`, so `HoverEffectComponent` has nothing to
+    /// highlight on visionOS. Off by default until the hover trade-off is checked on device.
+    public var instancing: Bool
 
     public init(beams: BeamStyle = .simple, showHelpers: Bool = true, minRealHitSize: Float = 0.03,
                 highlightColor: RenderColor = RenderColor(red: 1, green: 0.8, blue: 0),
-                highlightThickness: Float = 0.02, minRealHighlightThickness: Float = 0.002) {
+                highlightThickness: Float = 0.02, minRealHighlightThickness: Float = 0.002, instancing: Bool = false) {
         self.beams = beams; self.showHelpers = showHelpers; self.minRealHitSize = minRealHitSize
         self.highlightColor = highlightColor; self.highlightThickness = highlightThickness
         self.minRealHighlightThickness = minRealHighlightThickness
+        self.instancing = instancing
     }
 }
 
@@ -65,7 +74,12 @@ public struct RenderStatistics: Sendable, Equatable {
     public var lastUpdateTransformWrites = 0
     /// Scene node entities currently alive.
     public var nodeEntities = 0
-    /// Beam-layer rebuilds.
+    /// Beam-layer updates (each recomputes only the dirty nodes' beams).
     public var beamBuilds = 0
+    /// Unlisted nodes whose geometry key the last update recomputed because a table entry they use
+    /// changed (F-10: unrelated table edits check none).
+    public var lastUpdateKeyChecks = 0
+    /// Nodes whose beams (and product instances) the last update recomputed.
+    public var lastUpdateBeamNodes = 0
     public init() {}
 }

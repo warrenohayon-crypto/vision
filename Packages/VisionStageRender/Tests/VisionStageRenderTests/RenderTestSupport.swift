@@ -66,6 +66,20 @@ extension DocumentRenderer {
         return out
     }
 
+    /// Every beam instance transform read back from the instance buffers, sorted (bucket order and
+    /// slot order are build-dependent).
+    func instanceTransforms(of layer: Entity? = nil) -> [simd_float4x4] {
+        var out: [simd_float4x4] = []
+        for bucket in (layer ?? beamLayer.entity).children {
+            guard let part = bucket.components[MeshInstancesComponent.self]?[partIndex: 0] else { continue }
+            part.data.withTransforms { out.append(contentsOf: $0.prefix(part.data.instanceCount)) }
+        }
+        return out.sorted { a, b in
+            let p = a.columns.3, q = b.columns.3
+            return (p.x, p.y, p.z, a.columns.2.x) < (q.x, q.y, q.z, b.columns.2.x)
+        }
+    }
+
     /// Entities under the root that belong to scene nodes, counted by walking the RealityKit tree.
     func nodeEntitiesInTree() -> Int {
         var n = 0
@@ -105,6 +119,33 @@ func expectMatchesFreshBuild(_ renderer: DocumentRenderer, _ doc: StageDocument,
     #expect(mismatches == 0, "\(context): \(mismatches) nodes differ", sourceLocation: sourceLocation)
     #expect(renderer.beamCount == fresh.beamCount, "\(context): beam count", sourceLocation: sourceLocation)
     #expect(renderer.beamBucketCount == fresh.beamBucketCount, "\(context): beam buckets", sourceLocation: sourceLocation)
+    // Beam geometry, not just counts: a stale apex or direction after an incremental update fails here (F-10).
+    let x = renderer.beamLayer.lastBeams, y = fresh.beamLayer.lastBeams
+    #expect(x.count == y.count, "\(context): beam lists differ in length", sourceLocation: sourceLocation)
+    let stale = zip(x, y).filter { a, b in
+        simd_distance(a.apex, b.apex) > 1e-3 || simd_distance(a.direction, b.direction) > 1e-3
+            || abs(a.length - b.length) > 1e-4 || abs(a.radius - b.radius) > 1e-4 || a.color != b.color || a.opacity != b.opacity
+    }
+    #expect(stale.isEmpty, "\(context): \(stale.count) beams differ from a fresh build, e.g. \(stale.first.map { "\($0.0) vs \($0.1)" } ?? "")",
+            sourceLocation: sourceLocation)
+    // The GPU instance buffers hold exactly the beams' transforms.
+    let drawn = renderer.instanceTransforms(), expected = fresh.instanceTransforms()
+    #expect(drawn.count == expected.count, "\(context): instance count", sourceLocation: sourceLocation)
+    #expect(zip(drawn, expected).allSatisfy { RenderedNode.approx($0, $1, 1e-3) }, "\(context): instance transforms differ",
+            sourceLocation: sourceLocation)
+    // Product instances (RenderOptions.instancing): same count, same transforms, one per visible product node.
+    #expect(renderer.instancedNodeCount == fresh.instancedNodeCount, "\(context): product instance count", sourceLocation: sourceLocation)
+    let products = renderer.instanceTransforms(of: renderer.instancer.entity), freshProducts = fresh.instanceTransforms(of: fresh.instancer.entity)
+    #expect(products.count == freshProducts.count && zip(products, freshProducts).allSatisfy { RenderedNode.approx($0, $1, 1e-3) },
+            "\(context): product instance transforms differ", sourceLocation: sourceLocation)
+    if renderer.options.instancing {
+        let visibleProducts = renderer.records.filter { $0.value.instanceSpec != nil && $0.value.entity.isEnabledInHierarchy }
+        #expect(renderer.instancedNodeCount == visibleProducts.count, "\(context): hidden products must leave the buffers",
+                sourceLocation: sourceLocation)
+        for (id, r) in visibleProducts.prefix(50) {
+            #expect(renderer.instancer.spec(of: id) == r.instanceSpec, sourceLocation: sourceLocation)
+        }
+    }
 }
 
 /// Model-space world transforms from the entity tree must equal the document's.

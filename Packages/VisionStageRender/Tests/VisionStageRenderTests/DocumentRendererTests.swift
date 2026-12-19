@@ -215,12 +215,17 @@ struct DocumentRendererTests {
         #expect(renderer.nodeID(for: deepest) == wedge)
     }
 
-    @Test func beamsAreMergedPerColour() {
+    @Test func beamsAreInstancedPerColour() {
         #expect(renderer.beamCount == 20)
         // All fixtures use the default colour; spot and wash cones differ only in opacity.
         #expect(renderer.beamBucketCount <= 2)
+        // One entity (one draw call) per bucket, sharing one unit cone, its beams as instances (F-10).
         let beams = renderer.root.children.first { $0.name == RenderEntityName.beams }!
-        #expect(beams.components[ModelComponent.self]?.mesh.contents.models.map { $0.parts.count }.reduce(0, +) == renderer.beamBucketCount)
+        #expect(beams.children.count == renderer.beamBucketCount)
+        let meshes = Set(beams.children.compactMap { $0.components[ModelComponent.self].map { ObjectIdentifier($0.mesh) } })
+        #expect(meshes.count == 1)
+        let instances = beams.children.compactMap { $0.components[MeshInstancesComponent.self]?[partIndex: 0]?.data.instanceCount }
+        #expect(instances.reduce(0, +) == 20)
         let off = DocumentRenderer(options: RenderOptions(beams: .off))
         off.load(doc)
         #expect(off.beamCount == 0)

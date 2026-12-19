@@ -26,6 +26,14 @@ let package = Package(
                 .swiftLanguageMode(.v6),
             ]
         ),
+        // F-10 benchmark: `swift run -c release VisionStageBench` (macOS only; see docs/PERF.md).
+        .executableTarget(
+            name: "VisionStageBench",
+            dependencies: ["VisionStageRender", .product(name: "VisionStageCore", package: "VisionStageCore")],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
+        ),
         .testTarget(
             name: "VisionStageRenderTests",
             dependencies: ["VisionStageRender"],

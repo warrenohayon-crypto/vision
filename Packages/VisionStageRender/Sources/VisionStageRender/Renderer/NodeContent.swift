@@ -33,6 +33,9 @@ struct BuiltContent {
     var staticMeshSources: [(entity: Entity, mesh: MeshResource)] = []
     /// Product specs whose cached meshes this content uses (so unused ones can be dropped).
     var specs: Set<ModelSpec> = []
+    /// Set when the product is drawn as an instance (``RenderOptions/instancing``); `entity` then
+    /// carries no model.
+    var instanceSpec: ModelSpec?
 }
 
 /// A built symbol definition, cloned (sharing meshes) for every instance.
@@ -90,7 +93,7 @@ extension DocumentRenderer {
             if !p.importedGeometry.isEmpty {
                 return itemsContent(p.importedGeometry, curves: nil, node: node, look: look, doc: doc, symbolStack: symbolStack)
             }
-            return productContent(ProductModels.spec(for: p, accent: accent, catalog: catalog))
+            return productContent(ProductModels.spec(for: p, accent: accent, catalog: catalog), instanced: symbolStack.isEmpty)
 
         case .fixture(let f):
             let color = f.color.map(RenderColor.init(cie:)) ?? look.color.map(RenderColor.init(linear:)) ?? Self.defaultFixtureColor
@@ -100,7 +103,7 @@ extension DocumentRenderer {
                 return c
             }
             let type = f.gdtf.flatMap { doc.fixtureTypes[$0.fixtureTypeID] }
-            return productContent(ProductModels.spec(for: f, type: type, accent: color, catalog: catalog))
+            return productContent(ProductModels.spec(for: f, type: type, accent: color, catalog: catalog), instanced: symbolStack.isEmpty)
 
         case .geometry(let g):
             return itemsContent(g.items, curves: g.curves, node: node, look: look, doc: doc, symbolStack: symbolStack)
@@ -125,14 +128,23 @@ extension DocumentRenderer {
         }
     }
 
-    private func productContent(_ spec: ModelSpec) -> BuiltContent {
+    /// A product's content. Scene nodes (not symbol content, which is cloned) are drawn as instances
+    /// when ``RenderOptions/instancing`` is on.
+    private func productContent(_ spec: ModelSpec, instanced: Bool) -> BuiltContent {
         let cached = resources.product(spec)
         let entity = Entity()
-        if let mesh = cached.mesh {
+        let asInstance = instanced && options.instancing && cached.mesh != nil
+        if let mesh = cached.mesh, !asInstance {
             entity.components.set(ModelComponent(mesh: mesh, materials: cached.materials.map(resources.material)))
         }
         return BuiltContent(entity: entity, hit: cached.hit, selectionBounds: cached.selectionBounds, beams: cached.beams,
-                            specs: [spec])
+                            specs: [spec], instanceSpec: asInstance ? spec : nil)
+    }
+
+    /// The shared model of an instanced product spec.
+    func instanceModel(_ spec: ModelSpec) -> ModelComponent? {
+        let cached = resources.product(spec)
+        return cached.mesh.map { ModelComponent(mesh: $0, materials: cached.materials.map(resources.material)) }
     }
 
     /// Document meshes, inline symbols and 2D curves.
