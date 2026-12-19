@@ -164,7 +164,7 @@ private func glbJSON(_ glb: Data) throws -> [String: Any] {
     @Test func hiddenLayerFixturesGiveNoLight() throws {
         var doc = try SampleDocuments.festivalDemo()
         let all = try RenderSceneBuilder().build(document: doc, camera: camera, settings: RenderSettings())
-        for i in doc.layers.indices { doc.layers[i].isVisible = doc.layers[i].name != "Scène" }
+        for i in doc.layers.indices { doc.layers[i].isVisible = doc.layers[i].name != "Stage" }
         let some = try RenderSceneBuilder().build(document: doc, camera: camera, settings: RenderSettings())
         #expect(some.description.lights.filter { $0.role == .fixture }.count
                 < all.description.lights.filter { $0.role == .fixture }.count)

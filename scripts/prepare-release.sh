@@ -94,13 +94,8 @@ rm -rf "$ROOT/AppLogicTests/.build"
 echo "cleared the SwiftPM manifest cache; in an open Xcode use File → Packages → Reset Package Caches"
 
 if [ $tests -eq 1 ]; then
-  step "4. Type-checking the app (visionOS, macOS, iOS)"
-  "$ROOT/scripts/typecheck-app.sh" all
-  echo "ok"
-  step "4. App logic checks"
-  "$ROOT/scripts/test-app-logic.sh" | tail -3
-  step "4. AppLogicTests (swift test)"
-  (cd "$ROOT/AppLogicTests" && swift test --manifest-cache none 2>&1 | tail -3)
+  step "4. Every package's tests, the app type-check, app-logic checks and localization"
+  "$ROOT/scripts/test-all.sh"
 fi
 
 if [ $archive -eq 1 ]; then

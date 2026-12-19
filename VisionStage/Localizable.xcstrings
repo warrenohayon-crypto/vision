@@ -740,11 +740,61 @@
         }
       }
     },
+    "%lld × %lld px, rendered in %lld s" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld × %2$lld px, rendu en %3$lld s"
+          }
+        }
+      }
+    },
     "1" : {
       "shouldTranslate" : false
     },
     "1.1" : {
       "shouldTranslate" : false
+    },
+    "1024" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1024"
+          }
+        }
+      }
+    },
+    "128" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "128"
+          }
+        }
+      }
+    },
+    "256 (final)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "256 (final)"
+          }
+        }
+      }
+    },
+    "32 (draft)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "32 (brouillon)"
+          }
+        }
+      }
     },
     "3D" : {
       "localizations" : {
@@ -1135,6 +1185,16 @@
         }
       }
     },
+    "Back" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retour"
+          }
+        }
+      }
+    },
     "Backline" : {
       "localizations" : {
         "fr" : {
@@ -1184,6 +1244,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mieux : indiquez le nombre de canaux de chaque produit (Actions › Nombres de canaux…) pour que la vérification du patch le connaisse aussi."
+          }
+        }
+      }
+    },
+    "Blender %@ (%@)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blender %@ (%@)"
+          }
+        }
+      }
+    },
+    "Blender is needed to render" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blender est nécessaire pour le rendu"
           }
         }
       }
@@ -1354,6 +1434,16 @@
         }
       }
     },
+    "Cancel Render" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler le rendu"
+          }
+        }
+      }
+    },
     "Capacity" : {
       "localizations" : {
         "fr" : {
@@ -1444,6 +1534,16 @@
         }
       }
     },
+    "Change…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer…"
+          }
+        }
+      }
+    },
     "Channel Count" : {
       "localizations" : {
         "fr" : {
@@ -1510,6 +1610,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Canaux par break DMX"
+          }
+        }
+      }
+    },
+    "Check again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier à nouveau"
           }
         }
       }
@@ -1796,6 +1906,26 @@
         }
       }
     },
+    "Denoise" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Débruitage"
+          }
+        }
+      }
+    },
+    "Denoising…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Débruitage…"
+          }
+        }
+      }
+    },
     "Details" : {
       "localizations" : {
         "fr" : {
@@ -1883,6 +2013,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ne pas changer la nature des autres objets existants"
+          }
+        }
+      }
+    },
+    "Download Blender" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télécharger Blender"
           }
         }
       }
@@ -2085,6 +2225,16 @@
         }
       }
     },
+    "Exposure" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exposition"
+          }
+        }
+      }
+    },
     "Extra scale: ×%@" : {
       "localizations" : {
         "fr" : {
@@ -2151,6 +2301,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Types d’appareil"
+          }
+        }
+      }
+    },
+    "Fixture output" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intensité des projecteurs"
           }
         }
       }
@@ -2450,6 +2610,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Positions d’accroche"
+          }
+        }
+      }
+    },
+    "Haze" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brume"
+          }
+        }
+      }
+    },
+    "Height" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hauteur"
           }
         }
       }
@@ -2939,6 +3119,26 @@
         }
       }
     },
+    "Loading the scene…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chargement de la scène…"
+          }
+        }
+      }
+    },
+    "Locate Blender…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Localiser Blender…"
+          }
+        }
+      }
+    },
     "Lock" : {
       "localizations" : {
         "fr" : {
@@ -3171,6 +3371,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nom du nouveau calque"
+          }
+        }
+      }
+    },
+    "New Render" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau rendu"
           }
         }
       }
@@ -3481,6 +3691,36 @@
         }
       }
     },
+    "Photoreal render" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendu photoréaliste"
+          }
+        }
+      }
+    },
+    "Photoreal render of the 3D view" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendu photoréaliste de la vue 3D"
+          }
+        }
+      }
+    },
+    "Photoreal rendering uses Cycles through Blender, a free app you install yourself. Download Blender %@ or newer from blender.org and move it to your Applications folder. If it is somewhere else, locate it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le rendu photoréaliste utilise Cycles via Blender, une app gratuite que vous installez vous-même. Téléchargez Blender %@ ou plus récent sur blender.org et placez-le dans le dossier Applications. S’il se trouve ailleurs, localisez-le."
+          }
+        }
+      }
+    },
     "Placement" : {
       "localizations" : {
         "fr" : {
@@ -3548,6 +3788,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Consommation"
+          }
+        }
+      }
+    },
+    "Preparing the renderer… The first render can take a few minutes." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préparation du moteur de rendu… Le premier rendu peut prendre quelques minutes."
+          }
+        }
+      }
+    },
+    "Preparing the scene" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préparation de la scène"
           }
         }
       }
@@ -3625,6 +3885,46 @@
         }
       }
     },
+    "Render" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendu"
+          }
+        }
+      }
+    },
+    "Rendering…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendu en cours…"
+          }
+        }
+      }
+    },
+    "Renders the document from the 3D view's current camera with Cycles, a path tracer. Beams show in haze; fixtures are at full output." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calcule le rendu du document depuis la caméra actuelle de la vue 3D avec Cycles, un moteur de lancer de rayons. Les faisceaux sont visibles dans la brume ; les projecteurs sont à pleine intensité."
+          }
+        }
+      }
+    },
+    "Render…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rendu…"
+          }
+        }
+      }
+    },
     "Renumber Fixtures" : {
       "comment" : "Undo action name: fixture IDs were renumbered.",
       "localizations" : {
@@ -3642,6 +3942,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Renuméroter…"
+          }
+        }
+      }
+    },
+    "Resolution" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Résolution"
           }
         }
       }
@@ -3707,12 +4017,52 @@
         }
       }
     },
+    "Sample %lld of %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échantillon %1$lld sur %2$lld"
+          }
+        }
+      }
+    },
+    "Samples" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échantillons"
+          }
+        }
+      }
+    },
+    "Save PNG…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer en PNG…"
+          }
+        }
+      }
+    },
     "Save to Files…" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enregistrer dans Fichiers…"
+          }
+        }
+      }
+    },
+    "Saving…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrement…"
           }
         }
       }
@@ -4153,6 +4503,16 @@
         }
       }
     },
+    "That is not a Blender app. Choose Blender.app." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce n’est pas une app Blender. Choisissez Blender.app."
+          }
+        }
+      }
+    },
     "The acknowledgements file is missing from this build." : {
       "localizations" : {
         "fr" : {
@@ -4199,6 +4559,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ces options ne sont pas valides."
+          }
+        }
+      }
+    },
+    "This Blender is too old: install Blender %@ or newer." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette version de Blender est trop ancienne : installez Blender %@ ou plus récent."
           }
         }
       }
@@ -4649,6 +5019,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce que l’import va faire"
+          }
+        }
+      }
+    },
+    "Width" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Largeur"
+          }
+        }
+      }
+    },
+    "Work lights" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éclairage de travail"
           }
         }
       }
@@ -5368,6 +5758,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Grouper"
+          }
+        }
+      }
+    },
+    "×" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "×"
           }
         }
       }
