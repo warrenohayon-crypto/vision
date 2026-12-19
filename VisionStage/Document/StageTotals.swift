@@ -30,61 +30,36 @@ nonisolated struct StageTotals: Equatable {
 
     init() {}
 
+    /// Counts with the shared rules of ``StageItems`` (VisionStageCore), which the equipment list
+    /// (P1-01) uses too, so the overview and the exported list agree.
     init(document doc: StageDocument, catalog: ProductCatalog = .bundled) {
-        let visible = Set(doc.visibleSceneNodeIDs())
-        let world = doc.worldTransforms()
-        for id in doc.sceneNodeIDs() {
-            guard let node = doc.node(id), Self.isItem(node) else { continue }
+        for item in StageItems.items(in: doc, catalog: catalog) {
             itemCount += 1
-            let product = Self.productID(of: node).flatMap { catalog.product(id: $0) }
-            countByCategory[product?.category, default: 0] += 1
-            guard visible.contains(id) else { continue }
+            countByCategory[item.product?.category, default: 0] += 1
+            guard item.isVisible else { continue }
             activeCount += 1
-            let quantity = Double(max(1, Self.quantity(of: node)))
-            guard let product else { itemsWithoutData += 1; continue }
-            if product.weight <= 0 { itemsWithoutData += 1 }
-            let weight = product.weight * quantity
-            if Self.isFlown(node, world: world[id] ?? node.transform, catalog: catalog) {
+            if item.lacksWeightData { itemsWithoutData += 1 }
+            guard let product = item.product else { continue }
+            let weight = product.weight * Double(item.units)
+            if item.isFlown {
                 flownWeight += weight
             } else {
                 groundWeight += weight
             }
-            totalPower += product.power * Int(quantity)
+            totalPower += product.power * item.units
         }
     }
 
-    static func isItem(_ node: StageNode) -> Bool {
-        switch node.kind {
-        case .parametric, .fixture, .geometry, .symbolInstance: true
-        case .group, .lightSource, .camera, .annotation, .focusPoint: false
-        }
-    }
+    static func isItem(_ node: StageNode) -> Bool { StageItems.isItem(node) }
 
-    static func productID(of node: StageNode) -> String? {
-        node.kind.parametric?.catalogProductID ?? node.kind.fixture?.catalogProductID
-    }
+    static func productID(of node: StageNode) -> String? { StageItems.productID(of: node) }
 
     /// The `quantity` parameter (cabinets in a line-array hang or a sub stack), 1 when absent.
-    static func quantity(of node: StageNode) -> Int {
-        node.kind.parametric?.parameters["quantity"]?.intValue ?? 1
-    }
+    static func quantity(of node: StageNode) -> Int { StageItems.quantity(of: node) }
 
-    /// Whether the item hangs, by the rule the 3D view draws it with (F-07):
-    /// - a light fixture of a hangable shape hangs unless its transform turns it upside down
-    ///   (local Z pointing down in the world: the standing convention). A fixture without a catalog
-    ///   product is drawn as a hangable shape guessed from its GDTF type, so it counts as hangable;
-    /// - a parametric product hangs when its `hung` parameter is true;
-    /// - everything else stands on the floor, a deck or a riser.
+    /// Whether the item hangs, by the rule the 3D view draws it with (F-07); see
+    /// ``StageItems/isFlown(_:world:catalog:)``.
     static func isFlown(_ node: StageNode, world: StageTransform, catalog: ProductCatalog) -> Bool {
-        switch node.kind {
-        case .fixture(let f):
-            let shape = f.catalogProductID.flatMap { catalog.product(id: $0) }?.shape
-            let hangable = shape.map { CatalogProduct.hangableFixtureShapes.contains($0) } ?? true
-            return hangable && !TransformEditing.isUpsideDown(world)
-        case .parametric(let p):
-            return p.parameters["hung"]?.boolValue ?? false
-        default:
-            return false
-        }
+        StageItems.isFlown(node, world: world, catalog: catalog)
     }
 }
