@@ -275,6 +275,20 @@ struct RiggingAnalysisTests {
         #expect(r.issues == [.verticalSpansSkipped(count: 1)])
     }
 
+    @Test func addEndPointsSupportsAnUnsupportedRun() throws {
+        var (doc, layer) = makeEmptyDoc()
+        _ = try place(span3, "A", at: SIMD3(-1.5, 0, 6), in: &doc, layer: layer)
+        _ = try place(span3, "B", at: SIMD3(1.5, 0, 6), in: &doc, layer: layer)
+        let before = RiggingAnalysis(document: doc, catalog: catalog)
+        #expect(before.runs[0].kind == .unsupported)
+        let command = try #require(ProductionEdits.addEndPoints(to: before.runs[0], in: doc))
+        _ = try command.apply(to: &doc)
+        let after = RiggingAnalysis(document: doc, catalog: catalog)
+        #expect(after.runs[0].kind == .simplySupported)
+        #expect(after.points.map(\.continuousLoad).allSatisfy { near($0, 16.5) })
+        #expect(after.points.allSatisfy { $0.status == .noRating })
+    }
+
     @Test func disclaimerTextSaysItIsAnEstimate() {
         #expect(ProductionEstimate.rigging.contains("Estimate — not a structural calculation"))
         #expect(ProductionEstimate.rigging.contains("qualified rigger/engineer"))
