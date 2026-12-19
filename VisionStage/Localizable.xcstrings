@@ -1134,12 +1134,42 @@
         }
       }
     },
+    "120 V single-phase" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "120 V monophasé"
+          }
+        }
+      }
+    },
     "128" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "128"
+          }
+        }
+      }
+    },
+    "208 V three-phase (120 V per phase)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "208 V triphasé (120 V par phase)"
+          }
+        }
+      }
+    },
+    "230 V single-phase" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "230 V monophasé"
           }
         }
       }
@@ -1216,6 +1246,16 @@
         }
       }
     },
+    "400 V three-phase (230 V per phase)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "400 V triphasé (230 V par phase)"
+          }
+        }
+      }
+    },
     "A boolean needs two solids." : {
       "localizations" : {
         "fr" : {
@@ -1266,6 +1306,16 @@
         }
       }
     },
+    "A point would have to push up (uplift): move points or add one at the cantilever end." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un point devrait pousser vers le haut (soulèvement) : déplacez les points ou ajoutez-en un au bout du porte-à-faux."
+          }
+        }
+      }
+    },
     "A sheet is a page of drawings: views of the model at a set scale, with a title block. Sheets are exported together as one PDF." : {
       "localizations" : {
         "fr" : {
@@ -1282,6 +1332,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Une vue enregistre d’où regarde le public, son échelle et les calques et classes affichés. Sur Vision Pro en taille réelle, c’est l’endroit où se tient le spectateur (régie, place VIP) ; sur la table, elle oriente et zoome la maquette."
+          }
+        }
+      }
+    },
+    "About These Figures" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À propos de ces chiffres"
           }
         }
       }
@@ -1377,6 +1437,16 @@
         }
       }
     },
+    "Add Circuit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un circuit"
+          }
+        }
+      }
+    },
     "Add Cue" : {
       "comment" : "Undo action name: a cue was added to the cue list.",
       "localizations" : {
@@ -1426,6 +1496,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter une option"
+          }
+        }
+      }
+    },
+    "Add Rigging Points" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter des points d’accroche"
+          }
+        }
+      }
+    },
+    "Add Rigging Points at Both Ends" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter des points d’accroche aux deux extrémités"
           }
         }
       }
@@ -1545,6 +1635,16 @@
         }
       }
     },
+    "Add truss spans and hoists from the library. A hoist holds a truss run when it is attached to a span or placed above it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez des éléments de structure et des moteurs depuis la bibliothèque. Un moteur porte une ligne de structure lorsqu’il est rattaché à un élément ou placé au-dessus."
+          }
+        }
+      }
+    },
     "Added to the document. Undo removes it in one step." : {
       "localizations" : {
         "fr" : {
@@ -1606,6 +1706,26 @@
         }
       }
     },
+    "Allowable Centre Point Load" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charge ponctuelle centrale admissible"
+          }
+        }
+      }
+    },
+    "Allowable Uniform Load" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charge répartie admissible"
+          }
+        }
+      }
+    },
     "Also set the fixture ID text" : {
       "localizations" : {
         "fr" : {
@@ -1654,6 +1774,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Une option affiche ou masque des objets, calques et classes, par exemple un mur LED au lieu d’une projection. Les options d’un même groupe sont des variantes : en activer une désactive les autres."
+          }
+        }
+      }
+    },
+    "An override of 0 W leaves the device out of the totals." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une puissance saisie de 0 W exclut l’appareil des totaux."
+          }
+        }
+      }
+    },
+    "Anchor Load" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charge à l’ancrage"
           }
         }
       }
@@ -1849,6 +1989,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ponts assemblés"
+          }
+        }
+      }
+    },
+    "Assign Circuit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attribuer un circuit"
+          }
+        }
+      }
+    },
+    "Auto-Assign" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attribution automatique"
+          }
+        }
+      }
+    },
+    "Auto-Assign Circuits" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attribuer les circuits automatiquement"
           }
         }
       }
@@ -2159,6 +2329,16 @@
         }
       }
     },
+    "Breaker" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disjoncteur"
+          }
+        }
+      }
+    },
     "Builds this deck from standard platforms of the same size and height, with legs, skirts and handrails you can edit." : {
       "localizations" : {
         "fr" : {
@@ -2197,6 +2377,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "CO2 & Jets"
+          }
+        }
+      }
+    },
+    "Cable Allowance" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Provision pour câbles"
           }
         }
       }
@@ -2280,6 +2470,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reprendre la visibilité"
+          }
+        }
+      }
+    },
+    "Catalog Power" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puissance du catalogue"
+          }
+        }
+      }
+    },
+    "Catalog value: %@. Leave empty to use it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valeur du catalogue : %@. Laissez vide pour l’utiliser."
           }
         }
       }
@@ -2549,6 +2759,36 @@
         }
       }
     },
+    "Circuit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circuit"
+          }
+        }
+      }
+    },
+    "Circuit on a phase the supply doesn't have: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circuit sur une phase absente de l’alimentation : %@"
+          }
+        }
+      }
+    },
+    "Circuits" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circuits"
+          }
+        }
+      }
+    },
     "Class" : {
       "localizations" : {
         "fr" : {
@@ -2745,6 +2985,16 @@
         }
       }
     },
+    "Continuous Beam" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poutre continue"
+          }
+        }
+      }
+    },
     "Control & Consoles" : {
       "localizations" : {
         "fr" : {
@@ -2900,6 +3150,16 @@
         }
       }
     },
+    "Current (A)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Courant (A)"
+          }
+        }
+      }
+    },
     "Current: %@" : {
       "localizations" : {
         "fr" : {
@@ -2927,6 +3187,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Élément personnalisé"
+          }
+        }
+      }
+    },
+    "Cut at Points" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coupée aux points"
           }
         }
       }
@@ -3190,6 +3460,16 @@
         }
       }
     },
+    "Design Load" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charge de calcul"
+          }
+        }
+      }
+    },
     "Details" : {
       "localizations" : {
         "fr" : {
@@ -3206,6 +3486,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Format détecté"
+          }
+        }
+      }
+    },
+    "Devices on a removed circuit (treated as not assigned): %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appareils sur un circuit supprimé (considérés non attribués) : %lld"
           }
         }
       }
@@ -3273,6 +3563,16 @@
     },
     "Distribution" : {
       "comment" : "Product family in the library.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distribution"
+          }
+        }
+      }
+    },
+    "Distro" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
@@ -3475,6 +3775,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modifier"
+          }
+        }
+      }
+    },
+    "Edit Circuit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le circuit"
           }
         }
       }
@@ -3738,6 +4048,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Erreurs : %lld"
+          }
+        }
+      }
+    },
+    "Estimate — not a structural calculation; must be verified by a qualified rigger/engineer." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimation — pas un calcul de structure ; à faire vérifier par un rigger ou un ingénieur qualifié."
+          }
+        }
+      }
+    },
+    "Estimate — not an electrical design; loads and breakers must be verified by a qualified electrician." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimation — pas une étude électrique ; charges et disjoncteurs à faire vérifier par un électricien qualifié."
+          }
+        }
+      }
+    },
+    "Estimated rigging loads and power per phase" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charges d’accroche et puissance par phase estimées"
           }
         }
       }
@@ -4045,6 +4385,16 @@
         }
       }
     },
+    "Fixtures without power data (totals are low): %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appareils sans puissance connue (totaux sous-estimés) : %lld"
+          }
+        }
+      }
+    },
     "Fixtures: %lld" : {
       "localizations" : {
         "fr" : {
@@ -4114,6 +4464,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Poids accroché"
+          }
+        }
+      }
+    },
+    "Flown items counted on a truss by position (not attached to it): %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éléments suspendus comptés sur une structure d’après leur position (non rattachés) : %lld"
+          }
+        }
+      }
+    },
+    "Flown items with no rigging point or truss above them (not in any load): %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éléments suspendus sans point d’accroche ni structure au-dessus (comptés dans aucune charge) : %lld"
           }
         }
       }
@@ -4599,6 +4969,26 @@
         }
       }
     },
+    "Hung Directly" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suspendu directement"
+          }
+        }
+      }
+    },
+    "Hung Weight" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poids suspendu"
+          }
+        }
+      }
+    },
     "Hybrid" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -4726,6 +5116,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fichier incomplet"
+          }
+        }
+      }
+    },
+    "Incomplete weight data" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poids incomplets"
           }
         }
       }
@@ -4877,6 +5277,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rejoindre les groupes multicast sACN"
+          }
+        }
+      }
+    },
+    "Joins another run: analysed as a separate straight beam." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejoint une autre ligne : analysée comme une poutre droite séparée."
           }
         }
       }
@@ -5365,6 +5775,26 @@
         }
       }
     },
+    "Longest Cantilever" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus grand porte-à-faux"
+          }
+        }
+      }
+    },
+    "Longest Span Between Points" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus grande portée entre points"
+          }
+        }
+      }
+    },
     "Look" : {
       "localizations" : {
         "fr" : {
@@ -5493,6 +5923,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Maillages"
+          }
+        }
+      }
+    },
+    "Method: each straight truss run is a beam on its rigging points (continuous beam, three-moment equation, rigid points at equal trim); each point is checked with the larger of that and the run cut at every point. Truss weight from the catalog per metre, attached items as point loads, hoist weight added at the anchor (motor-up). No dynamic factors, bridles or horizontal forces." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Méthode : chaque ligne droite de structure est une poutre sur ses points d’accroche (poutre continue, équation des trois moments, points rigides à hauteur égale) ; chaque point est vérifié avec la plus grande des deux valeurs, celle-ci ou la ligne coupée à chaque point. Poids de la structure au mètre d’après le catalogue, éléments accrochés en charges ponctuelles, poids du moteur ajouté à l’ancrage (moteur en haut). Pas de coefficients dynamiques, de bridles ni d’efforts horizontaux."
           }
         }
       }
@@ -5702,6 +6142,36 @@
         }
       }
     },
+    "Near breaker rating: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proche du calibre du disjoncteur : %@"
+          }
+        }
+      }
+    },
+    "Near limit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proche de la limite"
+          }
+        }
+      }
+    },
+    "Near limit or data missing" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proche de la limite ou données manquantes"
+          }
+        }
+      }
+    },
     "Network" : {
       "localizations" : {
         "fr" : {
@@ -5864,12 +6334,32 @@
         }
       }
     },
+    "No Rigging Points or Truss" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun point d’accroche ni structure"
+          }
+        }
+      }
+    },
     "No Sheets" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune planche"
+          }
+        }
+      }
+    },
+    "No catalog rating: enter the WLL from the hoist's plate or certificate." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de valeur au catalogue : saisissez la CMU indiquée sur la plaque ou le certificat du moteur."
           }
         }
       }
@@ -5934,6 +6424,26 @@
         }
       }
     },
+    "No rating data" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de charge admissible connue"
+          }
+        }
+      }
+    },
+    "No rigging point holds this run." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun point d’accroche ne porte cette ligne."
+          }
+        }
+      }
+    },
     "No saved views: walk around freely, or add views in Views & Options." : {
       "comment" : "visionOS only, so a Mac build doesn't extract it.",
       "extractionState" : "manual",
@@ -5962,6 +6472,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Flèche du nord"
+          }
+        }
+      }
+    },
+    "Not Assigned" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non attribué"
           }
         }
       }
@@ -6205,6 +6725,16 @@
         }
       }
     },
+    "Only one rigging point: the run is not stable." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un seul point d’accroche : la ligne n’est pas stable."
+          }
+        }
+      }
+    },
     "Open Patch…" : {
       "localizations" : {
         "fr" : {
@@ -6347,6 +6877,56 @@
         }
       }
     },
+    "Over breaker rating" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Au-delà du calibre du disjoncteur"
+          }
+        }
+      }
+    },
+    "Over breaker rating: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Au-delà du calibre du disjoncteur : %@"
+          }
+        }
+      }
+    },
+    "Over entered allowable load" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Au-delà de la charge admissible saisie"
+          }
+        }
+      }
+    },
+    "Over limit or unstable" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Au-delà de la limite ou instable"
+          }
+        }
+      }
+    },
+    "Overloaded" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Surchargé"
+          }
+        }
+      }
+    },
     "Overview" : {
       "localizations" : {
         "fr" : {
@@ -6483,6 +7063,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Par coin"
+          }
+        }
+      }
+    },
+    "Per Phase" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par phase"
+          }
+        }
+      }
+    },
+    "Phase" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phase"
+          }
+        }
+      }
+    },
+    "Phase Imbalance" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déséquilibre des phases"
           }
         }
       }
@@ -6638,6 +7248,16 @@
         }
       }
     },
+    "Points Not on a Truss" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Points hors structure"
+          }
+        }
+      }
+    },
     "Polyline" : {
       "comment" : "Drafting tool.",
       "localizations" : {
@@ -6745,6 +7365,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Consommation"
+          }
+        }
+      }
+    },
+    "Power Factor" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Facteur de puissance"
+          }
+        }
+      }
+    },
+    "Power Override" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puissance saisie"
+          }
+        }
+      }
+    },
+    "Power Setup" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuration électrique"
           }
         }
       }
@@ -6914,6 +7564,16 @@
         }
       }
     },
+    "Put unassigned devices on circuits, balancing the phases (adds circuits as needed)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Place les appareils non attribués sur des circuits en équilibrant les phases (ajoute des circuits si nécessaire)"
+          }
+        }
+      }
+    },
     "Rake Angle" : {
       "localizations" : {
         "fr" : {
@@ -6960,6 +7620,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lecture"
+          }
+        }
+      }
+    },
+    "Reassign every device to balance the phases" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réattribue tous les appareils pour équilibrer les phases"
+          }
+        }
+      }
+    },
+    "Rebalance All" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout rééquilibrer"
           }
         }
       }
@@ -7088,6 +7768,16 @@
         }
       }
     },
+    "Remove Circuit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le circuit"
+          }
+        }
+      }
+    },
     "Remove Stair Point" : {
       "localizations" : {
         "fr" : {
@@ -7104,6 +7794,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retirer toutes les valeurs du programmeur (la restitution réapparaît)"
+          }
+        }
+      }
+    },
+    "Remove the circuit and unplug its devices" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprime le circuit et débranche ses appareils"
           }
         }
       }
@@ -7295,12 +7995,82 @@
         }
       }
     },
+    "Rigging" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accroches"
+          }
+        }
+      }
+    },
     "Rigging & Hoists" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Levage & Rigging"
+          }
+        }
+      }
+    },
+    "Rigging & Power" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accroches et énergie"
+          }
+        }
+      }
+    },
+    "Rigging & Power…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accroches et énergie…"
+          }
+        }
+      }
+    },
+    "Rigging Point" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Point d’accroche"
+          }
+        }
+      }
+    },
+    "Rigging Points" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Points d’accroche"
+          }
+        }
+      }
+    },
+    "Rigging points over their working load limit: %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Points d’accroche au-delà de leur CMU : %lld"
+          }
+        }
+      }
+    },
+    "Rigging points without a working load limit: %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Points d’accroche sans CMU : %lld"
           }
         }
       }
@@ -7526,6 +8296,16 @@
         }
       }
     },
+    "Section" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Section"
+          }
+        }
+      }
+    },
     "Select" : {
       "comment" : "Drafting tool: select and move objects.",
       "localizations" : {
@@ -7623,6 +8403,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sélectionnez le solide à unir à « %@ »."
+          }
+        }
+      }
+    },
+    "Select this rigging point" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionner ce point d’accroche"
           }
         }
       }
@@ -7786,6 +8576,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afficher le calque"
+          }
+        }
+      }
+    },
+    "Show Loads in 3D" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les charges en 3D"
           }
         }
       }
@@ -7963,6 +8763,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aimanter à la grille"
+          }
+        }
+      }
+    },
+    "Some items on this run have no weight data: loads are lower bounds." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certains éléments de cette ligne n’ont pas de poids connu : les charges sont des minimums."
           }
         }
       }
@@ -8265,6 +9075,16 @@
         }
       }
     },
+    "Supply" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alimentation"
+          }
+        }
+      }
+    },
     "Supports" : {
       "localizations" : {
         "fr" : {
@@ -8311,6 +9131,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Maquette 1:20"
+          }
+        }
+      }
+    },
+    "Take allowable loads from the manufacturer's load table for the span length used." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prenez les charges admissibles dans le tableau du fabricant pour la portée utilisée."
           }
         }
       }
@@ -8698,6 +9528,46 @@
         }
       }
     },
+    "Total" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total"
+          }
+        }
+      }
+    },
+    "Total Anchor Load" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charge totale aux ancrages"
+          }
+        }
+      }
+    },
+    "Total Load" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charge totale"
+          }
+        }
+      }
+    },
+    "Totals" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Totaux"
+          }
+        }
+      }
+    },
     "Triangle Truss" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -8715,6 +9585,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Truss & Structures"
+          }
+        }
+      }
+    },
+    "Truss Rating" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charge admissible de la structure"
           }
         }
       }
@@ -8957,6 +9837,16 @@
         }
       }
     },
+    "Unsupported or unstable" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non suspendu ou instable"
+          }
+        }
+      }
+    },
     "Untitled Sheet" : {
       "localizations" : {
         "fr" : {
@@ -9045,6 +9935,16 @@
         }
       }
     },
+    "Uplift" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soulèvement"
+          }
+        }
+      }
+    },
     "Use Current Layer and Class Visibility" : {
       "localizations" : {
         "fr" : {
@@ -9124,6 +10024,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Verticale"
+          }
+        }
+      }
+    },
+    "Vertical truss spans not analysed: %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éléments de structure verticaux non analysés : %lld"
           }
         }
       }
@@ -9363,12 +10273,42 @@
         }
       }
     },
+    "Within entered allowable load" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans la charge admissible saisie"
+          }
+        }
+      }
+    },
+    "Within limit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans la limite"
+          }
+        }
+      }
+    },
     "Work lights" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Éclairage de travail"
+          }
+        }
+      }
+    },
+    "Working Load Limit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charge maximale d’utilisation (CMU)"
           }
         }
       }

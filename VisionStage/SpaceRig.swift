@@ -49,6 +49,8 @@ final class SpaceRig {
     /// under it) so the panel is never scaled.
     let controlAnchor = Entity()
     let renderer = DocumentRenderer()
+    /// Rigging-load markers (P1-02), shown when the Rigging & Power panel turns them on.
+    private let loadOverlay = RiggingLoadOverlay()
 
     /// Real-world metres per model metre (the presentation's scale).
     private(set) var displayScale: Float = 1
@@ -94,11 +96,13 @@ final class SpaceRig {
         editor.onSelectionChange = { [weak self] _ in self?.refreshSelection() }
         refreshSelection()
         FixtureOutputHub.for(editor).register(renderer)   // L2-01 live DMX + L3-01 cue playback
+        loadOverlay.attach(to: renderer.root, controller: ProductionController.for(editor))   // P1-02
     }
 
     func detach() {
         guard let editor else { observers.removeAll(); return }
         FixtureOutputHub.for(editor).unregister(renderer)
+        loadOverlay.detach()
         for token in observers { editor.store.removeChangeObserver(token) }
         observers.removeAll()
         editor.onSelectionChange = nil
@@ -154,6 +158,7 @@ final class SpaceRig {
         displayScale = scale
         presentation.scale = SIMD3(repeating: scale)
         renderer.setDisplayScale(scale)
+        loadOverlay.setDisplayScale(scale)
         layoutLabel()
     }
 

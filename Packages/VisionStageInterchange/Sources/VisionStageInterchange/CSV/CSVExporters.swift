@@ -97,9 +97,12 @@ enum CSVExport {
 }
 
 extension FormatRegistry {
-    /// Registers the equipment list and fixture schedule CSV exporters (P1-01).
+    /// Registers the equipment list and fixture schedule CSV exporters (P1-01) and the rigging
+    /// and power estimate CSV exporters (P1-02).
     public mutating func registerReportExporters(catalog: ProductCatalog = .bundled) {
         register(EquipmentListCSVExporter(catalog: catalog))
         register(FixtureScheduleCSVExporter(catalog: catalog))
+        register(RiggingCSVExporter(catalog: catalog))
+        register(PowerCSVExporter(catalog: catalog))
     }
 }

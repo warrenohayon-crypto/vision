@@ -194,6 +194,9 @@ nonisolated struct ImportReportSummary: Sendable, Equatable {
         // PDF sheets (D3-01).
         case "sheets": String(localized: "Sheets")
         case "viewports": String(localized: "Viewports")
+        // Rigging and power estimates (P1-02).
+        case "rigging points": String(localized: "Rigging Points")
+        case "circuits": String(localized: "Circuits")
         default: nil
         }
     }

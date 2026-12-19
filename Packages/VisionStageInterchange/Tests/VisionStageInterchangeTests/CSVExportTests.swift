@@ -4,7 +4,7 @@ import VisionStageCore
 @testable import VisionStageInterchange
 
 /// A strict RFC 4180 reader for the tests: records of fields, CRLF line ends only.
-private func parseCSV(_ text: String) throws -> [[String]] {
+func parseCSV(_ text: String) throws -> [[String]] {
     var records: [[String]] = []
     var record: [String] = []
     var field = ""
@@ -41,7 +41,7 @@ private func parseCSV(_ text: String) throws -> [[String]] {
 }
 
 /// The file's text after checking and removing the byte-order mark.
-private func text(of data: Data) throws -> String {
+func text(of data: Data) throws -> String {
     #expect(Array(data.prefix(3)) == CSVWriter.byteOrderMark)
     return try #require(String(data: data.dropFirst(3), encoding: .utf8))
 }

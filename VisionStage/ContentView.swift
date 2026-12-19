@@ -53,6 +53,7 @@ struct ContentView: View {
                 .sheetsEditor(editor: editor)
                 .liveInput(editor: editor)
                 .looksAndCues(editor: editor)
+                .riggingAndPower(editor: editor)
                 .modeling(editor: editor)
             #else
             // Mac and iPad: the 3D and plan views, with the inspector beside them (F-09).
@@ -64,6 +65,7 @@ struct ContentView: View {
                 .sheetsEditor(editor: editor)
                 .liveInput(editor: editor)
                 .looksAndCues(editor: editor)
+                .riggingAndPower(editor: editor)
                 .modeling(editor: editor)
             #endif
         }
