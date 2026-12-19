@@ -110,6 +110,7 @@ extension SampleDocuments {
 
         /// Snaps a node onto a span with D5-01's snapper, as a drag that ends on the span would, and
         /// adds it as the span's child.
+        @discardableResult
         func snapOnto(_ span: NodeID, _ node: StageNode, probe: SIMD3<Double>, mounting: TrussMounting) throws -> NodeID {
             let index = TrussSnapIndex(document: doc, catalog: catalog)
             let settings = TrussSnapSettings(captureDistance: 0.5, grid: .step(TrussSnapSettings.defaultGridStep))
