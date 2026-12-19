@@ -1,6 +1,6 @@
 #!/bin/bash
 # Type-check the VisionStage app, including the local Swift packages it links
-# (VisionStageCore, VisionStageInterchange, VisionStageRender, VisionStageMeshImport,
+# (VisionStageCore, VisionStageInterchange, VisionStageRender, VisionStageDMX, VisionStageMeshImport,
 # VisionStageRenderJob).
 # Works without any simulator runtime or platform download: it only needs the SDKs.
 #
@@ -56,6 +56,9 @@ emit VisionStageCore "$ROOT/Packages/VisionStageCore/Sources/VisionStageCore"
   emit VisionStageInterchange "$ROOT/Packages/VisionStageInterchange/Sources/VisionStageInterchange"
 [ -d "$ROOT/Packages/VisionStageRender/Sources/VisionStageRender" ] && \
   emit VisionStageRender "$ROOT/Packages/VisionStageRender/Sources/VisionStageRender"
+# L2-01: live DMX input (sACN / Art-Net), imports VisionStageCore.
+[ -d "$ROOT/Packages/VisionStageDMX/Sources/VisionStageDMX" ] && \
+  emit VisionStageDMX "$ROOT/Packages/VisionStageDMX/Sources/VisionStageDMX"
 # VisionStageMeshImport links GLTFKit2 and Assimp from its git-ignored Vendor/ when they were
 # fetched (Packages/VisionStageMeshImport/scripts/); without them it type-checks Model I/O only.
 MESH="$ROOT/Packages/VisionStageMeshImport"

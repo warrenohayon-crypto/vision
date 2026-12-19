@@ -31,7 +31,7 @@ public final class DocumentRenderer {
     public let root: Entity
     public let options: RenderOptions
     public let catalog: ProductCatalog
-    public private(set) var statistics = RenderStatistics()
+    public internal(set) var statistics = RenderStatistics()
     /// Whether a document has been built (``load(_:)`` or ``attach(to:)``).
     ///
     /// The renderer does not keep the document itself (F-10): holding a second reference to the
@@ -89,6 +89,10 @@ public final class DocumentRenderer {
     /// Fixture → the focus point its beams aim at, and the reverse (a moved focus point re-aims them).
     private var beamFocus: [NodeID: NodeID] = [:]
     private var fixturesByFocus: [NodeID: Set<NodeID>] = [:]
+    /// Live DMX states drawn over the designed beams (L2-01; see `LiveOverlay.swift`).
+    var liveStates: [NodeID: FixtureLiveState] = [:]
+    /// The clock strobes are drawn at (seconds), from the last ``setLiveStates(_:time:)``.
+    var liveTime: Double = 0
     var selection: Set<NodeID> = []
     var highlights: [NodeID: Entity] = [:]
     /// Real metres per model metre; see ``setDisplayScale(_:)``.
@@ -579,7 +583,7 @@ public final class DocumentRenderer {
     /// Nodes drawn as product instances (``RenderOptions/instancing``).
     public var instancedNodeCount: Int { instancer.instanceCount }
 
-    private func updateBeams(_ id: NodeID, focusPositions: inout [NodeID: SIMD3<Float>]) {
+    func updateBeams(_ id: NodeID, focusPositions: inout [NodeID: SIMD3<Float>]) {
         guard let r = records[id], !r.beams.isEmpty, r.entity.isEnabledInHierarchy else {
             setBeamFocus(of: id, to: nil)
             beamLayer.set(id, beams: [])
@@ -588,14 +592,21 @@ public final class DocumentRenderer {
         let focusID = r.node.kind.fixture?.focusPointID
         setBeamFocus(of: id, to: focusID)
         let m = r.entity.transformMatrix(relativeTo: root)
+        let live = liveStates[id]
         var target: SIMD3<Float>?
-        if let focusID {
+        // Live pan and tilt aim the beam from the fixture's own frame instead of the focus point.
+        if let focusID, live?.pan == nil && live?.tilt == nil {
             if let p = focusPositions[focusID] { target = p } else if let f = records[focusID] {
                 target = f.entity.transformMatrix(relativeTo: root).columns.3.xyz
                 focusPositions[focusID] = target
             }
         }
-        beamLayer.set(id, beams: r.beams.map { hint in
+        beamLayer.set(id, beams: r.beams.compactMap { hint in
+            var hint = hint
+            if let live {
+                guard let lit = Self.applyLive(live, to: hint, fixture: r.node.kind.fixture, time: liveTime) else { return nil }
+                hint = lit
+            }
             var b = hint.transformed(by: m)
             if let target {
                 let v = target - b.apex

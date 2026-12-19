@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  L2-01: sACN multicast and Art-Net broadcast on iPad and Apple Vision Pro need Apple's restricted
+  multicast entitlement (human task H10: request it at developer.apple.com/contact/request/networking-multicast).
+  Not used until it is granted: the app target signs device builds with
+  CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*/xros*] = $(VS_MULTICAST_ENTITLEMENTS), which is empty.
+  Once the App ID has the capability, set VS_MULTICAST_ENTITLEMENTS = Signing/VisionStage-Multicast.entitlements
+  in the target's build settings. Setting it earlier makes every device build fail to sign.
+  The Mac needs none of this (ENABLE_INCOMING/OUTGOING_NETWORK_CONNECTIONS in the sandbox settings).
+-->
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.networking.multicast</key>
+	<true/>
+</dict>
+</plist>
