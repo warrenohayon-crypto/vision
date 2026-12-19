@@ -626,6 +626,7 @@ struct NodeInspectorView: View {
             if let fixture = node.kind.fixture {
                 FixturePatchSection(editor: editor, id: id, fixture: fixture)
             }
+            if node.kind.parametric?.typeID == .deck { DeckInspectorSection(editor: editor, id: id) }
 
             Section {
                 Button(role: .destructive) {

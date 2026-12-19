@@ -18,6 +18,7 @@ struct LibraryBrowserView: View {
     @State private var brand: String? = nil
     @State private var search = ""
     @State private var showCustom = false
+    @State private var showDeck = false
     @State private var lastAdded: String?
 
     private var results: [CatalogProduct] {
@@ -76,6 +77,9 @@ struct LibraryBrowserView: View {
                     brandMenu
                 }
                 ToolbarItem(placement: .stageTrailing) {
+                    Button { showDeck = true } label: { Label("Stage Deck…", systemImage: "square.grid.3x2") }
+                }
+                ToolbarItem(placement: .stageTrailing) {
                     Button {
                         showCustom = true
                     } label: {
@@ -95,6 +99,7 @@ struct LibraryBrowserView: View {
             .sheet(isPresented: $showCustom) {
                 AddElementSheet(editor: editor)
             }
+            .sheet(isPresented: $showDeck) { StageDeckSheet(editor: editor) }
         }
         .frame(minWidth: 900, minHeight: 650)
     }
