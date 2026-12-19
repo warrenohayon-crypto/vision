@@ -26,26 +26,48 @@ public struct AssimpSceneLoader: MeshSceneLoader {
     public static var version: String { "\(aiGetVersionMajor()).\(aiGetVersionMinor()).\(aiGetVersionPatch())" }
 
     public func loadScene(data: Data, fileName: String, format: InterchangeFormat, options: ImportOptions) throws -> ImportedScene {
-        guard data.count < Int(UInt32.max) else { throw InterchangeError.unsupported("files over 4 GB") }
+        try preflight(data, fileName: fileName, format: format)
         let hint = format.preferredExtension ?? ""
-        return try withProperties { store in
-            let scene = data.withUnsafeBytes { raw in
-                aiImportFileFromMemoryWithProperties(raw.baseAddress?.assumingMemoryBound(to: CChar.self), UInt32(raw.count),
-                                                     Self.flags, hint, store)
+        let loader = self
+        return try AssimpWatchdog.run(timeLimit: AssimpWatchdog.timeLimit(forByteCount: data.count), fileName: fileName) {
+            try loader.withProperties { store in
+                let scene = data.withUnsafeBytes { raw in
+                    aiImportFileFromMemoryWithProperties(raw.baseAddress?.assumingMemoryBound(to: CChar.self), UInt32(raw.count),
+                                                         Self.flags, hint, store)
+                }
+                return try loader.convert(scene, data: data, fileName: fileName, format: format)
             }
-            return try convert(scene, data: data, fileName: fileName, format: format)
         }
     }
 
     public func loadScene(at url: URL, format: InterchangeFormat, options: ImportOptions) throws -> ImportedScene {
+        if let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize {
+            try AssimpGuard.checkSize(size, fileName: url.lastPathComponent)
+        }
         let data: Data
         do { data = try Data(contentsOf: url, options: .mappedIfSafe) } catch {
             throw InterchangeError.unreadable(fileName: url.lastPathComponent, reason: error.localizedDescription)
         }
+        try preflight(data, fileName: url.lastPathComponent, format: format)
         // From the path, so COLLADA and FBX can find external files next to them.
-        return try withProperties { store in
-            let scene = aiImportFileExWithProperties(url.path, Self.flags, nil, store)
-            return try convert(scene, data: data, fileName: url.lastPathComponent, format: format)
+        let loader = self
+        let path = url.path, fileName = url.lastPathComponent
+        return try AssimpWatchdog.run(timeLimit: AssimpWatchdog.timeLimit(forByteCount: data.count), fileName: fileName) {
+            try loader.withProperties { store in
+                let scene = aiImportFileExWithProperties(path, Self.flags, nil, store)
+                return try loader.convert(scene, data: data, fileName: fileName, format: format)
+            }
+        }
+    }
+
+    /// The size cap, and for COLLADA the checks that keep Assimp's known loops out (``AssimpGuard``).
+    private func preflight(_ data: Data, fileName: String, format: InterchangeFormat) throws {
+        try AssimpGuard.checkSize(data.count, fileName: fileName)
+        // Also COLLADA content under another name, in case Assimp picks its reader by content.
+        let looksLikeCOLLADA = data.prefix(4096).range(of: Data("<COLLADA".utf8)) != nil
+        guard format.id == InterchangeFormat.dae.id || looksLikeCOLLADA else { return }
+        do { try COLLADAPreflight.check(data) } catch let failure as COLLADAPreflight.Failure {
+            throw InterchangeError.malformed(fileName: fileName, reason: failure.reason)
         }
     }
 

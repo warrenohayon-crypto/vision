@@ -259,7 +259,9 @@ struct MVRSceneWriter {
         for (i, layer) in all.enumerated() {
             if !options.includeHidden && !layer.isVisible { continue }
             var e = XElement("Layer", [("uuid", layer.id.uuidString), ("name", layer.name)])
-            if layer.elevation != 0 {
+            if !MVRNumber.isWritable(layer.elevation) {
+                report.lost("layer", message: "Layer “\(layer.name)”: its elevation is not a finite number and was not written.", source: layer.id.uuidString)
+            } else if layer.elevation != 0 {
                 e.children.append(XElement("Matrix", text: MVRMatrix.text(StageTransform(translation: SIMD3(0, 0, layer.elevation)))))
             }
             var list = XElement("ChildList")
@@ -339,7 +341,67 @@ struct MVRSceneWriter {
     /// Foreign keys that are not elements of their own.
     static let specialForeignKeys: Set<String> = ["mvr.Addresses.Network", "mvr.multipatch"]
 
+    /// One object and everything under it. Built without recursion (an explicit stack, then the
+    /// elements assembled bottom-up), so document depth costs heap, not stack: each level of the
+    /// old recursion took kilobytes of stack and 32 levels overflowed a 512 KB thread.
+    /// Below ``MVRFragmentBuilder/maxNestingDepth`` levels the descendants are written flat, as
+    /// children of the last level with their placement folded in, so the file reads back within
+    /// the importer's limit.
     mutating func nodeElement(_ id: NodeID, transform: StageTransform, layer: LayerID) throws -> XElement? {
+        struct Built { var element: XElement; var childListIndex: Int?; var children: [Int] = [] }
+        var built: [Built?] = []
+        var stack: [(id: NodeID, transform: StageTransform, depth: Int, parent: Int?, leaf: Bool)] = [(id, transform, 1, nil, false)]
+        while let item = stack.popLast() {
+            guard let node = document.node(item.id) else { continue }
+            let children = item.leaf ? [] : node.childIDs.filter { exported.contains($0) }
+            guard let shell = try nodeShell(item.id, transform: item.transform, layer: layer, hasChildren: !children.isEmpty) else { continue }
+            let index = built.count
+            built.append(Built(element: shell.element, childListIndex: shell.childListIndex))
+            if let parent = item.parent { built[parent]?.children.append(index) }
+            if children.isEmpty { continue }
+            if item.depth < MVRFragmentBuilder.maxNestingDepth {
+                for child in children.reversed() {
+                    stack.append((child, document.node(child)?.transform ?? .identity, item.depth + 1, index, false))
+                }
+            } else {
+                // Every descendant, depth first, placed relative to this object, without children of its own.
+                var flat: [(NodeID, StageTransform)] = []
+                var pending: [(NodeID, StageTransform)] = children.reversed().map { ($0, document.node($0)?.transform ?? .identity) }
+                var seen = Set<NodeID>()
+                while let (child, t) = pending.popLast() {
+                    guard seen.insert(child).inserted, let c = document.node(child) else { continue }
+                    flat.append((child, t))
+                    for g in c.childIDs.reversed() where exported.contains(g) { pending.append((g, t * (document.node(g)?.transform ?? .identity))) }
+                }
+                if flat.count > children.count {
+                    report.approximated("nesting", count: flat.count - children.count,
+                                        message: "“\(node.name)”: objects nested more than \(MVRFragmentBuilder.maxNestingDepth) levels deep were written at level \(MVRFragmentBuilder.maxNestingDepth), keeping their positions.")
+                }
+                for (child, t) in flat.reversed() { stack.append((child, t, item.depth + 1, index, true)) }
+            }
+        }
+        // Children always come after their parent in `built`, so a reverse pass finishes them first.
+        var finished = [XElement?](repeating: nil, count: built.count)
+        for i in built.indices.reversed() {
+            guard let b = built[i] else { continue }
+            var e = b.element
+            if let slot = b.childListIndex {
+                let kids = b.children.compactMap { finished[$0] }
+                if !kids.isEmpty || e.name == Element.group.rawValue {
+                    e.children[slot].children = kids   // a group keeps its required, possibly empty, ChildList
+                } else {
+                    e.children.remove(at: slot)
+                }
+            }
+            finished[i] = e
+        }
+        return finished.first ?? nil
+    }
+
+    /// One object's element. With `hasChildren`, an empty `ChildList` holds the children's place
+    /// (at `childListIndex`) for ``nodeElement(_:transform:layer:)`` to fill.
+    mutating func nodeShell(_ id: NodeID, transform: StageTransform, layer: LayerID,
+                            hasChildren: Bool) throws -> (element: XElement, childListIndex: Int?)? {
         guard let node = document.node(id) else { return nil }
         nodeCounter += 1
         if nodeCounter % 500 == 0 { try progress.checkCancellation() }
@@ -349,7 +411,11 @@ struct MVRSceneWriter {
         func put(_ slot: String, _ e: XElement) { slots[slot, default: []].append(e) }
         func leaf(_ slot: String, _ text: String?) { if let text { put(slot, XElement(slot, text: text)) } }
 
-        put("Matrix", XElement("Matrix", text: MVRMatrix.text(transform)))
+        if MVRMatrix.isWritable(transform) {
+            put("Matrix", XElement("Matrix", text: MVRMatrix.text(transform)))
+        } else {
+            report.lost("matrix", message: "\(label): its placement is not a finite number; it was written at its parent's origin.", source: id.uuidString)
+        }
         if node.classID != StageClass.noneID, document.classes[node.classID] != nil {
             put("Classing", XElement("Classing", text: node.classID.uuidString))
         }
@@ -437,12 +503,8 @@ struct MVRSceneWriter {
             report.lost("records", count: node.records.count, message: "\(label): record fields are not part of MVR.", source: id.uuidString)
         }
 
-        // Children.
-        var children: [XElement] = []
-        for child in node.childIDs where exported.contains(child) {
-            if let e = try nodeElement(child, transform: document.node(child)?.transform ?? .identity, layer: layer) { children.append(e) }
-        }
-        if !children.isEmpty { put("ChildList", XElement("ChildList", children: children)) }
+        // Children: their place only (see nodeElement).
+        if hasChildren { put("ChildList", XElement("ChildList")) }
 
         // Kept XML: in its XSD place, or after everything else.
         var trailing: [XElement] = []
@@ -459,10 +521,14 @@ struct MVRSceneWriter {
         for (slot, value) in element.required where slots[slot] == nil { slots[slot] = [value] }
 
         var e = XElement(element.rawValue, attributes)
-        for slot in element.slots { e.children += slots[slot] ?? [] }
+        var childListIndex: Int?
+        for slot in element.slots {
+            if slot == "ChildList", hasChildren { childListIndex = e.children.count }
+            e.children += slots[slot] ?? []
+        }
         e.children += trailing
         report.converted("object.\(element.rawValue)")
-        return e
+        return (e, childListIndex)
     }
 
     static func element(for type: ParametricTypeID) -> Element {
@@ -520,7 +586,11 @@ struct MVRSceneWriter {
             if let position = f.hangingPositionID, document.hangingPositions[position] != nil { leaf("Position", position.uuidString) }
             leaf("Function", f.function)
             if let c = f.color {
-                leaf("Color", "\(MVRNumber.decimal(c.x)),\(MVRNumber.decimal(c.y)),\(MVRNumber.decimal(c.luminance))")
+                if [c.x, c.y, c.luminance].allSatisfy(MVRNumber.isWritable) {
+                    leaf("Color", "\(MVRNumber.decimal(c.x)),\(MVRNumber.decimal(c.y)),\(MVRNumber.decimal(c.luminance))")
+                } else {
+                    report.lost("fixture.color", message: "\(label): its colour is not a finite number and was not written.", source: id.uuidString)
+                }
             }
             leaf("Gobo", f.gobo)
         } else {
@@ -604,7 +674,7 @@ struct MVRSceneWriter {
             switch item.source {
             case .mesh(let ref):
                 guard let file = try meshFile(ref, label: label) else { continue }
-                meshes.append(XElement("Geometry3D", [("fileName", file)], children: Self.matrix(item.transform)))
+                meshes.append(XElement("Geometry3D", [("fileName", file)], children: matrix(item.transform, label: label)))
                 report.converted("geometryItem")
             case .symbol(let symbolID):
                 guard document.symbol(symbolID) != nil else {
@@ -613,16 +683,21 @@ struct MVRSceneWriter {
                 }
                 let uuid = item.sourceID ?? MVRIDs.generatedSymbolUUID(owner: owner, index: symbols.count)
                 symbols.append(XElement("Symbol", [("uuid", uuid.uuidString), ("symdef", symbolID.uuidString)],
-                                        children: Self.matrix(item.transform)))
+                                        children: matrix(item.transform, label: label)))
                 report.converted("geometryItem")
             }
         }
         return XElement(name, children: meshes + symbols)
     }
 
-    /// A geometry item's `Matrix`, left out when it is the identity (the MVR default).
-    static func matrix(_ t: StageTransform) -> [XElement] {
-        t == .identity ? [] : [XElement("Matrix", text: MVRMatrix.text(t))]
+    /// A geometry item's `Matrix`, left out when it is the identity (the MVR default) or not
+    /// finite (reported).
+    mutating func matrix(_ t: StageTransform, label: String) -> [XElement] {
+        guard MVRMatrix.isWritable(t) else {
+            report.lost("matrix", message: "\(label): a geometry's placement is not a finite number; identity was written.")
+            return []
+        }
+        return t == .identity ? [] : [XElement("Matrix", text: MVRMatrix.text(t))]
     }
 
     /// The GLB file for a mesh with a material assignment, written the first time.

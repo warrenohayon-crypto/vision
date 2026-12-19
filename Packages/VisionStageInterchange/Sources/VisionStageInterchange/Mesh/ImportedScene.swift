@@ -136,3 +136,70 @@ public struct ImportedScene: Sendable {
         return issues
     }
 }
+
+// MARK: - Unusable numbers (FIX-B)
+
+extension ImportedScene {
+    /// Largest coordinate or matrix entry kept, in source units. Beyond this, unit conversion and
+    /// transform composition overflow `Float` (fuzzing found `nan`, `1e999` and `1e38` coordinates
+    /// passing straight through STL, OBJ, USDA and 3DS loaders).
+    static let maximumMagnitude: Float = 1e12
+
+    /// The scene with non-finite or absurd numbers removed, and a report of what went:
+    /// - a vertex with an unusable position is moved to the origin and every triangle using it is
+    ///   dropped (reported as lost "triangle");
+    /// - an unusable normal becomes zero, an unusable UV becomes (0, 0);
+    /// - a node transform with an unusable entry becomes the identity (reported as lost "transform").
+    func withUsableNumbers() -> ImportedScene {
+        var scene = self
+        let limit = Self.maximumMagnitude
+        func usable(_ v: SIMD3<Float>) -> Bool { v.x.isFinite && v.y.isFinite && v.z.isFinite && simd_reduce_max(simd_abs(v)) <= limit }
+        var droppedTriangles = 0, fixedAttributes = 0, fixedTransforms = 0
+        for m in scene.meshes.indices {
+            let bad = scene.meshes[m].positions.indices.filter { !usable(scene.meshes[m].positions[$0]) }
+            if !bad.isEmpty {
+                let badSet = Set(bad.map(UInt32.init))
+                for i in bad { scene.meshes[m].positions[i] = .zero }
+                for p in scene.meshes[m].parts.indices {
+                    let old = scene.meshes[m].parts[p].indices
+                    var kept: [UInt32] = []
+                    kept.reserveCapacity(old.count)
+                    var t = 0
+                    while t + 2 < old.count {
+                        if badSet.contains(old[t]) || badSet.contains(old[t + 1]) || badSet.contains(old[t + 2]) {
+                            droppedTriangles += 1
+                        } else {
+                            kept += old[t...(t + 2)]
+                        }
+                        t += 3
+                    }
+                    scene.meshes[m].parts[p].indices = kept
+                }
+            }
+            for i in scene.meshes[m].normals.indices where !usable(scene.meshes[m].normals[i]) {
+                scene.meshes[m].normals[i] = .zero; fixedAttributes += 1
+            }
+            for i in scene.meshes[m].uvs.indices {
+                let uv = scene.meshes[m].uvs[i]
+                if !(uv.x.isFinite && uv.y.isFinite && abs(uv.x) <= limit && abs(uv.y) <= limit) { scene.meshes[m].uvs[i] = .zero; fixedAttributes += 1 }
+            }
+        }
+        func fix(_ node: inout Node) {
+            let m = node.transform
+            let ok = (0..<4).allSatisfy { c in (0..<4).allSatisfy { m[c][$0].isFinite && abs(m[c][$0]) <= Double(limit) } }
+            if !ok { node.transform = matrix_identity_double4x4; fixedTransforms += 1 }
+            for c in node.children.indices { fix(&node.children[c]) }
+        }
+        for r in scene.roots.indices { fix(&scene.roots[r]) }
+        if droppedTriangles > 0 {
+            scene.report.lost("triangle", count: droppedTriangles, message: "Triangles with a vertex at an unusable position (not a number, or beyond \(Int(limit)) units) were dropped.")
+        }
+        if fixedAttributes > 0 {
+            scene.report.note("\(fixedAttributes) normal(s) or texture coordinate(s) that were not numbers were reset.", severity: .warning)
+        }
+        if fixedTransforms > 0 {
+            scene.report.lost("transform", count: fixedTransforms, message: "Node transforms with unusable numbers were replaced by no transform.")
+        }
+        return scene
+    }
+}

@@ -2,9 +2,11 @@ import Foundation
 
 extension LinearUnit {
     /// The unit for a metres-per-unit factor: a named unit when it matches one (to 1e-6
-    /// relative), otherwise a custom one named after the factor.
+    /// relative), otherwise a custom one named after the factor. Nil outside 1 nm … 1,000 km
+    /// per unit: such a factor is a broken file, and its inverse (1e-320 → infinity) trapped in
+    /// the coordinate conversion (FIX-B). The file's unit is then unknown and the fallback applies.
     public static func fromMetresPerUnit(_ factor: Double) -> LinearUnit? {
-        guard factor > 0, factor.isFinite else { return nil }
+        guard factor.isFinite, factor >= 1e-9, factor <= 1e6 else { return nil }
         let named: [LinearUnit] = [.millimetre, .centimetre, .decimetre, .metre, .kilometre, .inch, .foot, .yard]
         if let match = named.first(where: { abs($0.metresPerUnit - factor) <= 1e-6 * factor }) { return match }
         return LinearUnit(metresPerUnit: factor, name: String(format: "%g m", factor))

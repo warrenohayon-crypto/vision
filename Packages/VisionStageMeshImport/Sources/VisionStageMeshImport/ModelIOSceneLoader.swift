@@ -75,6 +75,9 @@ public struct ModelIOSceneLoader: MeshSceneLoader {
             scene.fallbackSpace = SourceSpace(unit: .centimetre, upAxis: .y)
             if let mpu = meta.metersPerUnit {
                 scene.fileUnit = LinearUnit.fromMetresPerUnit(mpu)
+                if scene.fileUnit == nil {
+                    scene.report.note("The USD file's metersPerUnit (\(mpu)) is not a usable unit; it was ignored.", severity: .warning)
+                }
             } else if meta.readable {
                 scene.report.note("The USD file does not set metersPerUnit; USD then means centimetres.", severity: .warning)
             } else {

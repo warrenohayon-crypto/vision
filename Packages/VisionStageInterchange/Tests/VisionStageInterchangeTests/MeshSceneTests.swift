@@ -165,6 +165,39 @@ struct MeshSceneBuilderTests {
     }
 }
 
+/// FIX-B: fuzzing found `nan`, `1e999` and `1e38` coordinates passing through the STL, OBJ, USDA
+/// and 3DS loaders into the document.
+@Suite("Mesh scene builder: unusable numbers")
+struct MeshSceneUnusableNumberTests {
+    @Test func nonFiniteVerticesAndTransformsAreDroppedAndReported() throws {
+        let nan = Float.nan
+        let mesh = ImportedScene.Mesh(
+            name: "Bad", positions: [SIMD3(0, 0, 0), SIMD3(1, 0, 0), SIMD3(0, 1, 0), SIMD3(nan, 0, 0), SIMD3(1e38, 0, 0)],
+            normals: [SIMD3(0, 0, 1), SIMD3(0, 0, 1), SIMD3(.infinity, 0, 1), SIMD3(0, 0, 1), SIMD3(0, 0, 1)],
+            parts: [ImportedScene.Mesh.Part(material: nil, indices: [0, 1, 2, 0, 1, 3, 4, 1, 2])])
+        var broken = matrix_identity_double4x4
+        broken[3][0] = .infinity
+        let scene = ImportedScene(roots: [ImportedScene.Node(name: "N", transform: broken, meshes: [0])], meshes: [mesh],
+                                  report: ImportReport(formatID: "obj", sourceName: "bad.obj"))
+        let out = try MeshSceneBuilder.build(scene, fileName: "bad.obj", format: .obj, options: ImportOptions())
+        let built = try #require(out.fragment.meshes.sortedByID.first)
+        #expect(built.parts.flatMap(\.indices) == [0, 1, 2])
+        #expect(built.positions.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
+        #expect(built.normals.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
+        #expect(out.report.tallies["triangle"]?.lost == 2)
+        #expect(out.report.tallies["transform"]?.lost == 1)
+        for (_, t) in out.fragment.worldTransforms() {
+            #expect((0..<4).allSatisfy { c in (0..<4).allSatisfy { t.matrix[c][$0].isFinite } })
+        }
+    }
+
+    @Test func cleanScenesAreUntouched() throws {
+        let scene = MeshSceneBuilderTests.scene()
+        #expect(scene.withUsableNumbers().meshes == scene.meshes)
+        #expect(scene.withUsableNumbers().roots == scene.roots)
+    }
+}
+
 @Suite("Unit metadata")
 struct UnitMetadataTests {
     @Test func usdaLayerMetadata() {

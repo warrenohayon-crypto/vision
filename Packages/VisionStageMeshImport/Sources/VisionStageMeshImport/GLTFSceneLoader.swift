@@ -19,6 +19,11 @@ public struct GLTFSceneLoader: MeshSceneLoader {
     public var formats: [InterchangeFormat] { [.glb, .gltf] }
 
     public func loadScene(data: Data, fileName: String, format: InterchangeFormat, options: ImportOptions) throws -> ImportedScene {
+        // GLTFKit2 trusts accessors and buffers (FIX-B): check them first. From bytes there is
+        // no folder, so an external buffer cannot be read and the file is refused.
+        do { try GLTFPreflight.check(data) } catch let failure as GLTFPreflight.Failure {
+            throw failure.interchangeError(fileName: fileName)
+        }
         let asset: GLTFAsset
         do {
             asset = try GLTFAsset(data: data, options: [.createNormalsIfAbsentKey: true])
@@ -31,6 +36,20 @@ public struct GLTFSceneLoader: MeshSceneLoader {
     public func loadScene(at url: URL, format: InterchangeFormat, options: ImportOptions) throws -> ImportedScene {
         guard FileManager.default.isReadableFile(atPath: url.path) else {
             throw InterchangeError.unreadable(fileName: url.lastPathComponent, reason: "the file cannot be read")
+        }
+        let data: Data
+        do { data = try Data(contentsOf: url, options: .mappedIfSafe) } catch {
+            throw InterchangeError.unreadable(fileName: url.lastPathComponent, reason: error.localizedDescription)
+        }
+        do {
+            try GLTFPreflight.check(data) { uri in
+                // The same resolution GLTFKit2 makes: relative to the file.
+                guard let resolved = URL(string: uri, relativeTo: url) ?? URL(string: uri.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? "", relativeTo: url),
+                      resolved.isFileURL else { return nil }
+                return try? Data(contentsOf: resolved, options: .mappedIfSafe)
+            }
+        } catch let failure as GLTFPreflight.Failure {
+            throw failure.interchangeError(fileName: url.lastPathComponent)
         }
         let asset: GLTFAsset
         do {
@@ -73,16 +92,29 @@ public struct GLTFSceneLoader: MeshSceneLoader {
         } else {
             roots = asset.nodes.filter { $0.parent == nil }
         }
+        // A node may appear under several parents (or under itself, in a broken file): each is
+        // placed at most `nodeBudget` times in all and never inside itself, and nesting stops at
+        // 64 levels, so a hostile node graph cannot explode or overflow the stack (FIX-B).
+        var budget = max(asset.nodes.count, 1) * 4 + 1024
+        var truncated = false
+        var path = Set<ObjectIdentifier>()
         func node(_ n: GLTFNode, depth: Int) -> ImportedScene.Node {
+            budget -= 1
             var out = ImportedScene.Node(name: n.name ?? "", transform: MatrixConversion.double(n.matrix))
             if let mesh = n.mesh, let i = meshIndex[ObjectIdentifier(mesh)] { out.meshes = [i] }
             if n.camera != nil { scene.report.lost("camera", source: n.name) }
             if n.light != nil { scene.report.lost("light", source: n.name) }
             if n.meshInstances != nil { scene.report.lost("instancing", message: "GPU instancing (EXT_mesh_gpu_instancing): only the base mesh is placed", source: n.name) }
-            if depth < 256 { out.children = n.childNodes.map { node($0, depth: depth + 1) } }
+            path.insert(ObjectIdentifier(n))
+            for child in n.childNodes {
+                guard depth < 64, budget > 0, !path.contains(ObjectIdentifier(child)) else { truncated = true; continue }
+                out.children.append(node(child, depth: depth + 1))
+            }
+            path.remove(ObjectIdentifier(n))
             return out
         }
-        scene.roots = roots.map { node($0, depth: 0) }
+        scene.roots = roots.compactMap { budget > 0 ? node($0, depth: 0) : nil }
+        if truncated { scene.report.lost("node", message: "The node tree nests too deeply, repeats itself or is too large; part of it was not imported") }
         return scene
     }
 

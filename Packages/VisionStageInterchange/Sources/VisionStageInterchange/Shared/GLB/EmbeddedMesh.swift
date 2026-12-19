@@ -58,6 +58,28 @@ extension DeterministicID {
 }
 
 extension EmbeddedMeshBuilder {
+    /// Largest extent (metres, after conversion) of a mesh read from a file. Anything larger is
+    /// a broken or hostile file (vertices at ±3e38), not geometry: it would overflow every size,
+    /// bounds and grid computation after it, so the mesh is refused.
+    static let maximumExtent = 1e7
+
+    /// Why a built mesh cannot be used, or nil when it can: positions and offset must be finite
+    /// and the mesh no more than ``maximumExtent`` across.
+    static func implausibility(_ built: Built) -> String? {
+        let offset = built.offset
+        guard offset.x.isFinite, offset.y.isFinite, offset.z.isFinite else { return "its position is not a finite number" }
+        var lo = SIMD3<Double>(repeating: .infinity), hi = SIMD3<Double>(repeating: -.infinity)
+        for p in built.mesh.positions {
+            let d = SIMD3<Double>(p)
+            guard d.x.isFinite, d.y.isFinite, d.z.isFinite else { return "it has vertices that are not finite numbers" }
+            lo = simd_min(lo, d); hi = simd_max(hi, d)
+        }
+        guard !built.mesh.positions.isEmpty else { return nil }
+        let extent = simd_reduce_max(hi - lo)
+        guard extent <= maximumExtent else { return "it is more than \(Int(maximumExtent / 1000)) km across" }
+        return nil
+    }
+
     /// A ZIP entry's CRC-32 in hex, used as the content hash in mesh IDs and sources.
     static func contentHash(_ entry: ZipArchive.Entry) -> String { String(format: "%08x", entry.crc32) }
 }

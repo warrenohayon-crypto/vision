@@ -64,6 +64,41 @@ public enum VStageFormat {
     public static func isValidResourceName(_ name: String) -> Bool {
         !name.isEmpty && !name.contains("/") && !name.contains("\\") && !name.hasPrefix(".") && !name.contains("\0")
     }
+
+    /// Longest resource name (UTF-8 bytes) the writer stores: file systems refuse names over 255
+    /// bytes, and a name that cannot be written would make every save fail.
+    public static let maxResourceNameBytes = 255
+
+    /// A valid resource name short enough to write (see ``maxResourceNameBytes``).
+    public static func isStorableResourceName(_ name: String) -> Bool {
+        isValidResourceName(name) && name.utf8.count <= maxResourceNameBytes
+    }
+
+    /// The name a GDTF file is stored under in `gdtf/`, for its ``GDTFFixtureType/fileName``.
+    ///
+    /// In memory, GDTF bytes stay keyed by `fileName`, which is the file's MVR `GDTFSpec` and can be
+    /// anything a file wrote there (`fixtures/Robin MegaPointe.gdtf`, `..\\x`, a 300-character
+    /// name). The exporter needs that text back unchanged, and the fixture type's ID derives from it,
+    /// so the document keeps it; only the package file name is made safe, here, and
+    /// ``VStageReader`` maps it back through the document's fixture types.
+    ///
+    /// A name that is already storable is used as is, so every package written before this
+    /// existed reads the same. Any other name becomes its unsafe characters replaced by `_`,
+    /// leading dots dropped, shortened, plus `~` and the CRC-32 of the original text, so two specs
+    /// that differ only in the replaced characters (`a/x.gdtf`, `a\\x.gdtf`) still get different names.
+    public static func gdtfResourceName(forFileName fileName: String) -> String {
+        if isStorableResourceName(fileName) { return fileName }
+        var base = fileName.lowercased().hasSuffix(".gdtf") ? String(fileName.dropLast(5)) : fileName
+        base = String(base.map { $0 == "/" || $0 == "\\" || $0 == "\0" ? "_" : $0 })
+        while base.hasPrefix(".") { base.removeFirst() }
+        var short = ""
+        for c in base {
+            guard short.utf8.count + String(c).utf8.count <= 120 else { break }
+            short.append(c)
+        }
+        if short.isEmpty { short = "gdtf" }
+        return "\(short)~\(CRC32.hex(Data(fileName.utf8))).gdtf"
+    }
 }
 
 /// Everything a `.vstage` package holds: the document plus the files it references by name.
@@ -83,8 +118,14 @@ public struct VStagePackage: Sendable, Equatable {
 /// maps onto a directory `FileWrapper`; ``VStageWriter`` and ``VStageReader`` also put it on disk.
 public struct VStageFileContents: Sendable, Equatable {
     public var files: [String: Data]
+    /// Resources ``VStageWriter`` left out because their name cannot be stored (`textures/../x`,
+    /// or two GDTF specs that map to one file name), as `directory/name`. The rest of the package
+    /// is written; the app should tell the user these files were not saved.
+    public var skippedResources: [String]
 
-    public init(files: [String: Data] = [:]) { self.files = files }
+    public init(files: [String: Data] = [:], skippedResources: [String] = []) {
+        self.files = files; self.skippedResources = skippedResources
+    }
 
     public var sortedPaths: [String] { files.keys.sorted() }
     public var totalByteCount: Int { files.values.reduce(0) { $0 + $1.count } }

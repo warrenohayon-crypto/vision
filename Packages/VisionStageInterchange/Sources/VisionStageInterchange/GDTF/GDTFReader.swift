@@ -268,6 +268,10 @@ public struct GDTFReader: Sendable {
             var built = EmbeddedMeshBuilder.build(asset, key: ["gdtf", typeKey, "model", model.name], name: "\(model.name)",
                                                   fileName: entry.name, contentHash: EmbeddedMeshBuilder.contentHash(entry), conversion: conversion,
                                                   recentreThreshold: nil)
+            if let why = EmbeddedMeshBuilder.implausibility(built) {
+                report.lost("model", message: "Model “\(model.name)”: \(entry.name) was not imported: \(why).", source: fileName)
+                return nil
+            }
             built.mesh = Self.fit(built.mesh, offset: built.offset, to: SIMD3(model.length, model.width, model.height))
             built.offset = .zero
             report.converted("model", source: fileName)
@@ -285,7 +289,7 @@ public struct GDTFReader: Sendable {
         guard let b = m.bounds else { return m }
         let extent = SIMD3<Double>(b.max - b.min)
         var scale = SIMD3<Double>(repeating: 1)
-        for i in 0..<3 where size[i] > 0 && extent[i] > 1e-9 { scale[i] = size[i] / extent[i] }
+        for i in 0..<3 where size[i] > 0 && size[i] <= EmbeddedMeshBuilder.maximumExtent && extent[i] > 1e-9 { scale[i] = size[i] / extent[i] }
         guard scale != SIMD3(repeating: 1) else { return m }
         m.positions = m.positions.map { SIMD3<Float>(SIMD3<Double>($0) * scale) }
         if !m.normals.isEmpty {

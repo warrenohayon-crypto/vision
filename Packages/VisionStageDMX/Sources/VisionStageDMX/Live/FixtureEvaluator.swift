@@ -115,7 +115,7 @@ public enum FixtureEvaluator {
         guard let base = addresses[channel.dmxBreak], !channel.offsets.isEmpty else { return nil }
         var v = 0
         for offset in channel.offsets.prefix(4) {
-            guard let a = DMXAddress(absolute: base.absolute + offset - 1), let byte = levels(a.universe, a.address) else { return nil }
+            guard offset > Int.min, let a = base.advanced(by: offset - 1), let byte = levels(a.universe, a.address) else { return nil }
             v = v << 8 | Int(byte)
         }
         return v
