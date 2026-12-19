@@ -67,13 +67,15 @@ nonisolated final class StageFileDocument: ReferenceFileDocument, @unchecked Sen
         return StageFileDocument(package: VStagePackage(document: doc))
     }
 
-    /// A new document holding the demo rig (`SampleDocuments.festivalDemo()`), its names in the
-    /// language the UI runs in (CONTENT-01: English stage terms, French in French). The UI language
-    /// is the first of the app's localizations matching the user's languages, as `ReportText` reads it.
+    /// A new document holding the demo rig (`SampleDocuments.showcaseDemoPackage()`, DEMO-02: truss
+    /// grid on hoists, patched moving heads, deck, LED wall with its test pattern, line arrays,
+    /// looks and cues, presentation views, a sheet and power circuits), its names in the language
+    /// the UI runs in (CONTENT-01: English stage terms, French in French). The UI language is the
+    /// first of the app's localizations matching the user's languages, as `ReportText` reads it.
     static func demo(language: String = Bundle.main.preferredLocalizations.first ?? "en") throws -> StageFileDocument {
-        let document = try SampleDocuments.festivalDemo(createdAt: Date(),
-                                                        language: SampleLanguage(languageIdentifier: language))
-        return StageFileDocument(package: VStagePackage(document: document))
+        let package = try SampleDocuments.showcaseDemoPackage(createdAt: Date(),
+                                                              language: SampleLanguage(languageIdentifier: language))
+        return StageFileDocument(package: package)
     }
 
     // MARK: Reading

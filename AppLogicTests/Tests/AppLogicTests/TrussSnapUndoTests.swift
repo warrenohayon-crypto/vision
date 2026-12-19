@@ -1,4 +1,5 @@
 import Foundation
+import simd
 import Testing
 import VisionStageCore
 @testable import AppLogic
@@ -102,5 +103,49 @@ struct TrussSnapUndoTests {
                          settings: .viewport(radiansPerPoint: 0.0015))
         #expect(d.snap?.trussID == trussID)
         #expect(editor.store.document.node(fixtureID)?.parent == .node(trussID))
+    }
+
+    // MARK: Hoists (DEMO-02)
+
+    /// The rig plus a 1 t chain hoist on the floor.
+    func hoistRig() throws -> (doc: StageDocument, truss: NodeID, hoist: NodeID) {
+        var (doc, trussID, _) = try rig()
+        let product = try #require(ProductCatalog.bundled.product(id: "columbus-mckinnon-lodestar-1-t"))
+        let hoistID = try doc.add(product.makePlacedNode(name: "Hoist", position: SIMD3(-1, -3, 0), layerID: doc.layers[0].id))
+        return (doc, trussID, hoistID)
+    }
+
+    @Test func hoistSnapsOnTopOfTheTrussInOneUndoStep() throws {
+        let (doc, trussID, hoistID) = try hoistRig()
+        let (editor, undoManager) = makeEditor(doc)
+        let d = try drag(editor, undoManager, hoistID, through: [SIMD3(-1, -1, 4), SIMD3(-0.9, 0.05, 6.3)], settings: headset)
+        let snap = try #require(d.snap)
+        #expect(snap.trussID == trussID && snap.mounting == .pick)
+        let after = editor.store.document
+        #expect(after.node(hoistID)?.parent == .node(trussID))
+        // Hook on top of the 29 cm truss, centred across it, on the 25 cm grid.
+        let world = try #require(after.worldTransform(of: hoistID))
+        #expect(simd_distance(world.translation, SIMD3(-1, 0, 6.29)) < 1e-9)
+        #expect(editor.store.undoCount == 1 && undoManager.canUndo)
+        editor.undo()
+        #expect(editor.store.document == doc)
+        editor.redo()
+        #expect(editor.store.document == after)
+        // The rigging panel sees the hoist as the span's point.
+        let rigging = RiggingAnalysis(document: after)
+        #expect(rigging.point(hoistID)?.runIndex == 0)
+    }
+
+    @Test func cursorRayFindsTheTrussForAHoist() throws {
+        let (doc, trussID, hoistID) = try hoistRig()
+        let (editor, undoManager) = makeEditor(doc)
+        let camera = SIMD3<Double>(0, -15, 12)
+        let top = SIMD3<Double>(0.5, 0, 6.3)
+        let onPlane = camera + (0 - camera.z) / (top.z - camera.z) * (top - camera)
+        // The pinch starts at the hoist's origin, so the probe ray goes through the plane point.
+        let d = try drag(editor, undoManager, hoistID, through: [onPlane], rayOrigin: camera,
+                         settings: .viewport(radiansPerPoint: 0.0015))
+        #expect(d.snap?.trussID == trussID)
+        #expect(editor.store.document.node(hoistID)?.parent == .node(trussID))
     }
 }

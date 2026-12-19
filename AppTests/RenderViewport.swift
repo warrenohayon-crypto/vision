@@ -33,15 +33,16 @@ struct RenderViewport {
         let outDir = URL(filePath: args[1])
         try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
 
-        let document: StageDocument
+        let package: VStagePackage
         if args.count >= 3 {
             let result = try StageFileDocument.read(FileWrapper(url: URL(filePath: args[2])))
             check(result.problems.isEmpty, "opened \(URL(filePath: args[2]).lastPathComponent) without problems")
-            document = result.package.document
+            package = result.package
         } else {
-            document = try SampleDocuments.festivalDemo(createdAt: Date())
+            // The demo rig "New from Demo Rig" opens (DEMO-02), with its LED wall content.
+            package = try SampleDocuments.showcaseDemoPackage(createdAt: Date())
         }
-        let editor = StageEditor(document: document)
+        let editor = StageEditor(document: package.document, gdtfFiles: package.gdtfFiles, resources: package.textures)
         let objects = ViewportObjects()
         objects.attach(editor)
         await objects.rig.renderer.waitForPendingWork()
@@ -89,7 +90,9 @@ struct RenderViewport {
               "3D click picks the node under the pointer (\(direct) direct, \(occluded) behind a nearer object, \(wrong) wrong)")
 
         // Plan view.
-        let footprints = objects.planFootprints()
+        // The plan's object outlines (D2-01: convex hulls of each object's corners).
+        let footprints = objects.objectCorners().compactMap { PlanGeometry.footprint(id: $0.key, corners: $0.value) }
+            .sorted { $0.id.uuidString < $1.id.uuidString }
         check(footprints.count > 10, "plan has the visible objects (\(footprints.count) outlines)")
         guard let bounds = PlanGeometry.bounds(of: footprints) else { finish() }
         let transform = PlanViewTransform.fitting(min: bounds.min, max: bounds.max, in: size)
@@ -175,9 +178,18 @@ struct RenderViewport {
 
     static func renderPlan(document: StageDocument, footprints: [PlanFootprint], selected: NodeID?, transform: PlanViewTransform,
                            size: CGSize, to url: URL) throws {
+        // The app's plan is a Metal view (D2-01), which does not render offscreen here: draw the
+        // same outlines with a Canvas, the selection in orange.
         let view = Canvas { context, canvasSize in
-            PlanDrawing(transform: transform, size: canvasSize, document: document, footprints: footprints, selected: selected)
-                .draw(in: &context)
+            for f in footprints where f.outline.count >= 2 {
+                var path = Path()
+                for (i, p) in f.outline.enumerated() {
+                    let v = transform.viewPoint(p, in: canvasSize)
+                    if i == 0 { path.move(to: v) } else { path.addLine(to: v) }
+                }
+                path.closeSubpath()
+                context.stroke(path, with: .color(f.id == selected ? .orange : Color(white: 0.85)), lineWidth: f.id == selected ? 2 : 1)
+            }
         }
         .frame(width: size.width, height: size.height)
         .background(Color(white: 0.09))
@@ -185,17 +197,19 @@ struct RenderViewport {
         renderer.scale = 1
         guard let image = renderer.cgImage else { return check(false, "plan view renders") }
         let rep = NSBitmapImageRep(cgImage: image)
-        try rep.representation(using: .png, properties: [:])?.write(to: url)
+        try rep.representation(using: NSBitmapImageRep.FileType.png, properties: [:])?.write(to: url)
         // Count drawn (non-background, non-grid) pixels.
         var drawn = 0
         for y in stride(from: 0, to: image.height, by: 2) {
             for x in stride(from: 0, to: image.width, by: 2) {
-                guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { continue }
+                guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(NSColorSpace.deviceRGB) else { continue }
                 if max(c.redComponent, c.greenComponent, c.blueComponent) > 0.3 { drawn += 1 }
             }
         }
-        let share = Double(drawn) / Double((image.width / 2) * (image.height / 2))
-        check(share > 0.02, String(format: "plan view draws the outlines (%.1f%% of pixels)", share * 100))
+        let sampled: Int = (image.width / 2) * (image.height / 2)
+        let share: Double = Double(drawn) / Double(sampled)
+        // One-pixel outlines only (no fills), so a lower share than the pre-D2-01 drawing.
+        check(share > 0.004, String(format: "plan view draws the outlines (%.1f%% of pixels)", share * 100))
         print("wrote \(url.path())")
     }
 

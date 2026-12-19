@@ -3,7 +3,9 @@ import simd
 
 // Snapping a fixture onto a truss chord while it is dragged (card D5-01). Pure functions over a
 // prebuilt index, shared by the headset (a pinch point, or a ray at full size) and the Mac/iPad
-// viewport (a cursor ray). World space here is model space: metres, Z up.
+// viewport (a cursor ray). World space here is model space: metres, Z up. Rigging points (chain
+// hoists) snap the same way with the ``TrussMounting/pick`` mounting: hook on top of the span,
+// centred between its top chords, and they become the span's child too (DEMO-02).
 //
 //     // drag start (once):
 //     let index = TrussSnapIndex(document: doc, catalog: .bundled, excluding: Set(doc.subtreeIDs(of: fixtureID)))
@@ -27,19 +29,34 @@ public enum TrussMount: String, Sendable, Equatable, CaseIterable {
 /// How a fixture sits on a truss, by the F-07 rule (``StageItems/isFlown(_:world:catalog:)``):
 /// a hangable light fixture that is not upside down hangs under a bottom chord; anything else
 /// stands on a top chord, and a hangable fixture standing is turned 180° about its X axis.
+/// A rigging point (a chain hoist) is a ``pick``: its hook sits on top of the span, centred between
+/// the top chords (DEMO-02).
 public struct TrussMounting: Sendable, Equatable {
     public var mount: TrussMount
     /// The fixture's local Z points down (a hangable fixture standing, F-07).
     public var isFlipped: Bool
+    /// Slides on the span's top centre line (midway between its top chords, on top of them)
+    /// instead of on one chord: where a hoist picks a truss up. Only with ``TrussMount/standing``.
+    public var isCentred: Bool
 
-    public init(mount: TrussMount, isFlipped: Bool = false) {
-        self.mount = mount; self.isFlipped = isFlipped
+    public init(mount: TrussMount, isFlipped: Bool = false, isCentred: Bool = false) {
+        self.mount = mount; self.isFlipped = isFlipped; self.isCentred = isCentred && mount == .standing
     }
 
     public static let hung = TrussMounting(mount: .hung)
+    /// A rigging point: hook (the node's origin) on top of the span, centred, body above.
+    public static let pick = TrussMounting(mount: .standing, isCentred: true)
+
+    /// True for a node that picks a truss up: a `support` parametric node (a chain hoist, or a
+    /// generic rigging point) that is not a sling (catalog `spanset`), as ``RiggingAnalysis`` counts them.
+    public static func isRiggingPoint(_ node: StageNode, catalog: ProductCatalog) -> Bool {
+        guard let p = node.kind.parametric, p.typeID == .support else { return false }
+        return p.catalogProductID.flatMap { catalog.product(id: $0) }?.shape != .spanset
+    }
 
     /// The mounting a node keeps when it is snapped, from its world transform when the drag started.
     public static func of(_ node: StageNode, world: StageTransform, catalog: ProductCatalog) -> TrussMounting {
+        if isRiggingPoint(node, catalog: catalog) { return .pick }
         if StageItems.isFlown(node, world: world, catalog: catalog) { return .hung }
         var hangable = false
         if let f = node.kind.fixture {
@@ -176,6 +193,23 @@ public struct TrussSnapIndex: Sendable {
         }
 
         public func chords(for mount: TrussMount) -> [Int] { mount == .hung ? bottomChords : topChords }
+
+        /// The line a rigging point's hook slides on: the middle of the top chords' centre lines,
+        /// raised by the chord radius (on top of the truss, centred across it).
+        public var pickLine: (start: SIMD3<Double>, end: SIMD3<Double>) {
+            let top = topChords.isEmpty ? Array(chords.indices) : topChords
+            let n = Double(max(top.count, 1))
+            let a = top.reduce(SIMD3<Double>.zero) { $0 + chords[$1].start } / n
+            let b = top.reduce(SIMD3<Double>.zero) { $0 + chords[$1].end } / n
+            return (a + chordRadius * up, b + chordRadius * up)
+        }
+
+        /// The lines a node with `mounting` may slide on, as (chord index, line): the pick line
+        /// (reported as the first top chord) for a centred mounting, else each eligible chord's.
+        func mountLines(for mounting: TrussMounting) -> [(chord: Int, line: (start: SIMD3<Double>, end: SIMD3<Double>))] {
+            if mounting.isCentred { return [(topChords.first ?? 0, pickLine)] }
+            return chords(for: mounting.mount).map { ($0, mountLine(chord: $0, mount: mounting.mount)) }
+        }
     }
 
     /// Spans whose axis rises more steeply than this (sine of the angle to the horizontal) are skipped.
@@ -292,13 +326,13 @@ public enum TrussSnapper {
                             settings: TrussSnapSettings, current: TrussSnapResult? = nil) -> TrussSnapResult? {
         guard probe.isValid else { return nil }
         if let current, let span = index.span(for: current.trussID),
-           let m = measure(span, probe, mount: mounting.mount),
+           let m = measure(span, probe, mounting: mounting),
            m.distance <= tolerance(settings.releaseDistance, settings.releaseAngle, rayDistance: m.rayDistance) {
             return result(span, m, mounting: mounting, fixtureWorld: fixtureWorld, grid: settings.grid)
         }
         var best: (span: TrussSnapIndex.Span, m: Measure, ratio: Double)?
         for span in index.spans where mayReach(span, probe, settings) {
-            guard let m = measure(span, probe, mount: mounting.mount) else { continue }
+            guard let m = measure(span, probe, mounting: mounting) else { continue }
             let tol = tolerance(settings.captureDistance, settings.captureAngle, rayDistance: m.rayDistance)
             guard m.distance <= tol else { continue }
             let ratio = tol > 0 ? m.distance / tol : 0
@@ -360,10 +394,9 @@ public enum TrussSnapper {
     }
 
     /// The nearest eligible chord of `span` to the probe.
-    static func measure(_ span: TrussSnapIndex.Span, _ probe: SnapProbe, mount: TrussMount) -> Measure? {
+    static func measure(_ span: TrussSnapIndex.Span, _ probe: SnapProbe, mounting: TrussMounting) -> Measure? {
         var best: Measure?
-        for i in span.chords(for: mount) {
-            let line = span.mountLine(chord: i, mount: mount)
+        for (i, line) in span.mountLines(for: mounting) {
             let m: Measure
             switch probe {
             case let .point(p):
@@ -384,7 +417,7 @@ public enum TrussSnapper {
                        grid: AlongTrussGrid) -> TrussSnapResult {
         let length = span.section.length
         let along = grid.snap(m.t * length, section: span.section)
-        let line = span.mountLine(chord: m.chord, mount: mounting.mount)
+        let line = mounting.isCentred ? span.pickLine : span.mountLine(chord: m.chord, mount: mounting.mount)
         let point = line.start + (along / length) * (line.end - line.start)
 
         // Axes: X along the span (the way the fixture already faced), Z up (or down when flipped).
