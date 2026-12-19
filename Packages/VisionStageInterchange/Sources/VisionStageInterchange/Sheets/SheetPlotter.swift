@@ -72,6 +72,18 @@ public struct SheetPlotter: Sendable {
                              strings: strings)
     }
 
+    /// The display list of one projection with a viewport's visibility (for callers that cache
+    /// lists themselves, such as the app's sheet editor).
+    public func displayList(projection: PlanProjection, visibility: VisibilityOverrides = .none) -> PlanDisplayList {
+        PlanDisplayList.build(document.applyingVisibility(visibility), projection: projection,
+                              objectCorners: objectCorners, options: Self.paperOptions)
+    }
+
+    /// The equipment table of the document.
+    public func equipmentTable() -> EquipmentTable {
+        EquipmentTable(document: document, catalog: catalog, strings: strings)
+    }
+
     /// The page bounds (metres) of everything `projection` shows, for fitting a new viewport.
     public func modelBounds(projection: PlanProjection, visibility: VisibilityOverrides = .none) -> (min: SIMD2<Double>, max: SIMD2<Double>)? {
         PlanDisplayList.build(document.applyingVisibility(visibility), projection: projection,
@@ -154,6 +166,10 @@ public struct PreparedSheet: Sendable {
     public var titleBlock: ResolvedTitleBlock
     public var viewports: [PreparedViewport]
     public var strings: SheetStrings
+
+    public init(sheet: Sheet, titleBlock: ResolvedTitleBlock, viewports: [PreparedViewport], strings: SheetStrings) {
+        self.sheet = sheet; self.titleBlock = titleBlock; self.viewports = viewports; self.strings = strings
+    }
 }
 
 public struct PreparedViewport: Sendable {
@@ -162,6 +178,10 @@ public struct PreparedViewport: Sendable {
     public var list: PlanDisplayList?
     /// Equipment-table viewports.
     public var table: EquipmentTable?
+
+    public init(viewport: SheetViewport, list: PlanDisplayList?, table: EquipmentTable?) {
+        self.viewport = viewport; self.list = list; self.table = table
+    }
 }
 
 /// The equipment list (P1-01) as table rows for a sheet: products, fixture types without a

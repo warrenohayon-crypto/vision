@@ -35,6 +35,11 @@ nonisolated enum AppInterchange {
         // GLB, glTF, USDZ, OBJ (+MTL) and STL (I-07).
         MeshExporters.register(in: &registry, catalog: catalog)
         registry.registerReportExporters(catalog: catalog) // Equipment list and fixture schedule CSV (P1-01).
+        // PDF Sheets (D3-01): the document's sheets, product outlines as the 3D view draws them,
+        // labels in the app's language.
+        registry.register(PDFSheetExporter(products: RenderedProductGeometry(catalog: catalog),
+                                           strings: SheetStrings.forLanguage(Bundle.main.preferredLocalizations.first),
+                                           catalog: catalog))
         return registry
     }
 
