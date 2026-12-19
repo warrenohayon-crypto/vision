@@ -19,43 +19,53 @@ extension SampleDocuments {
     ///   fixtures whose Phase 0 colour differed from their class get it as their own `color`.
     /// - The stage deck, roof and FOH tent are locked, as in Phase 0.
     /// - An ID missing from `catalog` becomes a visible placeholder (a generic box named
-    ///   "Missing: <id>" in a red "Manquant" class) that keeps the ID, as P0-04 did.
+    ///   "Missing: <id>" in a red "Missing" class) that keeps the ID, as P0-04 did.
     ///
-    /// IDs are deterministic, so two builds are equal (with the same `createdAt`).
-    public static func festivalDemo(catalog: ProductCatalog = .bundled, createdAt: Date? = nil) throws -> StageDocument {
+    /// **Names** (CONTENT-01) use English stage terms by default: stage right/left (SR/SL, the
+    /// performer's view; French *jardin* is SR, *cour* is SL) for positions on and beside the stage,
+    /// house left/right for the PA (front-of-house convention), FOH for the control position.
+    /// `language: .french` gives the original French names (*jardin*/*cour*, *Façade* …) so the app
+    /// can create the demo in the language it runs in; it changes names and the title only, never
+    /// IDs, positions or anything else.
+    ///
+    /// IDs are deterministic, so two builds are equal (with the same `createdAt` and `language`).
+    public static func festivalDemo(catalog: ProductCatalog = .bundled, createdAt: Date? = nil,
+                                    language: SampleLanguage = .english) throws -> StageDocument {
+        let t = { (english: String) in FestivalDemoNames.name(english, in: language) }
         var ids = DeterministicIDs(prefix: 0xF08)
-        var doc = StageDocument(info: DocumentInfo(title: "Nouvel Événement", createdAt: createdAt),
+        var doc = StageDocument(info: DocumentInfo(title: t("New Event"), createdAt: createdAt),
                                 units: DocumentUnits(displayUnit: .meter, displayPrecision: 2))
 
-        let stageLayer = DesignLayer(id: ids.next(), name: "Scène")
-        let fohLayer = DesignLayer(id: ids.next(), name: "Façade")
+        let stageLayer = DesignLayer(id: ids.next(), name: t("Stage"))
+        let fohLayer = DesignLayer(id: ids.next(), name: t("FOH"))
         doc.layers = [stageLayer, fohLayer]
 
         func addClass(_ name: String, _ color: StageColor) -> StageClass {
-            let c = StageClass(id: ids.next(), name: name, color: color)
+            let c = StageClass(id: ids.next(), name: t(name), color: color)
             doc.classes.upsert(c)
             return c
         }
         let white = StageColor.white
         let structure = addClass("Structure", white)
-        let deck = addClass("Scène", FestivalDemoColor.blue.linear)
-        let video = addClass("Vidéo", FestivalDemoColor.purple.linear)
-        let audio = addClass("Son", white)
-        let lighting = addClass("Lumière", white)
-        let drums = addClass("Batterie", FestivalDemoColor.red.linear)
+        let deck = addClass("Staging", FestivalDemoColor.blue.linear)
+        let video = addClass("Video", FestivalDemoColor.purple.linear)
+        let audio = addClass("Audio", white)
+        let lighting = addClass("Lighting", white)
+        let drums = addClass("Drums", FestivalDemoColor.red.linear)
         let backline = addClass("Backline", white)
-        let sfx = addClass("Effets spéciaux", white)
-        let control = addClass("Régie", white)
-        let power = addClass("Énergie", white)
+        let sfx = addClass("SFX", white)
+        let control = addClass("Control", white)
+        let power = addClass("Power", white)
         var missingClass: StageClass?
 
         func put(_ productID: String, _ x: Double, _ y: Double, _ z: Double, rot: Double = 0, qty: Int = 1,
                  color: FestivalDemoColor? = nil, name: String, layer: DesignLayer = stageLayer,
                  cls: StageClass, locked: Bool = false) throws {
             let position = SIMD3(x, -z, y)
+            let name = t(name)
             guard let product = catalog.product(id: productID) else {
-                if missingClass == nil { missingClass = addClass("Manquant", FestivalDemoColor.red.linear) }
-                try doc.add(StageNode(id: ids.next(), name: "Missing: \(productID)",
+                if missingClass == nil { missingClass = addClass("Missing", FestivalDemoColor.red.linear) }
+                try doc.add(StageNode(id: ids.next(), name: FestivalDemoNames.missing(productID, in: language),
                                       kind: .parametric(ParametricObject(typeID: .product, catalogProductID: productID)),
                                       transform: StageTransform(translation: position, rotationAboutZDegrees: rot),
                                       layerID: layer.id, classID: missingClass!.id))
@@ -66,22 +76,22 @@ extension SampleDocuments {
                                                color: color?.cie))
         }
 
-        // Stage, roof and wings (stage front edge 3 m upstage of the origin, deck height 1.5 m).
-        try put("generique-scene-12-10-m-h150", 0, 0, -8, name: "Scène principale 12×10", cls: deck, locked: true)
-        try put("prolyte-st-roof-14-12-m", 0, 0, -8, name: "Toit de scène 14×12", cls: structure, locked: true)
-        try put("generique-escalier-h160-cm", -5.5, 0, -12.5, rot: 90, name: "Escalier jardin", cls: structure)
+        // Stage, roof and stairs (stage front edge 3 m upstage of the origin, deck height 1.5 m).
+        try put("generique-scene-12-10-m-h150", 0, 0, -8, name: "Main Stage 12×10", cls: deck, locked: true)
+        try put("prolyte-st-roof-14-12-m", 0, 0, -8, name: "Stage Roof 14×12", cls: structure, locked: true)
+        try put("generique-escalier-h160-cm", -5.5, 0, -12.5, rot: 90, name: "Stairs SR", cls: structure)
 
         // Video
-        try put("generique-mur-led-10-5-6-m", 0, 1.6, -12.6, name: "Mur LED lointain", cls: video)
-        try put("generique-ecran-led-lateral-3-5-m", -10.5, 2.5, -3.5, rot: 15, name: "IMAG jardin", cls: video)
-        try put("generique-ecran-led-lateral-3-5-m", 10.5, 2.5, -3.5, rot: -15, name: "IMAG cour", cls: video)
+        try put("generique-mur-led-10-5-6-m", 0, 1.6, -12.6, name: "Upstage LED Wall", cls: video)
+        try put("generique-ecran-led-lateral-3-5-m", -10.5, 2.5, -3.5, rot: 15, name: "IMAG SR", cls: video)
+        try put("generique-ecran-led-lateral-3-5-m", 10.5, 2.5, -3.5, rot: -15, name: "IMAG SL", cls: video)
 
         // PA
-        try put("l-acoustics-k2", -7.8, 8.4, -2.6, rot: 8, qty: 12, name: "K2 gauche ×12", cls: audio)
-        try put("l-acoustics-k2", 7.8, 8.4, -2.6, rot: -8, qty: 12, name: "K2 droite ×12", cls: audio)
+        try put("l-acoustics-k2", -7.8, 8.4, -2.6, rot: 8, qty: 12, name: "K2 Left ×12", cls: audio)
+        try put("l-acoustics-k2", 7.8, 8.4, -2.6, rot: -8, qty: 12, name: "K2 Right ×12", cls: audio)
         try put("l-acoustics-ks28", 0, 0, -2.4, qty: 6, name: "KS28 ×6", cls: audio)
-        try put("l-acoustics-kara-ii", -4, 0, -2.4, rot: 20, qty: 2, name: "Front-fill G", cls: audio)
-        try put("l-acoustics-kara-ii", 4, 0, -2.4, rot: -20, qty: 2, name: "Front-fill D", cls: audio)
+        try put("l-acoustics-kara-ii", -4, 0, -2.4, rot: 20, qty: 2, name: "Front Fill Left", cls: audio)
+        try put("l-acoustics-kara-ii", 4, 0, -2.4, rot: -20, qty: 2, name: "Front Fill Right", cls: audio)
 
         // Lighting: front truss (spots), mid truss (washes), upstage (beams), stage floor (bars).
         for (i, x) in [-5.0, -3.0, -1.0, 1.0, 3.0, 5.0].enumerated() {
@@ -92,37 +102,89 @@ extension SampleDocuments {
         for (i, x) in [-4.5, -1.5, 1.5, 4.5].enumerated() {
             try put("glp-impression-x4-bar-20", x, 1.5, -3.4, color: .orange, name: "X4 Bar \(i + 1)", cls: lighting)
         }
-        try put("chauvet-professional-strike-array-4", -6, 1.5, -3.4, color: .yellow, name: "Blinder G", cls: lighting)
-        try put("chauvet-professional-strike-array-4", 6, 1.5, -3.4, color: .yellow, name: "Blinder D", cls: lighting)
+        try put("chauvet-professional-strike-array-4", -6, 1.5, -3.4, color: .yellow, name: "Blinder SR", cls: lighting)
+        try put("chauvet-professional-strike-array-4", 6, 1.5, -3.4, color: .yellow, name: "Blinder SL", cls: lighting)
         try put("martin-atomic-3000-led", 0, 8.5, -5.2, name: "Atomic 3000 LED", cls: lighting)
         try put("look-solutions-unique-2-1", 5.5, 1.5, -12.5, name: "Hazer", cls: lighting)
 
         // Backline
-        try put("generique-rolling-riser-2-4-2-4-m-h40", 0, 1.5, -10, name: "Riser batterie", cls: drums)
-        try put("dw-collector-s-series-kit", 0, 1.9, -10.2, name: "Batterie", cls: drums)
-        try put("marshall-jcm800-stack", -3.5, 1.5, -11, name: "Ampli guitare", cls: backline)
-        try put("ampeg-svt-cl-8-10", 3.5, 1.5, -11, name: "Ampli basse", cls: backline)
-        try put("nord-stage-4-stand", 5, 1.5, -8.5, rot: -30, name: "Claviers", cls: backline)
-        try put("shure-sm58-pied", 0, 1.5, -5, name: "Micro chant", cls: audio)
+        try put("generique-rolling-riser-2-4-2-4-m-h40", 0, 1.5, -10, name: "Drum Riser", cls: drums)
+        try put("dw-collector-s-series-kit", 0, 1.9, -10.2, name: "Drum Kit", cls: drums)
+        try put("marshall-jcm800-stack", -3.5, 1.5, -11, name: "Guitar Amp", cls: backline)
+        try put("ampeg-svt-cl-8-10", 3.5, 1.5, -11, name: "Bass Amp", cls: backline)
+        try put("nord-stage-4-stand", 5, 1.5, -8.5, rot: -30, name: "Keys", cls: backline)
+        try put("shure-sm58-pied", 0, 1.5, -5, name: "Lead Vocal Mic", cls: audio)
         try put("d-b-audiotechnik-m4", -1.2, 1.5, -4, name: "Wedge 1", cls: audio)
         try put("d-b-audiotechnik-m4", 1.2, 1.5, -4, name: "Wedge 2", cls: audio)
 
         // SFX
-        try put("magicfx-sparkular", -5, 1.5, -3.6, name: "Sparkular G", cls: sfx)
-        try put("magicfx-sparkular", 5, 1.5, -3.6, name: "Sparkular D", cls: sfx)
-        try put("magicfx-co2-jet", -3, 1.5, -3.6, name: "CO2 G", cls: sfx)
-        try put("magicfx-co2-jet", 3, 1.5, -3.6, name: "CO2 D", cls: sfx)
+        try put("magicfx-sparkular", -5, 1.5, -3.6, name: "Sparkular SR", cls: sfx)
+        try put("magicfx-sparkular", 5, 1.5, -3.6, name: "Sparkular SL", cls: sfx)
+        try put("magicfx-co2-jet", -3, 1.5, -3.6, name: "CO2 SR", cls: sfx)
+        try put("magicfx-co2-jet", 3, 1.5, -3.6, name: "CO2 SL", cls: sfx)
 
         // FOH
-        try put("generique-regie-foh-3-3-m", 0, 0, 7, name: "Régie façade", layer: fohLayer, cls: structure, locked: true)
-        try put("digico-sd7-quantum", -0.8, 0, 7, name: "Console son", layer: fohLayer, cls: control)
-        try put("ma-lighting-grandma3-full-size", 0.9, 0, 7, name: "Console lumière", layer: fohLayer, cls: control)
-        try put("robert-juliat-cyrano-2500", -2.5, 0, 8, name: "Poursuite 1", layer: fohLayer, cls: lighting)
-        try put("robert-juliat-cyrano-2500", 2.5, 0, 8, name: "Poursuite 2", layer: fohLayer, cls: lighting)
-        try put("sony-hdc-3500", -4, 0, 6, name: "Caméra 1", layer: fohLayer, cls: control)
+        try put("generique-regie-foh-3-3-m", 0, 0, 7, name: "FOH Position", layer: fohLayer, cls: structure, locked: true)
+        try put("digico-sd7-quantum", -0.8, 0, 7, name: "Sound Console", layer: fohLayer, cls: control)
+        try put("ma-lighting-grandma3-full-size", 0.9, 0, 7, name: "Lighting Console", layer: fohLayer, cls: control)
+        try put("robert-juliat-cyrano-2500", -2.5, 0, 8, name: "Followspot 1", layer: fohLayer, cls: lighting)
+        try put("robert-juliat-cyrano-2500", 2.5, 0, 8, name: "Followspot 2", layer: fohLayer, cls: lighting)
+        try put("sony-hdc-3500", -4, 0, 6, name: "Camera 1", layer: fohLayer, cls: control)
         try put("generique-distro-powerlock-400-a", 9, 0, -12, name: "Distro 400 A", cls: power)
         return doc
     }
+}
+
+/// The language of a sample document's names (``SampleDocuments/festivalDemo(catalog:createdAt:language:)``).
+public enum SampleLanguage: String, Sendable, Hashable, CaseIterable {
+    case english = "en"
+    case french = "fr"
+
+    /// The sample language for a language identifier ("fr", "fr-CA", "en-GB" …): French for any
+    /// French, else English.
+    public init(languageIdentifier: String) {
+        self = Locale.Language(identifier: languageIdentifier).languageCode == .french ? .french : .english
+    }
+}
+
+/// The festival demo's names: English (the source, used in the builder) and French.
+enum FestivalDemoNames {
+    static func name(_ english: String, in language: SampleLanguage) -> String {
+        switch language {
+        case .english: english
+        case .french: french[english] ?? english
+        }
+    }
+
+    static func missing(_ productID: String, in language: SampleLanguage) -> String {
+        switch language {
+        case .english: "Missing: \(productID)"
+        case .french: "Manquant : \(productID)"
+        }
+    }
+
+    /// French for every English name that differs (product and fixture names such as "MegaPointe 1",
+    /// "KS28 ×6" or "Hazer" are the same in both).
+    static let french: [String: String] = [
+        "New Event": "Nouvel Événement",
+        // Layers
+        "Stage": "Scène", "FOH": "Façade",
+        // Classes
+        "Staging": "Scène", "Video": "Vidéo", "Audio": "Son", "Lighting": "Lumière", "Drums": "Batterie",
+        "SFX": "Effets spéciaux", "Control": "Régie", "Power": "Énergie", "Missing": "Manquant",
+        // Objects
+        "Main Stage 12×10": "Scène principale 12×10", "Stage Roof 14×12": "Toit de scène 14×12",
+        "Stairs SR": "Escalier jardin", "Upstage LED Wall": "Mur LED lointain",
+        "IMAG SR": "IMAG jardin", "IMAG SL": "IMAG cour",
+        "K2 Left ×12": "K2 gauche ×12", "K2 Right ×12": "K2 droite ×12",
+        "Front Fill Left": "Front-fill G", "Front Fill Right": "Front-fill D",
+        "Blinder SR": "Blinder G", "Blinder SL": "Blinder D",
+        "Drum Riser": "Riser batterie", "Drum Kit": "Batterie", "Guitar Amp": "Ampli guitare",
+        "Bass Amp": "Ampli basse", "Keys": "Claviers", "Lead Vocal Mic": "Micro chant",
+        "Sparkular SR": "Sparkular G", "Sparkular SL": "Sparkular D", "CO2 SR": "CO2 G", "CO2 SL": "CO2 D",
+        "FOH Position": "Régie façade", "Sound Console": "Console son", "Lighting Console": "Console lumière",
+        "Followspot 1": "Poursuite 1", "Followspot 2": "Poursuite 2", "Camera 1": "Caméra 1",
+    ]
 }
 
 extension CatalogProduct {

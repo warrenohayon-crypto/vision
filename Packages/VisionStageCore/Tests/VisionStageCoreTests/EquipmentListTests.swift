@@ -132,7 +132,7 @@ struct EquipmentListTests {
 
     @Test func hiddenItemsAreLeftOutUnlessAsked() throws {
         var doc = festival
-        let foh = try #require(doc.layers.firstIndex { $0.name == "Façade" })
+        let foh = try #require(doc.layers.firstIndex { $0.name == "FOH" })
         doc.layers[foh].isVisible = false
         let fohCount = doc.nodes.filter { $0.layerID == doc.layers[foh].id }.count
         #expect(fohCount == 6)
@@ -155,7 +155,7 @@ struct EquipmentListTests {
     }
 
     @Test func selectionListsTheSelectedNodesAndTheirDescendants() throws {
-        let k2 = try node(festival, "K2 gauche ×12")
+        let k2 = try node(festival, "K2 Left ×12")
         let one = EquipmentList(document: festival, selection: [k2.id])
         #expect(one.products.count == 1)
         #expect(one.totals.counts.quantity == 12 && one.totals.counts.flown == 12)

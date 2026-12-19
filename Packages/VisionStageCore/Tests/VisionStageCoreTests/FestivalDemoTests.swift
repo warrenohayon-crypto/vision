@@ -36,7 +36,7 @@ struct FestivalDemoTests {
 
     @Test func positionsAreConvertedToZUp() throws {
         // Phase 0 (x, y, z) = (-7.8, 8.4, -2.6), rotation 8° → model (-7.8, 2.6, 8.4), 8° about Z.
-        let k2 = try node("K2 gauche ×12")
+        let k2 = try node("K2 Left ×12")
         #expect(simd_distance(k2.transform.translation, SIMD3(-7.8, 2.6, 8.4)) < 1e-12)
         let x = k2.transform.matrix.columns.0
         #expect(abs(atan2(x.y, x.x) * 180 / .pi - 8) < 1e-9)
@@ -45,7 +45,7 @@ struct FestivalDemoTests {
         let ks28 = try node("KS28 ×6")
         #expect(ks28.kind.parametric?.parameters["quantity"] == .int(6))
         #expect(ks28.kind.parametric?.parameters["hung"] == nil)
-        let fill = try node("Front-fill G")
+        let fill = try node("Front Fill Left")
         #expect(fill.kind.parametric?.parameters["quantity"] == .int(2))
     }
 
@@ -55,21 +55,21 @@ struct FestivalDemoTests {
         #expect(up(try node("MegaPointe 1")) > 0.99)
         #expect(up(try node("Atomic 3000 LED")) > 0.99)
         #expect(up(try node("X4 Bar 1")) < -0.99)
-        #expect(up(try node("Blinder G")) < -0.99)
+        #expect(up(try node("Blinder SR")) < -0.99)
         // Non-hangable fixtures stand on their origin without a turn.
         #expect(up(try node("Hazer")) > 0.99)
-        #expect(up(try node("Poursuite 1")) > 0.99)
-        #expect(up(try node("Sparkular G")) > 0.99)
+        #expect(up(try node("Followspot 1")) > 0.99)
+        #expect(up(try node("Sparkular SR")) > 0.99)
     }
 
     @Test func locksColoursAndLayers() throws {
         let locked = Set(doc.nodes.filter(\.isLocked).map(\.name))
-        #expect(locked == ["Scène principale 12×10", "Toit de scène 14×12", "Régie façade"])
+        #expect(locked == ["Main Stage 12×10", "Stage Roof 14×12", "FOH Position"])
         #expect(try node("Aura XB 1").kind.fixture?.color != nil)
         #expect(try node("MegaPointe 1").kind.fixture?.color == nil)
-        let deckClass = try #require(doc.classes[try node("Scène principale 12×10").classID])
+        let deckClass = try #require(doc.classes[try node("Main Stage 12×10").classID])
         #expect(deckClass.color != nil && deckClass.color != .white)
-        #expect(doc.layer(try #require(try node("Console son").layerID))?.name == "Façade")
+        #expect(doc.layer(try #require(try node("Sound Console").layerID))?.name == "FOH")
     }
 
     @Test func missingProductBecomesAPlaceholder() throws {
@@ -79,7 +79,38 @@ struct FestivalDemoTests {
         let placeholders = d.nodes.filter { $0.name == "Missing: robe-megapointe" }
         #expect(placeholders.count == 6)
         #expect(placeholders.allSatisfy { $0.kind.parametric?.catalogProductID == "robe-megapointe" })
-        #expect(d.stageClass(named: "Manquant") != nil)
+        #expect(d.stageClass(named: "Missing") != nil)
+    }
+
+    /// CONTENT-01: the French demo is the same document with French names (the pre-CONTENT-01
+    /// names: jardin/cour, Façade …) and title. IDs, kinds, transforms, layers and classes match.
+    @Test func frenchNamesChangeOnlyNames() throws {
+        let fr = try SampleDocuments.festivalDemo(language: .french)
+        #expect(fr.validate() == [])
+        #expect(fr.info.title == "Nouvel Événement" && doc.info.title == "New Event")
+        #expect(fr.nodes.ids == doc.nodes.ids && fr.sceneRootIDs == doc.sceneRootIDs)
+        for n in doc.nodes {
+            var french = try #require(fr.nodes[n.id])
+            french.name = n.name
+            #expect(french == n)
+        }
+        #expect(fr.layers.map(\.id) == doc.layers.map(\.id))
+        #expect(fr.layers.map(\.name) == ["Scène", "Façade"] && doc.layers.map(\.name) == ["Stage", "FOH"])
+        #expect(Set(fr.classes.ids) == Set(doc.classes.ids))
+        let frNames = Set(fr.nodes.map(\.name))
+        for name in ["Escalier jardin", "IMAG jardin", "IMAG cour", "K2 gauche ×12", "Régie façade", "Poursuite 1", "MegaPointe 1"] {
+            #expect(frNames.contains(name), "\(name)")
+        }
+        // Every French name is used, and no English name is left untranslated by mistake.
+        let enNames = Set(doc.nodes.map(\.name)).union(doc.layers.map(\.name)).union(doc.classes.values.map(\.name))
+        #expect(Set(FestivalDemoNames.french.keys).subtracting(enNames).subtracting(["New Event", "Missing"]).isEmpty)
+        #expect(SampleLanguage(languageIdentifier: "fr-CA") == .french)
+        #expect(SampleLanguage(languageIdentifier: "en-GB") == .english && SampleLanguage(languageIdentifier: "de") == .english)
+
+        let trimmed = ProductCatalog(products: ProductCatalog.bundled.products.filter { $0.id != "robe-megapointe" })
+        let missing = try SampleDocuments.festivalDemo(catalog: trimmed, language: .french)
+        #expect(missing.stageClass(named: "Manquant") != nil)
+        #expect(missing.nodes.contains { $0.name == "Manquant : robe-megapointe" })
     }
 
     @Test func roundTripsThroughTheFileFormat() throws {

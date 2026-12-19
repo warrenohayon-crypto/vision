@@ -162,14 +162,14 @@ struct CSVExportTests {
     }
 
     @Test func selectionScopeAndHiddenOption() throws {
-        let k2 = try #require(festival.nodes.first { $0.name == "K2 gauche ×12" })
+        let k2 = try #require(festival.nodes.first { $0.name == "K2 Left ×12" })
         let (data, _) = EquipmentListCSVExporter.exportData(festival, scope: .nodes([k2.id]))
         let (_, rows) = try table(data)
         #expect(rows.filter { $0["Section"] == "Product" }.count == 1)
         #expect(rows.first { $0["Section"] == "Total" }?["Quantity"] == "12")
 
         var doc = festival
-        let foh = try #require(doc.layers.firstIndex { $0.name == "Façade" })
+        let foh = try #require(doc.layers.firstIndex { $0.name == "FOH" })
         doc.layers[foh].isVisible = false
         let visible = try table(EquipmentListCSVExporter.exportData(doc).0).rows
         let all = try table(EquipmentListCSVExporter.exportData(doc, options: ExportOptions(includeHidden: true)).0).rows
@@ -197,7 +197,7 @@ struct CSVExportTests {
         // Festival fixtures: catalog types, not patched, names with accents survive.
         let (festivalData, festivalReport) = FixtureScheduleCSVExporter.exportData(festival)
         let festivalRows = try table(festivalData).rows
-        #expect(festivalRows.contains { $0["Name"] == "Poursuite 1" && $0["Layer"] == "Façade" && $0["Class"] == "Lumière" })
+        #expect(festivalRows.contains { $0["Name"] == "Followspot 1" && $0["Layer"] == "FOH" && $0["Class"] == "Lighting" })
         #expect(festivalRows.allSatisfy { $0["Universe"] == "" && $0["Type"] != "" })
         #expect(festivalReport.notes.contains { $0.text.contains("not patched") })
     }
