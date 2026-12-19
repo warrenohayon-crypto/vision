@@ -2,7 +2,8 @@
 //  NodeDrag.swift
 //  VisionStage
 //
-//  One 3D drag of a node (P0-09), with truss snapping for fixtures (D5-01): what the drag knew
+//  One 3D drag of a node (P0-09), with truss snapping for fixtures (D5-01) and rigging points
+//  (chain hoists, DEMO-02: hook on top of the span, centred): what the drag knew
 //  when it started, where each sample puts the node, and the command that settles the node's
 //  parent when it ends. UI-free, so the headset's and the Mac/iPad viewport's drags (both in
 //  `SpaceRig`) can be checked on a Mac.
@@ -27,8 +28,8 @@ nonisolated struct NodeDrag {
     let parentFrame: StageTransform
     /// The node's world transform when the drag started.
     let startWorld: StageTransform
-    /// The truss spans a dragged fixture can snap to, built once (nil for other nodes, or when
-    /// there is no span).
+    /// The truss spans a dragged fixture or rigging point can snap to, built once (nil for other
+    /// nodes, or when there is no span).
     let trussIndex: TrussSnapIndex?
     let mounting: TrussMounting
     /// The transform last sent to the store.
@@ -56,7 +57,7 @@ nonisolated struct NodeDrag {
         last = node.transform
         mounting = TrussMounting.of(node, world: startWorld, catalog: catalog)
         var index: TrussSnapIndex?
-        if node.kind.fixture != nil {
+        if node.kind.fixture != nil || TrussMounting.isRiggingPoint(node, catalog: catalog) {
             let spans = TrussSnapIndex(document: doc, catalog: catalog, excluding: Set(doc.subtreeIDs(of: id)))
             if spans.count > 0 { index = spans }
         }

@@ -371,6 +371,74 @@ struct TrussSnappingTests {
         #expect(store.document == snapped)
     }
 
+    // MARK: Rigging points (DEMO-02)
+
+    private func hoist(_ name: String = "Hoist", productID: String = "columbus-mckinnon-lodestar-1-t",
+                       at t: StageTransform = .identity, layer: LayerID?) -> StageNode {
+        let product = catalog.product(id: productID)!
+        return product.makePlacedNode(name: name, position: t.translation, layerID: layer)
+    }
+
+    @Test func hoistsPickTheSpanOnTopCentred() throws {
+        var index = TrussSnapIndex()
+        index.add(nodeID: NodeID(), world: StageTransform(translation: P(0, 0, 8)), section: f34)
+        // Every hoist is a pick, whatever its height (a placed hoist above 2.5 m is `hung`); a sling is not.
+        let high = hoist(at: StageTransform(translation: P(0, 0, 9)), layer: nil)
+        #expect(high.kind.parametric?.parameters["hung"]?.boolValue == true)
+        #expect(TrussMounting.of(high, world: high.transform, catalog: catalog) == .pick)
+        #expect(TrussMounting.isRiggingPoint(high, catalog: catalog))
+        let sling = try #require(catalog.products.first { $0.shape == .spanset })
+        #expect(!TrussMounting.isRiggingPoint(sling.makePlacedNode(position: .zero, layerID: nil), catalog: catalog))
+        #expect(!TrussMounting.isRiggingPoint(fixture(layer: nil), catalog: catalog))
+
+        // Probing near the +Y top chord still lands on the centre line, on top of the truss.
+        let snap = try #require(TrussSnapper.snap(.point(P(1.1, 0.1, 8.4)), in: index, mounting: .pick,
+                                                  fixtureWorld: .identity, settings: settings()))
+        #expect(near(snap.point, P(1, 0, 8.29)))                  // grid 2.5 m from the start end; top of the chords
+        #expect(axis(snap.worldTransform, 2).z > 0.999)            // upright: body above the hook
+        #expect(near(snap.lineStart, P(-1.5, 0, 8.29)) && near(snap.lineEnd, P(1.5, 0, 8.29)))
+        // Far from the truss: no snap.
+        #expect(TrussSnapper.snap(.point(P(1, 3, 8.4)), in: index, mounting: .pick, fixtureWorld: .identity, settings: settings()) == nil)
+        // A triangle truss has one top chord: the hook sits on it.
+        var tri = TrussSnapIndex()
+        let section = TrussSection(kind: .triangle, length: 2, size: 0.3)
+        tri.add(nodeID: NodeID(), world: StageTransform(translation: P(0, 0, 5)), section: section)
+        let apex = try #require(section.chordOffsets.max { $0.y < $1.y })
+        let triSnap = try #require(TrussSnapper.snap(.point(P(0, 0, 5.4)), in: tri, mounting: .pick, fixtureWorld: .identity,
+                                                     settings: settings()))
+        #expect(near(triSnap.point, P(0, apex.x, 5 + apex.y + section.chordRadius)))
+    }
+
+    @MainActor
+    @Test func hoistSnapReparentsUnderTheSpanInOneUndoStepAndCarriesTheLoad() throws {
+        let (doc0, t, f) = try rig()
+        var doc = doc0
+        let h1 = try doc.add(hoist("Hoist 1", at: StageTransform(translation: P(-3, -4, 0)), layer: doc.layers[0].id))
+        let h2 = try doc.add(hoist("Hoist 2", at: StageTransform(translation: P(3, -4, 0)), layer: doc.layers[0].id))
+        let store = DocumentStore(document: doc)
+        // Span at 8.5 m world (layer elevation 0.5): its top is at 8.79.
+        let s1 = try #require(try drag(store, h1, through: [P(-2, -2, 6), P(-1.4, 0.05, 8.85)], settings: settings()))
+        #expect(store.undoCount == 1)
+        #expect(store.document.node(h1)?.parent == .node(t))
+        #expect(near(store.document.worldTransform(of: h1)!.translation, P(-1.5, 0, 8.79), 1e-9))
+        #expect(near(s1.point, P(-1.5, 0, 8.79), 1e-9))
+        try store.undo()
+        #expect(store.document == doc)
+        try store.redo()
+        _ = try #require(try drag(store, h2, through: [P(1.6, -0.1, 8.9)], settings: settings()))
+        // The fixture hangs under the span too: the two hoists share its weight.
+        _ = try #require(try drag(store, f, through: [P(0.1, 0.1, 8.45)], settings: settings()))
+        let rigging = RiggingAnalysis(document: store.document, catalog: catalog)
+        #expect(rigging.runs.count == 1 && rigging.runs[0].pointIDs.count == 2)
+        // The sample span has no catalog weight, so the fixture is the whole load, split evenly.
+        let spot = try #require(catalog.products.first { $0.shape == .movingHead })
+        #expect(near(rigging.runs[0].attachedWeight, spot.weight, 1e-9))
+        #expect(rigging.points.allSatisfy { near($0.continuousLoad, spot.weight / 2, 1e-6) && $0.status.severity != .red })
+        // Dragged off: back to the top of the scene, where it was dropped.
+        _ = try drag(store, h1, through: [P(-1.5, 0, 8.79), P(-1.5, -3, 8.79)], settings: settings())
+        #expect(store.document.node(h1)?.parent == .scene)
+    }
+
     @Test func fixturesInOrdinaryGroupsStayThere() throws {
         var (doc, layer) = makeEmptyDoc()
         let g = try doc.add(group("Floor", layer: layer))
