@@ -65,4 +65,32 @@ struct UnitsSnappingPublicAPITests {
         #expect(SnapGrid(spacing: 1).nearestNode(to: SIMD3(0.6, 0.4, 0)) == SIMD3(1, 0, 0))
         #expect(SnapMath.closestPointOnSegment(SIMD3(1, 1, 0), .zero, SIMD3(2, 0, 0)).point == SIMD3(1, 0, 0))
     }
+
+    /// D5-01: what the 3D drag uses to snap a fixture to a truss, with the public API only.
+    @MainActor
+    @Test func trussSnappingWithPublicAPIOnly() throws {
+        var doc = StageDocument()
+        let layer = DesignLayer(name: "Rigging")
+        doc.layers = [layer]
+        let trussID = try doc.add(StageNode(name: "Truss", kind: .parametric(ParametricObject(typeID: .truss, parameters: [
+            "length": .length(3), "profile": .string("F34"),
+        ])), transform: StageTransform(translation: SIMD3(0, 0, 6)), layerID: layer.id))
+        let fixtureID = try doc.add(StageNode(name: "Spot", kind: .fixture(FixtureData()), layerID: layer.id))
+        let world = try #require(doc.parentFrame(of: fixtureID)) * doc.node(fixtureID)!.transform
+        let index = TrussSnapIndex(document: doc, catalog: .bundled, excluding: Set(doc.subtreeIDs(of: fixtureID)))
+        #expect(index.count == 1 && index.span(for: trussID)?.section.kind == .box)
+        let mounting = TrussMounting.of(doc.node(fixtureID)!, world: world, catalog: .bundled)
+        #expect(mounting.mount == .hung)
+        let snap = try #require(TrussSnapper.snap(.point(SIMD3(0.1, 0, 5.9)), in: index, mounting: mounting, fixtureWorld: world,
+                                                  settings: .headset(displayScale: 1.0 / 20, grid: .lacing)))
+        #expect(snap.trussID == trussID && snap.point.z == 6 && snap.lineStart != snap.lineEnd)
+        let store = DocumentStore(document: doc)
+        let settle = try #require(TrussSnapper.settleCommand(for: fixtureID, snap: snap, in: doc))
+        try store.apply(settle)
+        #expect(store.document.node(fixtureID)?.parent == .node(trussID))
+        #expect(TrussSection(kind: .ladder, length: 2, size: 0.3).chordOffsets.count == 2)
+        #expect(TrussSection.profileSize(named: "f44") == 0.39)
+        #expect(AlongTrussGrid.step(0.5).snap(0.7, section: TrussSection(kind: .box, length: 2, size: 0.29)) == 0.5)
+        #expect(TrussSnapSettings.viewport(radiansPerPoint: 0.001).captureDistance == TrussSnapSettings.minimumCapture)
+    }
 }
