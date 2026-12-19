@@ -44,11 +44,13 @@ struct ContentView: View {
                 // view itself, visionOS doesn't show it at all.
                 .toolbar { toolbarContent }
                 .importExport(editor: editor)
+                .patchSheet(editor: editor)
             #else
             // Mac and iPad: the 3D and plan views, with the inspector beside them (F-09).
             StageWorkspaceView(editor: editor)
                 .toolbar { toolbarContent }
                 .importExport(editor: editor)
+                .patchSheet(editor: editor)
             #endif
         }
         .sheet(isPresented: $showAddSheet) {
@@ -702,6 +704,7 @@ struct FixturePatchSection: View {
             if let mode = fixture.modeName {
                 LabeledContent("Mode", value: mode)
             }
+            PatchInspectorIssues(nodeID: id)
         }
     }
 
