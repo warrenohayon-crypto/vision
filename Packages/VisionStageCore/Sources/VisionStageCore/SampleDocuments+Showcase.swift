@@ -177,8 +177,9 @@ extension SampleDocuments {
                                 layer: riggingLayer, cls: rigging)
             let box = LineArrayCatalog.box(id: "l-acoustics-k2", catalog: catalog) ?? LineArrayCatalog.fallbackBox
             let frame = LineArrayCatalog.frame(id: "l-acoustics-k2-bump", catalog: catalog) ?? LineArrayCatalog.genericFrame
+            // Aimed at the mix position (the plan's aim line ends near FOH, inside the sheet's crop).
             let array = LineArrayParameters(box: box, count: 12, frame: frame, trimHeight: hoistZ - 0.1, siteAngle: 2,
-                                            coverageDistance: 40, showsCoverage: false)
+                                            coverageDistance: 13.5, showsCoverage: false)
             try doc.add(StageNode(id: ids.next(), name: t("K2 \(side) ×12"), kind: .parametric(array.parametricObject),
                                   // Local to the hoist: origin on the floor under it, turned towards the centre.
                                   transform: StageTransform(translation: SIMD3(0, 0, -hoistZ), rotationAboutZDegrees: rot),
@@ -267,9 +268,9 @@ extension SampleDocuments {
 
         // MARK: Sheet (D3-01): A3 landscape, 1:100 top plan beside the equipment table.
         let plan = SheetViewport(id: ids.next(), name: t("Top Plan"), content: .drawing, projection: .top, scale: 100,
-                                 cropMin: SIMD2(-10.5, -15), cropMax: SIMD2(10.5, 8.6), paperCenter: SIMD2(117, 165))
+                                 cropMin: SIMD2(-10.5, -14.8), cropMax: SIMD2(10.5, 8.4), paperCenter: SIMD2(120, 170))
         let table = SheetViewport(id: ids.next(), name: t("Equipment"), content: .equipmentTable,
-                                  paperCenter: SIMD2(320, 165), tableSize: SIMD2(170, 236))
+                                  paperCenter: SIMD2(320, 163), tableSize: SIMD2(170, 220))
         doc.sheets = SheetSet(sheets: [
             Sheet(id: ids.next(), number: "A-101", title: t("Top Plan & Equipment"), revision: "A",
                   paper: .iso(.a3), orientation: .landscape, viewports: [plan, table]),

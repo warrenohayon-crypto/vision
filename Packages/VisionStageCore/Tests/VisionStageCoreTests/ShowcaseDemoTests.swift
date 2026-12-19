@@ -120,6 +120,8 @@ struct ShowcaseDemoTests {
         }
         let plan = sheet.viewports[0].paperRect, table = sheet.viewports[1].paperRect
         #expect(plan.origin.x + plan.size.x <= table.origin.x)
+        // Room under the plan for its label and scale bar, above the title block.
+        #expect(plan.origin.y >= area.origin.y + 8)
 
         let power = PowerAnalysis(document: doc, catalog: catalog)
         #expect(power.issues == [])
