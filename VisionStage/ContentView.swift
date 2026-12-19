@@ -641,6 +641,8 @@ struct NodeInspectorView: View {
                 FixturePatchSection(editor: editor, id: id, fixture: fixture)
             }
             if node.kind.parametric?.typeID == .deck { DeckInspectorSection(editor: editor, id: id) }
+            if node.kind.parametric?.typeID == .videoScreen { LEDWallInspectorSection(editor: editor, id: id) }
+            if node.kind.parametric?.typeID == .product { LineArrayInspectorSection(editor: editor, id: id) }
             ModelingInspectorSection(editor: editor, id: id)
 
             Section {

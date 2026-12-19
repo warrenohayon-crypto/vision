@@ -246,6 +246,15 @@ nonisolated enum ReportFrench {
          "$1 élément(s) sans poids connu : les totaux de poids sont des estimations."),
         (#"The schedule is empty: no fixtures in the exported scope\."#, "Le tableau est vide : aucun appareil dans la sélection exportée."),
         (#"(\d+) fixture\(s\) are not patched\."#, "$1 appareil(s) non patché(s)."),
+
+        // LED pixel map PNG (D1-02).
+        (#"“(.+)”: (\d+) × (\d+) pixels, (\d+) × (\d+) cabinets, from y = (\d+)\."#,
+         "« $1 » : $2 × $3 pixels, $4 × $5 dalles, à partir de y = $6."),
+        (#"There is no parametric LED wall to map in the exported scope\."#,
+         "Aucun mur LED paramétrique à cartographier dans la sélection exportée."),
+        (#"The pixel map would be (\d+) × (\d+) pixels, larger than this export allows\."#,
+         "La carte de pixels ferait $1 × $2 pixels, plus que ce que cet export permet."),
+        (#"The pixel map could not be encoded\."#, "La carte de pixels n’a pas pu être encodée."),
     ]
 
     private static let rules: [Rule] = table.map { pattern, template in

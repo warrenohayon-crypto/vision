@@ -88,6 +88,8 @@ final class SpaceRig {
     func attach(_ editor: StageEditor) {
         detach()
         self.editor = editor
+        // LED wall content (D1-02) comes from the editor's package resources.
+        renderer.setResourceProvider { [weak editor] name in editor?.resourceURL(name) }
         observers.append(renderer.attach(to: editor.store))
         // Registered after the renderer's, so it runs after the entities are updated.
         observers.append(editor.store.addChangeObserver { [weak self] _ in self?.refreshSelection() })

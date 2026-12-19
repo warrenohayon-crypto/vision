@@ -196,7 +196,7 @@ nonisolated enum ImportPipeline {
         case let .malformed(file, reason):
             return String(localized: "“\(file)” is damaged or isn’t a valid file: \(reason)")
         case .unsupported(let what):
-            return String(localized: "Not supported: \(what)")
+            return String(localized: "Not supported: \(ReportText.localized(what))")
         }
     }
 }

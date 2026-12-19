@@ -58,7 +58,7 @@ enum ParametricShapes {
 
     /// A mesh for the content faces (model space, Z up) with texture coordinates: u along the face,
     /// v up. Built separately from the product mesh so it can carry an image or video material.
-    static func contentMesh(_ faces: [ParametricModel.ContentFace]) -> MeshResource? {
+    @MainActor static func contentMesh(_ faces: [ParametricModel.ContentFace]) -> MeshResource? {
         guard !faces.isEmpty else { return nil }
         var positions: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = [], uvs: [SIMD2<Float>] = [], indices: [UInt32] = []
         for face in faces where face.corners.count == 4 {

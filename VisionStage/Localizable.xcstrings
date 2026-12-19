@@ -86,6 +86,16 @@
         }
       }
     },
+    "%@ × %@ px" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ × %2$@ px"
+          }
+        }
+      }
+    },
     "%@, %@, %@ m: the file lands in the same place even if it has changed." : {
       "localizations" : {
         "en" : {
@@ -1060,6 +1070,26 @@
         }
       }
     },
+    "%lld × %@ %lld mm, %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld × %2$@ %3$lld mm, %4$@"
+          }
+        }
+      }
+    },
+    "%lld × %@, %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld × %2$@, %3$@"
+          }
+        }
+      }
+    },
     "%lld × %@, legs %lld cm" : {
       "localizations" : {
         "en" : {
@@ -1543,6 +1573,26 @@
         }
       }
     },
+    "Aim Distance" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance de visée"
+          }
+        }
+      }
+    },
+    "Aims %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vise %@"
+          }
+        }
+      }
+    },
     "Aligned" : {
       "comment" : "Dimension orientation.",
       "localizations" : {
@@ -1737,6 +1787,26 @@
         }
       }
     },
+    "Array Length" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Longueur de la ligne"
+          }
+        }
+      }
+    },
+    "Array Summary" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Résumé de la ligne"
+          }
+        }
+      }
+    },
     "Art-Net" : {
       "localizations" : {
         "fr" : {
@@ -1784,6 +1854,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Selon le fichier"
+          }
+        }
+      }
+    },
+    "Aspect Ratio" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Format d’image"
           }
         }
       }
@@ -2015,12 +2095,52 @@
         }
       }
     },
+    "Bottom Box Angle" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angle de l’enceinte du bas"
+          }
+        }
+      }
+    },
+    "Bottom Box Height" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hauteur de l’enceinte du bas"
+          }
+        }
+      }
+    },
     "Bottom Face" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Face inférieure"
+          }
+        }
+      }
+    },
+    "Bottom Height" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hauteur du bas"
+          }
+        }
+      }
+    },
+    "Box %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enceinte %lld"
           }
         }
       }
@@ -2042,6 +2162,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Truss carré"
+          }
+        }
+      }
+    },
+    "Boxes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enceintes"
           }
         }
       }
@@ -2126,6 +2256,26 @@
         }
       }
     },
+    "Builds this hang as an array of the same boxes, with a frame, splays, trim height and a coverage preview you can edit." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconstruit ce montage en ligne des mêmes enceintes, avec un bumper, des angles, une hauteur d’accroche et un aperçu de couverture modifiables."
+          }
+        }
+      }
+    },
+    "Builds this screen from cabinets of about the same size, with a grid, curve and mounting you can edit." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconstruit cet écran avec des dalles de taille voisine, avec une grille, une courbure et un montage modifiables."
+          }
+        }
+      }
+    },
     "Bumpers" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -2154,6 +2304,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "CO2 & Jets"
+          }
+        }
+      }
+    },
+    "Cabinets" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dalles"
           }
         }
       }
@@ -2465,6 +2625,16 @@
         }
       }
     },
+    "Choose Image or Video…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir une image ou une vidéo…"
+          }
+        }
+      }
+    },
     "Circle" : {
       "comment" : "Drafting tool.",
       "localizations" : {
@@ -2641,12 +2811,32 @@
         }
       }
     },
+    "Columns" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colonnes"
+          }
+        }
+      }
+    },
     "Computing the solid…" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Calcul du solide…"
+          }
+        }
+      }
+    },
+    "Concave, radius %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Concave, rayon %@"
           }
         }
       }
@@ -2724,6 +2914,16 @@
         }
       }
     },
+    "Convex, radius %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convexe, rayon %@"
+          }
+        }
+      }
+    },
     "Corners & Cubes" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -2775,6 +2975,16 @@
         }
       }
     },
+    "Could not read the file: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le fichier : %@"
+          }
+        }
+      }
+    },
     "Couldn’t open the 3D view. Try again." : {
       "comment" : "visionOS or iPad only, so a Mac build doesn't extract it.",
       "extractionState" : "manual",
@@ -2783,6 +2993,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible d’ouvrir la vue 3D. Réessayez."
+          }
+        }
+      }
+    },
+    "Coverage Distance" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Distance de couverture"
+          }
+        }
+      }
+    },
+    "Coverage Preview" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aperçu de couverture"
           }
         }
       }
@@ -2813,6 +3043,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En cours : %@"
+          }
+        }
+      }
+    },
+    "Curve Between Columns" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angle entre colonnes"
           }
         }
       }
@@ -3302,6 +3542,16 @@
         }
       }
     },
+    "Each box’s angle to the one above it (the top box: to the frame). Positive angles point down." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angle de chaque enceinte par rapport à celle du dessus (celle du haut : par rapport au bumper). Les angles positifs pointent vers le bas."
+          }
+        }
+      }
+    },
     "Edge" : {
       "localizations" : {
         "fr" : {
@@ -3365,6 +3615,16 @@
         }
       }
     },
+    "Edit LED Wall" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le mur LED"
+          }
+        }
+      }
+    },
     "Edit Layer" : {
       "comment" : "Undo action name: a design layer was changed.",
       "localizations" : {
@@ -3372,6 +3632,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modifier le calque"
+          }
+        }
+      }
+    },
+    "Edit Line Array" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la ligne source"
           }
         }
       }
@@ -3675,6 +3945,16 @@
         }
       }
     },
+    "Face Size" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taille de l’image"
+          }
+        }
+      }
+    },
     "Fade" : {
       "localizations" : {
         "fr" : {
@@ -3970,6 +4250,16 @@
         }
       }
     },
+    "From %@ to %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De %1$@ à %2$@"
+          }
+        }
+      }
+    },
     "From the fixture’s GDTF mode." : {
       "localizations" : {
         "fr" : {
@@ -4124,6 +4414,16 @@
         }
       }
     },
+    "Generic %lld × %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Générique %1$lld × %2$lld"
+          }
+        }
+      }
+    },
     "Geometry" : {
       "localizations" : {
         "fr" : {
@@ -4155,6 +4455,16 @@
         }
       }
     },
+    "Ground Stacked" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posé au sol"
+          }
+        }
+      }
+    },
     "Ground Support" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -4162,6 +4472,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ground support"
+          }
+        }
+      }
+    },
+    "Ground Support Bar" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barre de pied au sol"
           }
         }
       }
@@ -4243,6 +4563,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Brume"
+          }
+        }
+      }
+    },
+    "Header Bar" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barre d’accroche"
           }
         }
       }
@@ -4733,6 +5063,16 @@
         }
       }
     },
+    "LED Wall" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mur LED"
+          }
+        }
+      }
+    },
     "LED Walls" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -4740,6 +5080,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Murs LED"
+          }
+        }
+      }
+    },
+    "LED Wall…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mur LED…"
           }
         }
       }
@@ -4955,6 +5305,16 @@
         }
       }
     },
+    "Line Array…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligne source…"
+          }
+        }
+      }
+    },
     "Line: click the end, or type a length." : {
       "localizations" : {
         "fr" : {
@@ -4971,6 +5331,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ligne : cliquez sur le début."
+          }
+        }
+      }
+    },
+    "Listening Height" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hauteur d’écoute"
           }
         }
       }
@@ -5146,6 +5516,26 @@
         }
       }
     },
+    "Make LED Wall" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir en mur LED"
+          }
+        }
+      }
+    },
+    "Make Line Array" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convertir en ligne source"
+          }
+        }
+      }
+    },
     "Make Parametric Deck" : {
       "localizations" : {
         "fr" : {
@@ -5162,6 +5552,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Matériaux"
+          }
+        }
+      }
+    },
+    "Max Power" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puissance max."
+          }
+        }
+      }
+    },
+    "Max Power (W)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puissance max. (W)"
           }
         }
       }
@@ -5520,6 +5930,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun projecteur"
+          }
+        }
+      }
+    },
+    "No Frame" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans bumper"
           }
         }
       }
@@ -6187,6 +6607,26 @@
         }
       }
     },
+    "Pixel Pitch" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de pixel"
+          }
+        }
+      }
+    },
+    "Pixel Pitch (mm)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de pixel (mm)"
+          }
+        }
+      }
+    },
     "Placement" : {
       "localizations" : {
         "fr" : {
@@ -6553,6 +6993,16 @@
         }
       }
     },
+    "Rear Brace" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jambe de force arrière"
+          }
+        }
+      }
+    },
     "Recall" : {
       "localizations" : {
         "fr" : {
@@ -6663,6 +7113,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Libérer les opérandes"
+          }
+        }
+      }
+    },
+    "Remove Content" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer le contenu"
+          }
+        }
+      }
+    },
+    "Remove LED Content" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer le contenu LED"
           }
         }
       }
@@ -6833,6 +7303,16 @@
         }
       }
     },
+    "Replace…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer…"
+          }
+        }
+      }
+    },
     "Resolution" : {
       "localizations" : {
         "fr" : {
@@ -6849,6 +7329,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Levage & Rigging"
+          }
+        }
+      }
+    },
+    "Rigging weights and typical power are planning estimates: check the manufacturer’s data." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les poids d’accroche et la puissance typique sont des estimations : vérifiez les données du fabricant."
           }
         }
       }
@@ -6890,6 +7380,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pieds ronds"
+          }
+        }
+      }
+    },
+    "Rows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rangées"
           }
         }
       }
@@ -7196,6 +7696,16 @@
         }
       }
     },
+    "Set LED Content" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Définir le contenu LED"
+          }
+        }
+      }
+    },
     "Set Layer" : {
       "comment" : "Undo action name: objects were moved to another design layer.",
       "localizations" : {
@@ -7243,6 +7753,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afficher la classe"
+          }
+        }
+      }
+    },
+    "Show Coverage" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher la couverture"
           }
         }
       }
@@ -7297,6 +7817,16 @@
         }
       }
     },
+    "Shown on the wall’s face in 3D and saved inside the document. Videos loop without sound." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiché sur la face du mur en 3D et enregistré dans le document. Les vidéos tournent en boucle, sans son."
+          }
+        }
+      }
+    },
     "Shutter Closed" : {
       "localizations" : {
         "fr" : {
@@ -7314,6 +7844,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Côté"
+          }
+        }
+      }
+    },
+    "Site Angle" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angle de site"
           }
         }
       }
@@ -7461,6 +8001,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Caractéristiques (approx.)"
+          }
+        }
+      }
+    },
+    "Splay Angles" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angles inter-enceintes"
           }
         }
       }
@@ -7854,12 +8404,32 @@
         }
       }
     },
+    "The aim line runs from the top of the array to where the top box points on the listening plane." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne de visée va du haut de la ligne jusqu’au point visé par l’enceinte du haut sur le plan d’écoute."
+          }
+        }
+      }
+    },
     "The document changed while the solid was being computed. Try again." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le document a changé pendant le calcul du solide. Réessayez."
+          }
+        }
+      }
+    },
+    "The file is missing from this document." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier manque dans ce document."
           }
         }
       }
@@ -8105,6 +8675,26 @@
         }
       }
     },
+    "Total Splay" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angle total"
+          }
+        }
+      }
+    },
+    "Total Weight" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poids total"
+          }
+        }
+      }
+    },
     "Triangle Truss" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -8112,6 +8702,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Truss triangle"
+          }
+        }
+      }
+    },
+    "Trim Height" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hauteur d’accroche"
           }
         }
       }
@@ -8172,6 +8772,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tapez 2.101 pour l’univers 2, adresse 101. Les canaux des projecteurs hors de la sélection ne sont jamais réutilisés."
+          }
+        }
+      }
+    },
+    "Typical Power" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puissance typique"
+          }
+        }
+      }
+    },
+    "Typical Power (W)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puissance typique (W)"
           }
         }
       }
@@ -8515,6 +9135,16 @@
         }
       }
     },
+    "Vertical Dispersion (°)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispersion verticale (°)"
+          }
+        }
+      }
+    },
     "Video & LED" : {
       "localizations" : {
         "fr" : {
@@ -8609,6 +9239,16 @@
         }
       }
     },
+    "Visual approximation from each box’s nominal vertical dispersion, not an acoustic prediction. Use the manufacturer’s software to design the array." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approximation visuelle tirée de la dispersion verticale nominale de chaque enceinte, pas une prédiction acoustique. Utilisez le logiciel du fabricant pour concevoir la ligne."
+          }
+        }
+      }
+    },
     "Volume" : {
       "localizations" : {
         "fr" : {
@@ -8625,6 +9265,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En attente de sACN ou d’Art-Net…"
+          }
+        }
+      }
+    },
+    "Wall Summary" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Résumé du mur"
           }
         }
       }
@@ -8666,6 +9316,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Poids"
+          }
+        }
+      }
+    },
+    "Weight (kg)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poids (kg)"
           }
         }
       }
@@ -9020,6 +9680,182 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Import"
+          }
+        }
+      }
+    },
+    "ledwall.cabinet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cabinet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dalle"
+          }
+        }
+      }
+    },
+    "ledwall.content" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Content"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contenu"
+          }
+        }
+      }
+    },
+    "ledwall.curve" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Curve"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Courbure"
+          }
+        }
+      }
+    },
+    "ledwall.curve.flat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flat"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plat"
+          }
+        }
+      }
+    },
+    "ledwall.layout" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Layout"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disposition"
+          }
+        }
+      }
+    },
+    "ledwall.mounting.flown" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flown"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suspendu"
+          }
+        }
+      }
+    },
+    "linearray.box" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Box"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enceinte"
+          }
+        }
+      }
+    },
+    "linearray.boxWeight" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Boxes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enceintes"
+          }
+        }
+      }
+    },
+    "linearray.coverage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coverage"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couverture"
+          }
+        }
+      }
+    },
+    "linearray.frame" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frame"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bumper"
+          }
+        }
+      }
+    },
+    "linearray.hang" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hang"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montage"
           }
         }
       }

@@ -19,6 +19,8 @@ struct LibraryBrowserView: View {
     @State private var search = ""
     @State private var showCustom = false
     @State private var showDeck = false
+    @State private var showLEDWall = false
+    @State private var showLineArray = false
     @State private var lastAdded: String?
 
     private var results: [CatalogProduct] {
@@ -80,6 +82,12 @@ struct LibraryBrowserView: View {
                     Button { showDeck = true } label: { Label("Stage Deck…", systemImage: "square.grid.3x2") }
                 }
                 ToolbarItem(placement: .stageTrailing) {
+                    Button { showLEDWall = true } label: { Label("LED Wall…", systemImage: "rectangle.split.3x3") }
+                }
+                ToolbarItem(placement: .stageTrailing) {
+                    Button { showLineArray = true } label: { Label("Line Array…", systemImage: "speaker.wave.3") }
+                }
+                ToolbarItem(placement: .stageTrailing) {
                     Button {
                         showCustom = true
                     } label: {
@@ -100,6 +108,8 @@ struct LibraryBrowserView: View {
                 AddElementSheet(editor: editor)
             }
             .sheet(isPresented: $showDeck) { StageDeckSheet(editor: editor) }
+            .sheet(isPresented: $showLEDWall) { LEDWallSheet(editor: editor) }
+            .sheet(isPresented: $showLineArray) { LineArraySheet(editor: editor) }
         }
         .frame(minWidth: 900, minHeight: 650)
     }

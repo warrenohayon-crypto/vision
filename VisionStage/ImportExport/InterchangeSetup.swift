@@ -35,6 +35,7 @@ nonisolated enum AppInterchange {
         // GLB, glTF, USDZ, OBJ (+MTL) and STL (I-07).
         MeshExporters.register(in: &registry, catalog: catalog)
         registry.registerReportExporters(catalog: catalog) // Equipment list and fixture schedule CSV (P1-01).
+        registry.registerPixelMapExporter(catalog: catalog) // LED wall pixel map PNG (D1-02).
         return registry
     }
 

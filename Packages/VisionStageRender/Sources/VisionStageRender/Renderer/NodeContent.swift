@@ -93,7 +93,7 @@ extension DocumentRenderer {
             if !p.importedGeometry.isEmpty {
                 return itemsContent(p.importedGeometry, curves: nil, node: node, look: look, doc: doc, symbolStack: symbolStack)
             }
-            var built = productContent(ProductModels.spec(for: p, accent: accent, catalog: catalog), instanced: symbolStack.isEmpty)
+            let built = productContent(ProductModels.spec(for: p, accent: accent, catalog: catalog), instanced: symbolStack.isEmpty)
             // A parametric LED wall's content (D1-02) on its face.
             if let wall = LEDWallParameters(p, catalog: catalog), wall.content != nil,
                let face = ledContentEntity(wall, nodeID: symbolStack.isEmpty ? node.id : nil) {
