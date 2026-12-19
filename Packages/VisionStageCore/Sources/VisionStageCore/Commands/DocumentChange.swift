@@ -25,8 +25,13 @@ public struct DocumentTables: OptionSet, Sendable, Hashable {
     /// Looks and the cue list (`StageDocument.lighting`, card L3-01). Draws nothing by itself.
     public static let lighting = DocumentTables(rawValue: 1 << 12)
 
+    /// Presentation views and options (`StageDocument.presentation`, P3-02). Nothing on screen
+    /// depends on it while editing. (A high bit, so cards adding tables in parallel don't collide.)
+    public static let presentation = DocumentTables(rawValue: 1 << 20)
+
     public static let all: DocumentTables = [.info, .units, .layers, .classes, .materials, .meshes, .recordFormats,
-                                             .hangingPositions, .fixtureTypes, .foreignData, .symbols, .sceneRoots, .lighting]
+                                             .hangingPositions, .fixtureTypes, .foreignData, .symbols, .sceneRoots,
+                                             .lighting, .presentation]
 }
 
 /// What one edit (or one undo step) did to a document, for incremental rendering and UI updates.

@@ -63,6 +63,15 @@ final class BeamLayer {
         entity.name = RenderEntityName.beams
     }
 
+    /// Multiplies every beam's strength (P3-02 "dark venue" turns beams up). 1 = as designed.
+    var intensity: Float = 1 {
+        didSet {
+            guard intensity != oldValue else { return }
+            materials.removeAll()
+            for (key, bucket) in buckets { bucket.entity.components.set(model(key)) }
+        }
+    }
+
     var isAdditive: Bool { additiveProgram != nil }
     /// Number of colour buckets (one entity and one draw call each).
     var bucketCount: Int { buckets.count }
@@ -88,11 +97,11 @@ final class BeamLayer {
         if let additiveProgram {
             m = UnlitMaterial(program: additiveProgram)
             // Additive: the colour is the light added, so scale it by the beam's strength.
-            let c = key.color, k = key.opacity
+            let c = key.color, k = key.opacity * intensity
             m.color = .init(tint: RenderColor(red: c.red * k, green: c.green * k, blue: c.blue * k).materialColor)
         } else {
             m = UnlitMaterial(color: key.color.materialColor)
-            m.blending = .transparent(opacity: .init(floatLiteral: key.opacity))
+            m.blending = .transparent(opacity: .init(floatLiteral: min(1, key.opacity * intensity)))
         }
         m.faceCulling = .none
         // Light volumes add up and never hide each other: no depth writes, so the picture does not

@@ -27,6 +27,9 @@ public struct StageDocument: Sendable, Equatable, Codable {
     /// Looks and the cue list (card L3-01); nil when the document has none, so documents without
     /// looks encode exactly as before. Read and write through ``lightingProgram``.
     public var lighting: LightingProgram?
+    /// Saved views and option layouts for client presentations (P3-02); nil when there are none,
+    /// so documents without them encode exactly as before. Read it through ``presentationSetup``.
+    public var presentation: PresentationSetup?
 
     public private(set) var nodes: IDTable<StageNode>
     public private(set) var sceneRootIDs: [NodeID]
@@ -45,6 +48,7 @@ public struct StageDocument: Sendable, Equatable, Codable {
         self.fixtureTypes = IDTable()
         self.foreignData = [:]
         self.lighting = nil
+        self.presentation = nil
         self.nodes = IDTable()
         self.sceneRootIDs = []
         self.symbols = IDTable()

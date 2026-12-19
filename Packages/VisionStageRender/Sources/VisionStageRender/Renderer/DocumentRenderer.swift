@@ -14,8 +14,9 @@ import VisionStageCore
 /// A node's own geometry, collision and input target live in a `content` child, so rebuilding the
 /// geometry never touches child nodes; the selection outline is another child.
 ///
-/// **Visibility.** Each node entity is enabled when the node, its layer and its class are visible;
-/// RealityKit's hierarchy then gives the document's effective visibility (ancestors included).
+/// **Visibility.** Each node entity is enabled when the node, its layer and its class are visible
+/// (with the presentation's overrides on top, P3-02); RealityKit's hierarchy then gives the
+/// document's effective visibility (ancestors included).
 ///
 /// **Sharing.** One `MeshResource` per document mesh (and version), one per product spec, and symbol
 /// instances clone a per-symbol template, so all instances share meshes.
@@ -93,6 +94,8 @@ public final class DocumentRenderer {
     var liveStates: [NodeID: FixtureLiveState] = [:]
     /// The clock strobes are drawn at (seconds), from the last ``setLiveStates(_:time:)``.
     var liveTime: Double = 0
+    /// Presentation visibility over the document's flags (P3-02; see `VisibilityOverlay.swift`).
+    var visibilityOverrides = VisibilityOverrides.none
     var selection: Set<NodeID> = []
     var highlights: [NodeID: Entity] = [:]
     /// Real metres per model metre; see ``setDisplayScale(_:)``.
@@ -211,7 +214,7 @@ public final class DocumentRenderer {
         if change.tables.contains(.layers) || !visibilityClasses.isEmpty {
             let all = change.tables.contains(.layers)
             for (id, r) in records where !synced.contains(id) && (all || visibilityClasses.contains(r.node.classID)) {
-                if let n = new.node(id) { r.entity.isEnabled = Self.isLocallyVisible(n, in: new) }
+                if let n = new.node(id) { r.entity.isEnabled = isLocallyVisible(n, in: new) }
             }
             beamsAllDirty = true
         }
@@ -323,11 +326,10 @@ public final class DocumentRenderer {
 
     // MARK: - Internals: records
 
-    static func isLocallyVisible(_ node: StageNode, in doc: StageDocument) -> Bool {
-        guard node.isVisible else { return false }
-        if let layerID = node.layerID, let layer = doc.layer(layerID), !layer.isVisible { return false }
-        if let cls = doc.classes[node.classID], !cls.isVisible { return false }
-        return true
+    /// The node, its layer and its class are shown (the document's flags, under the presentation's
+    /// ``visibilityOverrides``).
+    func isLocallyVisible(_ node: StageNode, in doc: StageDocument) -> Bool {
+        visibilityOverrides.isLocallyVisible(node, in: doc)
     }
 
     /// Local transform; a scene root also gets its layer's elevation (the MVR layer matrix).
@@ -354,7 +356,7 @@ public final class DocumentRenderer {
         entity.components.set(StageNodeComponent(nodeID: id))
         let record = NodeRecord(entity: entity, node: node, key: geometryKey(for: node, in: doc))
         entity.transform = Transform(matrix: Self.localMatrix(node, in: doc))
-        entity.isEnabled = Self.isLocallyVisible(node, in: doc)
+        entity.isEnabled = isLocallyVisible(node, in: doc)
         records[id]?.entity.removeFromParent()
         records[id] = record
         buildContent(record, in: doc)
@@ -407,7 +409,7 @@ public final class DocumentRenderer {
         if r.entity.parent !== parent { parent.addChild(r.entity) }
         r.node = node
         writeTransform(r, in: doc)
-        r.entity.isEnabled = Self.isLocallyVisible(node, in: doc)
+        r.entity.isEnabled = isLocallyVisible(node, in: doc)
         let key = geometryKey(for: node, in: doc)
         if key != r.key { rebuildContent(r, node: node, key: key, in: doc) }
         // Children the change did not list but that have no entity yet (moved in from a symbol).

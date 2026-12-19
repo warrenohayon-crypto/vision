@@ -48,6 +48,8 @@ struct StageWorkspaceView: View {
             case .plan: DraftingPlanView(editor: editor, objects: objects, frameRequest: frameRequest)
             }
         }
+        // P3-02: presentation mode (full-screen 3D, large controls, no editing).
+        .presentationHost(editor: editor, objects: objects, mode: $mode)
         .onAppear { objects.attach(editor) }
         .onDisappear { objects.detach() }
         .photorealRender(editor: editor, objects: objects)
@@ -78,7 +80,8 @@ struct StageWorkspaceView: View {
                 .help("Show or hide the inspector")
             }
         }
-        .inspector(isPresented: $showInspector) {
+        .inspector(isPresented: Binding(get: { showInspector && !PresentationSession.for(editor).isPresenting },
+                                        set: { showInspector = $0 })) {
             DetailView(editor: editor)
                 .inspectorColumnWidth(min: 300, ideal: 360, max: 520)
         }
@@ -110,9 +113,15 @@ struct Stage3DView: View {
             content.camera = .virtual
             content.add(objects.scene)
         }
-        .background(Color(white: 0.09))
+        // Black in a presentation's dark venue (P3-02).
+        .background(PresentationSession.for(editor).isDarkVenue ? Color.black : Color(white: 0.09))
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .gesture(SpatialTapGesture().onEnded { value in
+            // While presenting, a tap is the laser pointer, never a selection (P3-02).
+            if editor.isEditingLocked {
+                PresentationSession.for(editor).laserTap?(value.location, size)
+                return
+            }
             editor.selectedID = objects.nodeID(at: value.location, viewSize: size)
         })
         .simultaneousGesture(DragGesture(minimumDistance: 3)

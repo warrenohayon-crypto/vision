@@ -69,6 +69,23 @@
         }
       }
     },
+    "%@ · %@" : {
+      "comment" : "An option's group, then how many changes it makes.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "%@, %@, %@ m: the file lands in the same place even if it has changed." : {
       "localizations" : {
         "en" : {
@@ -98,6 +115,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ : %2$@"
+          }
+        }
+      }
+    },
+    "%lld changes" : {
+      "comment" : "How many visibility changes a presentation option makes.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld change"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld changes"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld changement"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld changements"
+                }
+              }
+            }
           }
         }
       }
@@ -1037,6 +1095,16 @@
         }
       }
     },
+    "A view saves where the audience looks from, its scale and the layers and classes shown. On Vision Pro at full size it is where the viewer stands (FOH, a VIP seat); on the table it turns and zooms the model." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une vue enregistre d’où regarde le public, son échelle et les calques et classes affichés. Sur Vision Pro en taille réelle, c’est l’endroit où se tient le spectateur (régie, place VIP) ; sur la table, elle oriente et zoome la maquette."
+          }
+        }
+      }
+    },
     "About VisionStage" : {
       "localizations" : {
         "fr" : {
@@ -1139,6 +1207,16 @@
         }
       }
     },
+    "Add Current View" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter la vue actuelle"
+          }
+        }
+      }
+    },
     "Add Dimension" : {
       "comment" : "Undo action name.",
       "localizations" : {
@@ -1156,6 +1234,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter un élément"
+          }
+        }
+      }
+    },
+    "Add Option" : {
+      "comment" : "Undo action name: a presentation option layout was added.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une option"
           }
         }
       }
@@ -1188,6 +1277,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouter un texte"
+          }
+        }
+      }
+    },
+    "Add View" : {
+      "comment" : "Undo action name: a presentation viewpoint was saved.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une vue"
           }
         }
       }
@@ -1335,6 +1435,16 @@
         }
       }
     },
+    "An option shows or hides objects, layers and classes, such as an LED wall instead of projection. Options in the same group are alternatives: switching one on switches the others off." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une option affiche ou masque des objets, calques et classes, par exemple un mur LED au lieu d’une projection. Les options d’un même groupe sont des variantes : en activer une désactive les autres."
+          }
+        }
+      }
+    },
     "Animations" : {
       "localizations" : {
         "fr" : {
@@ -1472,6 +1582,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Art-Net™ Designed by and Copyright Artistic Licence."
+          }
+        }
+      }
+    },
+    "As Designed" : {
+      "comment" : "Option switcher: no option layout, the design as drawn.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tel que conçu"
           }
         }
       }
@@ -1898,6 +2019,17 @@
         }
       }
     },
+    "Capture Visibility" : {
+      "comment" : "Undo action name: an option took the current layer and class visibility.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reprendre la visibilité"
+          }
+        }
+      }
+    },
     "Category" : {
       "localizations" : {
         "fr" : {
@@ -1965,6 +2097,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changer de calque"
+          }
+        }
+      }
+    },
+    "Change Option Group" : {
+      "comment" : "Undo action name: a presentation option was moved to another group of alternatives.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer le groupe de l’option"
+          }
+        }
+      }
+    },
+    "Change View Options" : {
+      "comment" : "Undo action name: the options a saved viewpoint switches on were changed.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer les options de la vue"
+          }
+        }
+      }
+    },
+    "Change View Scale" : {
+      "comment" : "Undo action name: a saved viewpoint's scale mode was changed.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer l’échelle de la vue"
           }
         }
       }
@@ -2472,6 +2637,26 @@
         }
       }
     },
+    "Dark Venue" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salle dans le noir"
+          }
+        }
+      }
+    },
+    "Darken the venue and turn the beams up (D)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assombrir la salle et renforcer les faisceaux (D)"
+          }
+        }
+      }
+    },
     "Date" : {
       "localizations" : {
         "fr" : {
@@ -2554,6 +2739,17 @@
         }
       }
     },
+    "Delete Option" : {
+      "comment" : "Undo action name: a presentation option was deleted.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer l’option"
+          }
+        }
+      }
+    },
     "Delete Symbol" : {
       "comment" : "Undo action name: a symbol definition was deleted.",
       "localizations" : {
@@ -2575,12 +2771,34 @@
         }
       }
     },
+    "Delete View" : {
+      "comment" : "Undo action name: a saved viewpoint was deleted.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la vue"
+          }
+        }
+      }
+    },
     "Delete this look and its cues" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Supprimer cet état et ses cues"
+          }
+        }
+      }
+    },
+    "Deleted object" : {
+      "comment" : "An option refers to an object that no longer exists.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Objet supprimé"
           }
         }
       }
@@ -2907,12 +3125,34 @@
         }
       }
     },
+    "Edit Option" : {
+      "comment" : "Undo action name: what a presentation option shows or hides was changed.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier l’option"
+          }
+        }
+      }
+    },
     "Edit Patch" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modifier le patch"
+          }
+        }
+      }
+    },
+    "Edit Presentation" : {
+      "comment" : "Undo action name: presentation views or options were changed.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la présentation"
           }
         }
       }
@@ -2924,6 +3164,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modifier le symbole"
+          }
+        }
+      }
+    },
+    "Edit View" : {
+      "comment" : "Undo action name: a saved presentation viewpoint was changed.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la vue"
           }
         }
       }
@@ -2945,6 +3196,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les élévations montrent le modèle ; dessinez dans la vue de dessus."
+          }
+        }
+      }
+    },
+    "End Presentation" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminer la présentation"
+          }
+        }
+      }
+    },
+    "End the presentation?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminer la présentation ?"
           }
         }
       }
@@ -3367,6 +3638,17 @@
         }
       }
     },
+    "Free View" : {
+      "comment" : "Presentation without a saved viewpoint: the viewer moves freely.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vue libre"
+          }
+        }
+      }
+    },
     "Free: %@" : {
       "localizations" : {
         "fr" : {
@@ -3694,6 +3976,16 @@
         }
       }
     },
+    "Hide Selected Object" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer l’objet sélectionné"
+          }
+        }
+      }
+    },
     "Hoists" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -3701,6 +3993,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Moteurs"
+          }
+        }
+      }
+    },
+    "Hold to Exit" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenir pour quitter"
+          }
+        }
+      }
+    },
+    "Hold to end the presentation, or click and confirm" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez pour terminer la présentation, ou cliquez et confirmez"
           }
         }
       }
@@ -3984,6 +4296,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aller à ce cue"
+          }
+        }
+      }
+    },
+    "Keep Current Options" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder les options actuelles"
           }
         }
       }
@@ -4801,6 +5123,16 @@
         }
       }
     },
+    "Next View" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vue suivante"
+          }
+        }
+      }
+    },
     "Next: %@" : {
       "localizations" : {
         "fr" : {
@@ -4917,6 +5249,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun problème de patch"
+          }
+        }
+      }
+    },
+    "No saved views: walk around freely, or add views in Views & Options." : {
+      "comment" : "visionOS only, so a Mac build doesn't extract it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune vue enregistrée : déplacez-vous librement, ou ajoutez des vues dans Vues et options."
           }
         }
       }
@@ -5126,6 +5470,68 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir le patch…"
+          }
+        }
+      }
+    },
+    "Option %@" : {
+      "comment" : "Default name of a presentation option layout (A, B, C …).",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Option %@"
+          }
+        }
+      }
+    },
+    "Option %lld" : {
+      "comment" : "Default name of a presentation option layout, by number.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Option %lld"
+          }
+        }
+      }
+    },
+    "Options" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Options"
+          }
+        }
+      }
+    },
+    "Options with the same group are alternatives (for example “Video”: LED wall or projection)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les options d’un même groupe sont des variantes (par exemple « Vidéo » : mur LED ou projection)."
+          }
+        }
+      }
+    },
+    "Options: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Options : %@"
+          }
+        }
+      }
+    },
+    "Options: Keep Current" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Options : garder les actuelles"
           }
         }
       }
@@ -5542,12 +5948,55 @@
         }
       }
     },
+    "Present" : {
+      "comment" : "Toolbar button and menu-bar menu for client presentations.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Présenter"
+          }
+        }
+      }
+    },
+    "Present to a client (views, options, dark venue)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Présenter à un client (vues, options, salle dans le noir)"
+          }
+        }
+      }
+    },
+    "Presenting" : {
+      "comment" : "visionOS only, so a Mac build doesn't extract it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Présentation en cours"
+          }
+        }
+      }
+    },
     "Preview" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aperçu"
+          }
+        }
+      }
+    },
+    "Previous View" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vue précédente"
           }
         }
       }
@@ -5798,6 +6247,28 @@
         }
       }
     },
+    "Rename Option" : {
+      "comment" : "Undo action name: a presentation option was renamed.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renommer l’option"
+          }
+        }
+      }
+    },
+    "Rename View" : {
+      "comment" : "Undo action name: a saved viewpoint was renamed.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renommer la vue"
+          }
+        }
+      }
+    },
     "Render" : {
       "localizations" : {
         "fr" : {
@@ -5855,6 +6326,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Renuméroter…"
+          }
+        }
+      }
+    },
+    "Reorder Options" : {
+      "comment" : "Undo action name: presentation options were reordered.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réordonner les options"
+          }
+        }
+      }
+    },
+    "Reorder Views" : {
+      "comment" : "Undo action name: saved viewpoints were reordered.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réordonner les vues"
           }
         }
       }
@@ -6111,6 +6604,16 @@
         }
       }
     },
+    "Select an object in the scene list or the 3D view to add it here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionnez un objet dans la liste de la scène ou la vue 3D pour l’ajouter ici."
+          }
+        }
+      }
+    },
     "Selected" : {
       "localizations" : {
         "fr" : {
@@ -6229,6 +6732,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Afficher le calque"
+          }
+        }
+      }
+    },
+    "Show Selected Object" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher l’objet sélectionné"
           }
         }
       }
@@ -6541,6 +7054,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adresse de départ"
+          }
+        }
+      }
+    },
+    "Start Presentation" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarrer la présentation"
           }
         }
       }
@@ -6860,6 +7383,16 @@
         }
       }
     },
+    "This option was deleted." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette option a été supprimée."
+          }
+        }
+      }
+    },
     "This version of the app can’t export to %@." : {
       "localizations" : {
         "fr" : {
@@ -6988,6 +7521,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tapez 2.101 pour l’univers 2, adresse 101. Les canaux des projecteurs hors de la sélection ne sont jamais réutilisés."
+          }
+        }
+      }
+    },
+    "Unchanged" : {
+      "comment" : "Option override: leave the visibility as designed.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inchangé"
           }
         }
       }
@@ -7196,6 +7740,37 @@
         }
       }
     },
+    "Update View" : {
+      "comment" : "Undo action name: a saved viewpoint was moved to the current view.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour la vue"
+          }
+        }
+      }
+    },
+    "Update to Current View" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour avec la vue actuelle"
+          }
+        }
+      }
+    },
+    "Use Current Layer and Class Visibility" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reprendre la visibilité actuelle des calques et classes"
+          }
+        }
+      }
+    },
     "Used" : {
       "localizations" : {
         "fr" : {
@@ -7306,6 +7881,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vue"
+          }
+        }
+      }
+    },
+    "View %lld" : {
+      "comment" : "Default name of a saved presentation viewpoint.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vue %lld"
+          }
+        }
+      }
+    },
+    "Views" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vues"
+          }
+        }
+      }
+    },
+    "Views & Options" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vues et options"
+          }
+        }
+      }
+    },
+    "Views & Options…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vues et options…"
           }
         }
       }

@@ -35,6 +35,17 @@ final class StageEditor {
     /// The last command that failed, for an alert.
     var errorMessage: String?
 
+    /// True while a client presentation runs (P3-02): commands, drags and undo or redo (the
+    /// window's buttons, and the undo manager: Edit menu, ⌘Z, the iPad's gestures) leave the
+    /// document alone, so nobody can change things in front of a client. An undo or redo the
+    /// undo manager carries out meanwhile is recorded as skipped and put back when the lock ends,
+    /// so its history stays in step with the store's.
+    var isEditingLocked = false {
+        didSet { if oldValue && !isEditingLocked { restoreSkippedHistory() } }
+    }
+    /// Undo-manager steps skipped while locked, oldest first: true for an undo, false for a redo.
+    @ObservationIgnored private var skippedHistory: [Bool] = []
+
     /// The document window's undo manager. Every undo step of the store is registered on it once,
     /// so the system's Undo/Redo and the document's edited state (autosave) follow the store.
     @ObservationIgnored weak var undoManager: UndoManager?
@@ -92,6 +103,7 @@ final class StageEditor {
     /// Applies one command as its own undo step. Returns false (and sets ``errorMessage``) if it failed.
     @discardableResult
     func perform(_ command: any DocumentCommand) -> Bool {
+        guard !isEditingLocked else { return false }
         // The store closes an open interaction when another command arrives: register it first.
         closeInteraction()
         let actionName = CommandNames.localized(command.actionName)
@@ -111,6 +123,7 @@ final class StageEditor {
     /// registered when ``endInteraction(_:)`` runs; ``cancelInteraction(_:)`` reverts them.
     @discardableResult
     func update(_ command: any DocumentCommand, interaction key: AnyHashable) -> Bool {
+        guard !isEditingLocked else { return false }
         if let open = openInteraction, open.key != key { closeInteraction() }
         let actionName = CommandNames.localized(command.actionName)
         do {
@@ -149,6 +162,7 @@ final class StageEditor {
 
     /// Undoes through the undo manager when it has the step (so both stay in step), else directly.
     func undo() {
+        guard !isEditingLocked else { return }
         closeInteraction()
         if let undoManager, undoManager.canUndo {
             undoManager.undo()
@@ -158,6 +172,7 @@ final class StageEditor {
     }
 
     func redo() {
+        guard !isEditingLocked else { return }
         closeInteraction()
         if let undoManager, undoManager.canRedo {
             undoManager.redo()
@@ -174,6 +189,13 @@ final class StageEditor {
 
     /// Runs inside `UndoManager.undo()`: what it registers becomes the redo action.
     private func undoFromManager(_ actionName: String) {
+        if isEditingLocked {
+            // Leave the store alone; the redo stack gets a twin that puts this step back.
+            skippedHistory.append(true)
+            undoManager?.registerUndo(withTarget: self) { $0.unskipUndo(actionName) }
+            undoManager?.setActionName(actionName)
+            return
+        }
         closeInteraction()
         guard (try? store.undo()) != nil else { return }
         undoManager?.registerUndo(withTarget: self) { $0.redoFromManager(actionName) }
@@ -182,10 +204,48 @@ final class StageEditor {
 
     /// Runs inside `UndoManager.redo()`: what it registers becomes the undo action again.
     private func redoFromManager(_ actionName: String) {
+        if isEditingLocked {
+            skippedHistory.append(false)
+            undoManager?.registerUndo(withTarget: self) { $0.unskipRedo(actionName) }
+            undoManager?.setActionName(actionName)
+            return
+        }
         closeInteraction()
         guard (try? store.redo()) != nil else { return }
         undoManager?.registerUndo(withTarget: self) { $0.undoFromManager(actionName) }
         undoManager?.setActionName(actionName)
+    }
+
+    /// Runs as a redo of an undo skipped while locked: the undo step goes back, the store is untouched.
+    private func unskipUndo(_ actionName: String) {
+        if skippedHistory.last == true { skippedHistory.removeLast() }
+        undoManager?.registerUndo(withTarget: self) { $0.undoFromManager(actionName) }
+        undoManager?.setActionName(actionName)
+    }
+
+    /// Runs as an undo of a redo skipped while locked: the redo step goes back, the store is untouched.
+    private func unskipRedo(_ actionName: String) {
+        if skippedHistory.last == false { skippedHistory.removeLast() }
+        undoManager?.registerUndo(withTarget: self) { $0.redoFromManager(actionName) }
+        undoManager?.setActionName(actionName)
+    }
+
+    /// When the lock ends, undoes the undo manager's skipped steps, newest first, so its history
+    /// matches the store's again.
+    private func restoreSkippedHistory() {
+        guard let undoManager else { skippedHistory.removeAll(); return }
+        while let last = skippedHistory.last {
+            let count = skippedHistory.count
+            if last {
+                guard undoManager.canRedo else { break }
+                undoManager.redo()
+            } else {
+                guard undoManager.canUndo else { break }
+                undoManager.undo()
+            }
+            if skippedHistory.count == count { break }   // not one of ours: stop rather than loop
+        }
+        skippedHistory.removeAll()
     }
 
     // MARK: Saving
