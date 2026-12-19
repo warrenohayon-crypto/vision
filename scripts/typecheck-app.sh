@@ -1,6 +1,7 @@
 #!/bin/bash
 # Type-check the VisionStage app, including the local Swift packages it links
-# (VisionStageCore, VisionStageInterchange, VisionStageRender, VisionStageMeshImport).
+# (VisionStageCore, VisionStageInterchange, VisionStageRender, VisionStageMeshImport,
+# VisionStageRenderJob).
 # Works without any simulator runtime or platform download: it only needs the SDKs.
 #
 # Usage: scripts/typecheck-app.sh [visionos|macos|ios|all]   (default: visionos)
@@ -74,6 +75,9 @@ if [ -d "$MESH/Sources/VisionStageMeshImport" ]; then
   fi
   emit VisionStageMeshImport "$MESH/Sources/VisionStageMeshImport" "${mesh_flags[@]+"${mesh_flags[@]}"}"
 fi
+# X1-01: the photoreal render job (imports VisionStageMeshImport, so it needs the same search paths).
+[ -d "$ROOT/Packages/VisionStageRenderJob/Sources/VisionStageRenderJob" ] && \
+  emit VisionStageRenderJob "$ROOT/Packages/VisionStageRenderJob/Sources/VisionStageRenderJob" "${app_flags[@]+"${app_flags[@]}"}"
 
 xcrun -sdk "$SDKNAME" swiftc -typecheck -target "$TARGET" -sdk "$SDK" \
   -default-isolation MainActor -enable-upcoming-feature MemberImportVisibility -I "$OUT" \

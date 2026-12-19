@@ -32,6 +32,7 @@ struct VisionStageApp: App {
         .commands { DemoDocumentCommands() }
         // App menu > About VisionStage, with the acknowledgements.
         .commands { AboutCommands() }
+        .commands { PhotorealRenderCommands() }
         #endif
 
         #if !os(macOS)

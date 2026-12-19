@@ -63,6 +63,15 @@ public struct ProductGeometry: Sendable {
         }
     }
 
+    /// The light cones the 3D view draws for this node's product model, in the node's frame (model
+    /// space), or an empty list. Used by the photoreal render job (X1-01) to place a spot light where
+    /// the 3D view shows a beam. Effect cones (hazer and jet plumes) are included too: the caller
+    /// filters by product shape.
+    public func beams(for node: StageNode, in document: StageDocument) -> [BeamHint] {
+        guard let spec = spec(for: node, in: document) else { return [] }
+        return ProductModels.make(spec).beams
+    }
+
     /// The ID of materials made here: they are values for export, never added to a document.
     static let unsavedMaterialID = MaterialID(UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)))
 
