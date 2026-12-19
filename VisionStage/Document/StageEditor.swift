@@ -67,9 +67,9 @@ final class StageEditor {
     /// registered on the undo manager when it ends, so a cancelled one leaves nothing behind.
     @ObservationIgnored private var openInteraction: (key: AnyHashable, actionName: String)?
     @ObservationIgnored private var observer: DocumentStore.ObserverToken?
-    /// The store's save point when ``document`` was last refreshed (the state before an open
-    /// interaction while one runs).
-    @ObservationIgnored private(set) var refreshedSavePoint: DocumentStore.SavePoint
+    /// The document and save point before the open interaction's first sample: what a save
+    /// writes while it runs (see ``saveSource``). Cleared when it ends or is cancelled.
+    @ObservationIgnored private var interactionBase: (document: StageDocument, savePoint: DocumentStore.SavePoint)?
     /// Called on the main actor whenever ``saveSource`` may have changed (the document file keeps
     /// a copy for saves that start off the main actor).
     @ObservationIgnored var onSaveSourceChange: (() -> Void)?
@@ -99,7 +99,6 @@ final class StageEditor {
         resourceLibrary = resources
         openedResourceNames = Set(resources.keys)
         document = store.document
-        refreshedSavePoint = store.savePoint
         observer = store.addChangeObserver { [weak self] _ in self?.storeChanged() }
         refresh()
     }
@@ -156,9 +155,9 @@ final class StageEditor {
     /// may still cancel and mark it saved (the drag adds its undo step, and makes the document
     /// edited, only when it ends).
     var saveSource: SaveSource {
-        let inInteraction = store.isCoalescing
-        return SaveSource(document: inInteraction ? document : store.document,
-                          savePoint: inInteraction ? refreshedSavePoint : store.savePoint,
+        let base = store.isCoalescing ? interactionBase : nil
+        return SaveSource(document: base?.document ?? store.document,
+                          savePoint: base?.savePoint ?? store.savePoint,
                           gdtfLibrary: gdtfLibrary, openedGDTFNames: openedGDTFNames,
                           resourceLibrary: resourceLibrary, openedResourceNames: openedResourceNames)
     }
@@ -191,13 +190,16 @@ final class StageEditor {
         guard !isEditingLocked else { return false }
         if let open = openInteraction, open.key != key { closeInteraction() }
         let actionName = CommandNames.localized(command.actionName)
+        let opening = openInteraction == nil
+        if opening { interactionBase = (store.document, store.savePoint) }
         do {
             _ = try store.apply(command, coalescingKey: key)
         } catch {
+            if opening { interactionBase = nil }
             errorMessage = String(localized: "\(actionName): \(String(describing: error))", comment: "An edit that failed: the edit’s name, then the reason.")
             return false
         }
-        if openInteraction == nil { openInteraction = (key, actionName) }
+        if opening { openInteraction = (key, actionName) }
         return true
     }
 
@@ -211,6 +213,7 @@ final class StageEditor {
     func cancelInteraction(_ key: AnyHashable) {
         guard openInteraction?.key == key else { return }
         openInteraction = nil
+        interactionBase = nil
         if store.isCoalescing { _ = try? store.cancelCoalescing() }
         refresh()
     }
@@ -218,6 +221,7 @@ final class StageEditor {
     private func closeInteraction() {
         guard let open = openInteraction else { return }
         openInteraction = nil
+        interactionBase = nil
         store.endCoalescing()
         registerUndoStep(open.actionName)
         refresh()
@@ -330,7 +334,6 @@ final class StageEditor {
 
     private func refresh() {
         document = store.document
-        refreshedSavePoint = store.savePoint
         canUndo = store.canUndo
         canRedo = store.canRedo
         isDirty = store.isDirty

@@ -62,6 +62,9 @@ struct SheetsSeamTests {
         let plotter = SheetPlotter(document: editor.document, products: SheetsModel.products, strings: SheetsModel.strings)
         let fresh = plotter.displayList(projection: .top, visibility: topKey.visibility)
         let shown = try #require(model.lists[topKey])
+        let frontViewport = try #require(model.currentSheet?.viewports.first { $0.projection == .front })
+        let frontKey = SheetsModel.ListKey(frontViewport)
+        #expect(model.lists[frontKey] != nil, "the new viewport's list was built after the rebuild")
         let b0 = try #require(before.bounds), b1 = try #require(fresh.bounds), shownBounds = try #require(shown.bounds)
         #expect(abs(b1.min.x - b0.min.x - 20) < 1e-6, "the edit must move the plan for this test to mean anything")
         #expect(abs(shownBounds.min.x - b1.min.x) < 1e-6, "sheet canvas still shows the pre-edit model")
@@ -249,6 +252,16 @@ struct SaveSnapshotTests {
         #expect(background.savePoint == snapshot.savePoint)
         editor.markSaved(at: snapshot.savePoint)
 
+        // A second autosave in the same drag (after the first one finished) still writes the
+        // pre-drag state, on the main thread and off it.
+        editor.update(try #require(Drafting.translateCommand([id], by: SIMD3(1, 0, 0), in: editor.store.document)), interaction: "drag")
+        for again in [file.makeSnapshot(), try #require(file.backgroundSnapshot())] {
+            var doc = again.package.document
+            doc.info.modifiedAt = before.info.modifiedAt
+            #expect(doc == before, "a later autosave in the same drag wrote the mid-drag state")
+            #expect(again.savePoint == snapshot.savePoint)
+        }
+
         // Cancelled: back to what is on disk, clean.
         editor.cancelInteraction("drag")
         #expect(editor.store.document == before)
@@ -280,5 +293,71 @@ struct SaveSnapshotTests {
         #expect(background.package.textures[name] == Data([1, 2, 3]))
         #expect(background.package.textures == main.package.textures)
         #expect(background.package.gdtfFiles == main.package.gdtfFiles)
+    }
+}
+
+/// The review's round trip (ZZReviewUndoTests): one edit per feature, saved through
+/// makeSnapshot and the folder wrapper, read back equal, then undone and redone exactly through
+/// the window's undo manager.
+@MainActor
+@Suite("Every feature undoes and round-trips (FIX-C)")
+struct FeatureRoundTripTests {
+    @Test func everyFeatureUndoesAndRedoesExactlyAndRoundTrips() throws {
+        let file = StageFileDocument(package: VStagePackage(document: try SampleDocuments.festivalDemo()))
+        let editor = file.editor
+        let undo = UndoManager(); undo.groupsByEvent = false; editor.undoManager = undo
+        var states = [editor.store.document]
+        func step(_ name: String, _ body: () -> Void) {
+            let r = editor.store.revision
+            grouped(undo) { body() }
+            #expect(editor.store.revision != r, "step \(name) did nothing")
+            states.append(editor.store.document)
+        }
+        step("deck") { editor.addDeck(DeckParameters()) }
+        let deck = try #require(editor.selectedID)
+        step("editDeck") { editor.editDeck(deck) { $0.height = 0.8 } }
+        step("wall") { editor.addLEDWall(LEDWallParameters(columns: 4, rows: 3)) }
+        let wall = try #require(editor.selectedID)
+        step("content") { _ = editor.setLEDWallContent(wall, data: Data([1, 2, 3, 4]), fileName: "a/b:c.png") }
+        step("linearray") { editor.addLineArray(LineArrayParameters()) }
+        let sheets = SheetsModel(editor: editor)
+        step("sheet") { sheets.addSheet() }
+        let sheetID = try #require(sheets.currentSheet?.id)
+        step("viewport") { sheets.addViewport(.front, to: sheetID) }
+        step("view") { _ = editor.addViewpoint(pose: editor.defaultViewpointPose(), scale: .fullSize) }
+        step("option") { _ = editor.addOption() }
+        step("channels") { _ = editor.setChannelCount("some-product", 12) }
+        step("circuit") { _ = editor.addCircuit() }
+        step("wll") { _ = editor.setPowerOverride(1234, of: wall) }
+        let patched = editor.store.document.fixtures().first { $0.fixture.patch?.addresses.contains { $0.address > 0 } == true }
+        if let fixture = patched?.node.id {
+            step("patch") { _ = editor.unpatch([fixture]) }
+        }
+
+        // Save, reopen: everything is kept, resource files included.
+        let snapshot = file.makeSnapshot()
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("roundtrip-\(UUID().uuidString).vstage")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try StageFileDocument.wrapper(for: snapshot.package).write(to: url, options: .atomic, originalContentsURL: nil)
+        let read = try StageFileDocument.read(try FileWrapper(url: url))
+        #expect(read.problems.isEmpty, "\(read.problems)")
+        var a = read.package.document, b = snapshot.package.document
+        a.info.modifiedAt = nil; b.info.modifiedAt = nil
+        #expect(a == b)
+        #expect(read.package.textures == snapshot.package.textures)
+        #expect(!read.package.textures.isEmpty)
+        let content = try #require(editor.ledWall(of: wall)?.content)
+        #expect(StageFileDocument(package: read.package).editor.resourceLibrary[content] == Data([1, 2, 3, 4]))
+
+        // Undo to the start, then redo, comparing every state.
+        for i in stride(from: states.count - 1, to: 0, by: -1) {
+            undo.undo()
+            if editor.store.document != states[i - 1] { Issue.record("undo to state \(i - 1) differs") }
+        }
+        #expect(!undo.canUndo)
+        for i in 1..<states.count {
+            undo.redo()
+            if editor.store.document != states[i] { Issue.record("redo to state \(i) differs") }
+        }
     }
 }

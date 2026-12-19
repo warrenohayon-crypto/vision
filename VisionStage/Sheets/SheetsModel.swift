@@ -129,8 +129,9 @@ final class SheetsModel {
 
     /// Builds the lists a viewport needs that are missing (a new projection or visibility).
     private func ensureLists() {
-        // A pending model rebuild must not be cancelled by a sheet-only change: run it now.
-        if modelRebuildPending { scheduleCompute(after: .zero, rebuildModel: true); return }
+        // A model rebuild is scheduled (or running): let it finish, debounce included, rather than
+        // cancel it. It fills in what this change needs once it lands (see `scheduleCompute`).
+        if modelRebuildPending { return }
         let sheets = editor.store.document.sheetSet.sheets
         let needed = Set(sheets.flatMap(\.viewports).filter { $0.content == .drawing }.map(ListKey.init))
         let needsTable = sheets.contains { $0.viewports.contains { $0.content == .equipmentTable } }
@@ -174,6 +175,8 @@ final class SheetsModel {
             self.lists = built.1
             self.equipment = built.2
             self.isComputing = false
+            // Sheet changes made meanwhile may need lists this build wasn't asked for.
+            if rebuildModel, self.demand > 0 { self.ensureLists() }
         }
     }
 
