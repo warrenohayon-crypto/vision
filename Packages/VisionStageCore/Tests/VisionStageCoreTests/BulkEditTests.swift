@@ -186,6 +186,34 @@ struct BulkEditTests {
         let decoded = try JSONDecoder().decode(StageDocument.self, from: Data(withCycle.utf8))
         #expect(decoded.validate() == [.symbolCycle(a.id), .symbolCycle(b.id), .symbolCycle(c.id)].sorted { $0.symbol < $1.symbol })
     }
+
+    /// The symbol walk's fast path assumes a tree; a broken file with a child listed twice or a
+    /// loop in child lists must still give the same answer and terminate.
+    @Test func symbolWalkHandlesBrokenChildLists() throws {
+        var doc = StageDocument()
+        let a = SymbolDefinition(name: "A"), b = SymbolDefinition(name: "B")
+        try doc.addSymbol(a); try doc.addSymbol(b)
+        let g = StageNode(name: "G", kind: .group), x = StageNode(name: "X", kind: .symbolInstance(SymbolInstance(symbolID: b.id)))
+        try doc.insert(g, into: .symbol(a.id))
+        try doc.insert(x, into: .node(g.id))
+        let json = try jsonString(doc)
+        let xs = x.id.uuidString, gs = g.id.uuidString
+        // X listed twice under G.
+        let twice = json.replacingOccurrences(of: #""childIDs":["\#(xs)"]"#, with: #""childIDs":["\#(xs)","\#(xs)"]"#)
+        #expect(twice != json)
+        let dup = try JSONDecoder().decode(StageDocument.self, from: Data(twice.utf8))
+        #expect(dup.symbolsReachable(from: a.id) == [b.id])
+        #expect(dup.validate().contains(.duplicateChildEntry(parent: .node(g.id), child: x.id)))
+        // A loop: X lists G as its child.
+        let loop = json.replacingOccurrences(of: #""childIDs":[],"classID""#, with: #""childIDs":["\#(gs)"],"classID""#)
+        let looped = try JSONDecoder().decode(StageDocument.self, from: Data(loop.utf8))
+        if looped.node(x.id)?.childIDs == [g.id] {
+            #expect(looped.symbolsReachable(from: a.id) == [b.id])
+            #expect(!looped.validate().isEmpty)
+        } else {
+            Issue.record("could not build the looped document")
+        }
+    }
 }
 
 private extension ValidationIssue {

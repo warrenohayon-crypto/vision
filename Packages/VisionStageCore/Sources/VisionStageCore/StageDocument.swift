@@ -270,10 +270,29 @@ public struct StageDocument: Sendable, Equatable, Codable {
         for item in kind.geometryItems { if case .symbol(let s) = item.source { body(s) } }
     }
 
-    /// Calls `body` for the symbols referenced by a symbol's content (each node visited once).
-    /// `seen` and `stack` are scratch storage, passed in so repeated calls reuse their buffers.
+    /// Calls `body` for the symbols referenced by a symbol's content (each node visited once;
+    /// `body` may see a symbol more than once). `seen` and `stack` are scratch storage, passed in
+    /// so repeated calls reuse their buffers.
     func forEachContentReference(of definition: SymbolDefinition, seen: inout Set<NodeID>, stack: inout [NodeID],
                                  _ body: (SymbolID) -> Void) {
+        // Fast path without a visited set: content built by the structural methods is a tree, so
+        // the walk visits at most `nodes.count` nodes. Only a broken file (a child listed twice or
+        // a loop in child lists) can exceed that; then walk again with the visited set.
+        var budget = nodes.count
+        var found: [SymbolID] = []
+        stack.removeAll(keepingCapacity: true)
+        stack.append(contentsOf: definition.rootNodeIDs)
+        while let id = stack.popLast() {
+            guard budget > 0 else { break }
+            budget -= 1
+            guard let node = nodes[id] else { continue }
+            Self.forEachSymbolReference(of: node.kind) { found.append($0) }
+            stack.append(contentsOf: node.childIDs)
+        }
+        if stack.isEmpty {
+            found.forEach(body)
+            return
+        }
         seen.removeAll(keepingCapacity: true)
         stack.removeAll(keepingCapacity: true)
         stack.append(contentsOf: definition.rootNodeIDs)
