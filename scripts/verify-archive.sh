@@ -24,9 +24,10 @@ check() {  # check <description> <command...>
   local what="$1"; shift
   if "$@" >/dev/null 2>&1; then echo "ok   $what"; else echo "FAIL $what"; failures=$((failures + 1)); fi
 }
-key() { /usr/libexec/PlistBuddy -c "Print :$1" "$PLIST" 2>/dev/null; }
+key() { [ -f "$PLIST" ] && /usr/libexec/PlistBuddy -c "Print :$1" "$PLIST" 2>/dev/null; }  # empty when absent
 
 check "app binary present" test -f "$BIN"
+check "Info.plist present" test -f "$PLIST"
 check "GLTFKit2.framework embedded (glTF/GLB import)" test -d "$FW/GLTFKit2.framework"
 check "app links GLTFKit2 through @rpath" sh -c "otool -L '$BIN' | grep -q '@rpath/GLTFKit2.framework'"
 check "Assimp linked in (FBX/3DS/COLLADA import)" sh -c "strings '$BIN' | grep -q 'Autodesk FBX Importer'"
@@ -37,7 +38,8 @@ check "bundle id is WeProds.VisionStage" test "$(key CFBundleIdentifier)" = WePr
 check "display name is VisionStage" test "$(key CFBundleDisplayName)" = VisionStage
 check "ITSAppUsesNonExemptEncryption is NO" test "$(key ITSAppUsesNonExemptEncryption)" = false
 check "category is graphics-design" test "$(key LSApplicationCategoryType)" = public.app-category.graphics-design
-check "app icon declared" test -n "$(key CFBundleIconName)"
+# macOS: top-level CFBundleIconName; iOS and visionOS: under CFBundleIcons (iPad: CFBundleIcons~ipad).
+check "app icon declared" test -n "$(key CFBundleIconName)$(key CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName)$(key CFBundleIcons~ipad:CFBundlePrimaryIcon:CFBundleIconName)"
 check "compiled asset catalog present" test -f "$RES/Assets.car"
 if [ -d "$APP/Contents" ]; then
   check "Mac binary is universal (arm64 + x86_64)" sh -c "lipo -archs '$BIN' | grep -q x86_64 && lipo -archs '$BIN' | grep -q arm64"

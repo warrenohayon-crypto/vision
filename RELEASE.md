@@ -102,9 +102,10 @@ scripts/bump-build.sh --version 0.2.0    # when the version shown to testers cha
 1. In Xcode's toolbar, set the run destination to **Any visionOS Device (arm64)**. For iPad choose
    **Any iOS Device**; for Mac choose **Any Mac**.
 2. Choose **Product → Archive**. When it finishes, the **Organizer** window opens.
-3. Optional, recommended: in the Organizer, right-click the archive → **Show in Finder**, then drag
+3. **Check the archive before uploading.** In the Organizer, right-click the archive → **Show in Finder**, then drag
    the `.xcarchive` into Terminal after typing `scripts/verify-archive.sh `. Every line should say
-   `ok`.
+   `ok`. Don't upload an archive with a `FAIL` line. A missing importer doesn't stop the build,
+   so this check is the only place it shows up.
 
 Each platform is a separate archive and a separate upload. All three can carry the same version and
 build number.
