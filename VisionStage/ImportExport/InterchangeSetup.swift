@@ -34,6 +34,7 @@ nonisolated enum AppInterchange {
         registry.register(DXFExporter(catalog: catalog))
         // GLB, glTF, USDZ, OBJ (+MTL) and STL (I-07).
         MeshExporters.register(in: &registry, catalog: catalog)
+        registry.registerReportExporters(catalog: catalog) // Equipment list and fixture schedule CSV (P1-01).
         return registry
     }
 
