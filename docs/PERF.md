@@ -570,3 +570,140 @@ file name and the handles.
 - **`updateNode`** now checks only the symbol references an edit adds; the references it keeps were
   already accepted. A file that already contains a symbol cycle no longer makes unrelated kind edits
   inside that symbol throw.
+
+## PERF-02: big 2D drawings in 3D and the plan, and parametric objects in MVR
+
+Machine: the same Apple-silicon Mac as above, release builds, load average 3.5–5 during the runs
+(other agents were building), so treat the timings as ±20 %. The work counters are exact.
+
+### 3D: merged curve meshes (DXF import to first frame)
+
+Harness: `CURVE_PERF=1 [CURVE_PERF_LINES=n] swift test -c release --filter CurveImportPerformance`
+in `Packages/VisionStageMeshImport`. It writes a DXF of n LINEs (500 per row, 100 mm apart, 20 layers),
+imports and finishes it, merges it into a store with a `DocumentRenderer` attached, then renders
+offscreen with `RealityRenderer`: the first frame, a median of 20 more, and 20 single-line moves.
+The baseline is commit 32b1698, the harness on the unchanged renderer.
+
+| 150,000 lines | before (32b1698) | after |
+|---|---|---|
+| import + finish | 1.09 s | 1.08 s |
+| merge + renderer build | 16.44 s | 1.28 s |
+| first frame | 11.02 s | 0.024 s |
+| **import to first frame** | **28.5 s** | **2.4 s** |
+| frame (median) | 4,429 ms | 3.1 ms |
+| entities | 450,003 | 44 (40 chunks) |
+| move one line | 0.02 ms | 0.8 ms (one chunk rebuilt) |
+
+At 50,000 lines it went from 7.25 s to 0.83 s (frame 472 ms → 2.2 ms); at 10,000 lines from 1.22 s
+to 0.24 s (frame 92.9 ms → 2.0 ms).
+
+**How.** A node that is free geometry with curves only and no children (DXF lines, polylines, arcs,
+text-less drafting) gets no entity. `CurveBatchLayer` puts its segments in a bucket per
+(layer, colour, line weight), split into chunks of at most 4,096 segments, one `LowLevelMesh` entity
+per chunk (a three-sided tube per segment, unlit). An edit marks the chunks of the curves it touches
+(moved ancestors, layer and class edits included) and the commit rebuilds only those.
+
+- **Work counters** (`RenderStatistics`): `lastUpdateCurveNodes`, `lastUpdateCurveChunkBuilds`, and
+  `lastUpdateCurveSegments`.
+- **Guard tests** (`CurveBatchTests`):
+  - one move rebuilds 1 node and 1 chunk of a 10,000-line drawing;
+  - a table edit that does not concern curves rebuilds 0 chunks;
+  - a class edit rebuilds only its 302 curves;
+  - 60 random edits with undo match a fresh build.
+- **Symbol templates** merge their curve content the same way, so a 5,000-line block is 2 entities,
+  however many times it is placed.
+- **Picking** runs on the CPU against the model-space segments (`pickCurve(rayOrigin:…)` and
+  `pickCurve(near:)`); the Mac and iPad viewport use it. Chunks carry a box collision only so
+  visionOS taps reach them; the tap is then resolved to a curve on the CPU.
+- **Turning it off:** `RenderOptions.batchCurves = false` gives back one entity per curve node.
+
+### Plan: incremental display list
+
+Before, every edit rebuilt the whole display list off the main thread: 0.26 s for 150,000 lines
+plus 1,000 texts. Each rebuild was then uploaded whole.
+
+| 150,000 lines + 1,000 texts | rebuild | in-place update |
+|---|---|---|
+| move one line | 261 ms | 0.005 ms (median of 20) |
+| the same with a copy of the list held elsewhere (copy-on-write) | | 0.08 ms |
+
+Measured with `DRAFTING_PERF=1 swift test -c release --filter displayListFor150kLines` in
+`Packages/VisionStageCore`.
+
+**How.** `PlanDisplayList.update(_:change:objectCorners:)` redraws only what the change touched:
+- added and changed scene nodes with their subtrees;
+- removed nodes;
+- dimensions anchored on any of these, through a reverse map from anchor to dimension.
+
+**Layout.**
+- Items keep their indices.
+- Content that still fits is overwritten in place; content that does not is appended. Either way
+  the space it leaves becomes holes: degenerate strokes, zero-area triangles and empty texts, which
+  draw nothing.
+- Removed items become empty slots, reused first.
+- The spatial index is updated cell by cell.
+- The origin stays frozen.
+
+**Work counters** (`lastUpdate`): nodes, items, segments, fills and texts written.
+
+**When it rebuilds instead.** The update returns nil, and the model rebuilds in the background as
+before, for:
+- layer, class, symbol, unit, mesh and fixture-type edits;
+- edits inside symbol content;
+- a change of more than 20,000 nodes;
+- an empty list;
+- content more than 2 km from the origin.
+
+`Delta.wantsRebuild` asks for a background rebuild once holes pass half the list.
+
+**App wiring.**
+- `PlanSceneModel` follows the store's change events and folds them (`DocumentChange.formThen`).
+  On the next request it updates the list on the main thread.
+- `PlanRenderer.update(_:delta:)` copies only the changed ranges into buffers allocated with 25 %
+  headroom. Moving a line copies 24 bytes, not the whole list (3.6 MB at 150,000 lines).
+- `ViewportObjects.objectCorners(of:)` gives one node's box, so the full O(n) corner pass now runs
+  only for full builds.
+- Views read the list through the model instead of keeping copies.
+
+**Guard tests.**
+- `PlanDisplayListUpdateTests` (core):
+  - 3 seeds × 150 random edits are checked against a fresh build after every step: moves, inserts,
+    deletes, curve edits that grow and shrink, visibility, grouping, undo and redo, text edits and
+    class edits. About 110 of the edits update in place and about 13 rebuild.
+  - Every step also checks the slot, index and hole bookkeeping.
+  - Exact counters for move, grow, delete with slot reuse, and an anchored dimension (2 nodes).
+  - Far-away content and symbol edits rebuild.
+  - Holes ask for a rebuild.
+- `PlanRendererTests.editsUpdateTheListInPlaceAndUploadOnlyWhatChanged` (AppLogicTests):
+  - the model does 1 build and then in-place updates;
+  - the renderer copies 24 bytes and draws the same pixels as a full upload;
+  - a class edit rebuilds.
+
+**Known differences from a fresh build.**
+- An item added by an update is drawn after the older ones, so a new 3D outline is not depth-sorted
+  among them until the next rebuild.
+- `bounds` only grows until the next rebuild.
+
+### MVR: parametric parameters survive a round trip
+
+- **Export:** each parametric object is written as plain geometry. VisionStage also writes
+  `<UserData><Data provider="VisionStage" ver="1">` with one entry per object UUID: type, parameters,
+  catalog product and a digest of its geometry.
+- **Import:** an object whose geometry still matches the digest gets its parameters back. It is not
+  imported as a mesh with a warning, and `ReimportImpact` no longer counts it as a loss.
+- **Other applications:** they see the geometry only, and keep the block.
+- **Changed in another application:** an object whose geometry changed there keeps the file's
+  geometry, with a note.
+- **Other providers:** their blocks are kept as before.
+
+### Still open (PERF-02)
+
+- **visionOS taps** on merged curves are untested on a device. The chunk collision boxes may catch
+  taps meant for objects behind them; picking then goes to the nearest curve within 2 cm.
+- **Text annotations** are still one entity each in 3D.
+- **Curve colour** in 3D now follows the layer colour when neither the curve nor its class has one,
+  as in the plan.
+- **Moving one curve** costs 0.8 ms in 3D (a 4,096-segment chunk rebuilt), up from 0.02 ms.
+- **Merging** (`ImportMergeCommand`) is now about 0.5 s of the 1.28 s build at 150,000 lines.
+- **Overwriting shared buffers:** `PlanRenderer.update` writes to buffers the GPU may still be
+  reading for the previous frame. At worst one frame shows a mix of old and new segments.
