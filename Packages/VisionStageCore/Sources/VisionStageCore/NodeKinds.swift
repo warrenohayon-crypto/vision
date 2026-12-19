@@ -159,9 +159,12 @@ public struct ParametricObject: Sendable, Equatable, Codable {
 public struct FreeGeometry: Sendable, Equatable, Codable {
     public var items: [GeometryItem]
     public var curves: CurveSet?
+    /// For a modeled solid (D4-01): its editable recipe; `items` then holds the evaluated mesh.
+    /// Optional, so documents without solids encode as before.
+    public var solid: SolidDefinition?
 
-    public init(items: [GeometryItem] = [], curves: CurveSet? = nil) {
-        self.items = items; self.curves = curves
+    public init(items: [GeometryItem] = [], curves: CurveSet? = nil, solid: SolidDefinition? = nil) {
+        self.items = items; self.curves = curves; self.solid = solid
     }
 
     public static func mesh(_ ref: MeshReference) -> FreeGeometry { FreeGeometry(items: [.mesh(ref)]) }

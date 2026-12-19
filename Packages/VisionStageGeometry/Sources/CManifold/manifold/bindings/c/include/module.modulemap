@@ -1,0 +1,5 @@
+// Added for VisionStage (not part of Manifold): the C API as the Swift module CManifold.
+module CManifold {
+    header "manifold/manifoldc.h"
+    export *
+}

@@ -95,6 +95,8 @@ extension StageDocument {
                 issues.append(.unknownSymbol(id, symbolID))
             }
             for item in node.kind.geometryItems { checkMesh(item, node: id, into: &issues) }
+            // A solid's mesh operands (D4-01) must exist too, or it can't be regenerated.
+            for ref in node.kind.solid?.meshReferences ?? [] { checkMesh(.mesh(ref), node: id, into: &issues) }
 
             switch node.kind {
             case .fixture(let f):
