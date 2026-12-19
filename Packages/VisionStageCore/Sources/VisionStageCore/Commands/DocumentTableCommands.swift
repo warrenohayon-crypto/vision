@@ -12,14 +12,17 @@ public struct DocumentTablesEdit: Sendable, Equatable {
     public var hangingPositions: IDTable<HangingPosition>?
     public var fixtureTypes: IDTable<GDTFFixtureType>?
     public var foreignData: [String: String]?
+    /// Looks and cue list: `.some(nil)` removes them, nil leaves them alone.
+    public var lighting: LightingProgram??
 
     public init(info: DocumentInfo? = nil, units: DocumentUnits? = nil, layers: [DesignLayer]? = nil,
                 classes: IDTable<StageClass>? = nil, materials: IDTable<StageMaterial>? = nil, meshes: IDTable<StageMesh>? = nil,
                 recordFormats: IDTable<RecordFormat>? = nil, hangingPositions: IDTable<HangingPosition>? = nil,
-                fixtureTypes: IDTable<GDTFFixtureType>? = nil, foreignData: [String: String]? = nil) {
+                fixtureTypes: IDTable<GDTFFixtureType>? = nil, foreignData: [String: String]? = nil,
+                lighting: LightingProgram?? = nil) {
         self.info = info; self.units = units; self.layers = layers; self.classes = classes; self.materials = materials
         self.meshes = meshes; self.recordFormats = recordFormats; self.hangingPositions = hangingPositions
-        self.fixtureTypes = fixtureTypes; self.foreignData = foreignData
+        self.fixtureTypes = fixtureTypes; self.foreignData = foreignData; self.lighting = lighting
     }
 
     /// Which tables this edit sets.
@@ -35,6 +38,7 @@ public struct DocumentTablesEdit: Sendable, Equatable {
         if hangingPositions != nil { t.insert(.hangingPositions) }
         if fixtureTypes != nil { t.insert(.fixtureTypes) }
         if foreignData != nil { t.insert(.foreignData) }
+        if lighting != nil { t.insert(.lighting) }
         return t
     }
 
@@ -44,7 +48,8 @@ public struct DocumentTablesEdit: Sendable, Equatable {
                            classes: next.classes ?? classes, materials: next.materials ?? materials, meshes: next.meshes ?? meshes,
                            recordFormats: next.recordFormats ?? recordFormats,
                            hangingPositions: next.hangingPositions ?? hangingPositions,
-                           fixtureTypes: next.fixtureTypes ?? fixtureTypes, foreignData: next.foreignData ?? foreignData)
+                           fixtureTypes: next.fixtureTypes ?? fixtureTypes, foreignData: next.foreignData ?? foreignData,
+                           lighting: next.lighting ?? lighting)
     }
 }
 
@@ -72,6 +77,7 @@ public struct SetDocumentTablesCommand: CoalescibleCommand {
         if let v = edit.hangingPositions { old.hangingPositions = document.hangingPositions; document.hangingPositions = v }
         if let v = edit.fixtureTypes { old.fixtureTypes = document.fixtureTypes; document.fixtureTypes = v }
         if let v = edit.foreignData { old.foreignData = document.foreignData; document.foreignData = v }
+        if let v = edit.lighting { old.lighting = .some(document.lighting); document.lighting = v }
         return AppliedCommand(inverse: SetDocumentTablesCommand(old, actionName: actionName), change: DocumentChange(tables: edit.tables))
     }
 
