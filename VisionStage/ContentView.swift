@@ -47,6 +47,7 @@ struct ContentView: View {
                 .aboutButton()
                 .patchSheet(editor: editor)
                 .liveInput(editor: editor)
+                .modeling(editor: editor)
             #else
             // Mac and iPad: the 3D and plan views, with the inspector beside them (F-09).
             StageWorkspaceView(editor: editor)
@@ -55,6 +56,7 @@ struct ContentView: View {
                 .aboutButton()
                 .patchSheet(editor: editor)
                 .liveInput(editor: editor)
+                .modeling(editor: editor)
             #endif
         }
         .sheet(isPresented: $showAddSheet) {
@@ -629,6 +631,7 @@ struct NodeInspectorView: View {
                 FixturePatchSection(editor: editor, id: id, fixture: fixture)
             }
             if node.kind.parametric?.typeID == .deck { DeckInspectorSection(editor: editor, id: id) }
+            ModelingInspectorSection(editor: editor, id: id)
 
             Section {
                 Button(role: .destructive) {

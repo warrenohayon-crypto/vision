@@ -690,6 +690,147 @@
         }
       }
     },
+    "%lld shapes, %lld holes, %lld points" : {
+      "comment" : "Extrusion profile summary: pieces, holes and points.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@shapes@, %#@holes@, %#@points@"
+          },
+          "substitutions" : {
+            "shapes" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg shape"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg shapes"
+                    }
+                  }
+                }
+              }
+            },
+            "holes" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg hole"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg holes"
+                    }
+                  }
+                }
+              }
+            },
+            "points" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg point"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg points"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@shapes@, %#@holes@, %#@points@"
+          },
+          "substitutions" : {
+            "shapes" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg forme"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg formes"
+                    }
+                  }
+                }
+              }
+            },
+            "holes" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg trou"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg trous"
+                    }
+                  }
+                }
+              }
+            },
+            "points" : {
+              "argNum" : 3,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg point"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg points"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld symbols added" : {
       "localizations" : {
         "en" : {
@@ -926,6 +1067,16 @@
         }
       }
     },
+    "A boolean needs two solids." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une opération booléenne demande deux solides."
+          }
+        }
+      }
+    },
     "A checked option keeps those objects as they are; their name, position and layer still follow the file." : {
       "localizations" : {
         "fr" : {
@@ -936,12 +1087,32 @@
         }
       }
     },
+    "A closed mesh can be combined with solids." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un maillage fermé peut être combiné avec des solides."
+          }
+        }
+      }
+    },
     "A length toward the cursor (3500, 3.5m, 12'6\"), length<angle, or dx;dy" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Une longueur vers le curseur (3500, 3.5m, 12'6\"), longueur<angle, ou dx;dy"
+          }
+        }
+      }
+    },
+    "A mesh of the solid is missing." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un maillage du solide est manquant."
           }
         }
       }
@@ -1213,6 +1384,16 @@
         }
       }
     },
+    "An object can’t be combined with its own group." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un objet ne peut pas être combiné avec son propre groupe."
+          }
+        }
+      }
+    },
     "Animations" : {
       "localizations" : {
         "fr" : {
@@ -1447,6 +1628,16 @@
         }
       }
     },
+    "Back to Profile" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenir au profil"
+          }
+        }
+      }
+    },
     "Backline" : {
       "localizations" : {
         "fr" : {
@@ -1567,6 +1758,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Blinders"
+          }
+        }
+      }
+    },
+    "Boolean Solid" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solide booléen"
+          }
+        }
+      }
+    },
+    "Bottom Face" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face inférieure"
           }
         }
       }
@@ -2071,6 +2282,16 @@
         }
       }
     },
+    "Closed mesh" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maillage fermé"
+          }
+        }
+      }
+    },
     "Cold Sparks" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -2089,6 +2310,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Colonnes"
+          }
+        }
+      }
+    },
+    "Computing the solid…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calcul du solide…"
           }
         }
       }
@@ -2523,6 +2754,16 @@
         }
       }
     },
+    "Drag up or down to change the height" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites glisser vers le haut ou le bas pour changer la hauteur"
+          }
+        }
+      }
+    },
     "Draw Arc" : {
       "comment" : "Undo action name.",
       "localizations" : {
@@ -2651,6 +2892,16 @@
         }
       }
     },
+    "Edit Extrusion" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier l’extrusion"
+          }
+        }
+      }
+    },
     "Edit Layer" : {
       "comment" : "Undo action name: a design layer was changed.",
       "localizations" : {
@@ -2672,6 +2923,16 @@
         }
       }
     },
+    "Edit Solid" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le solide"
+          }
+        }
+      }
+    },
     "Edit Symbol" : {
       "comment" : "Undo action name: a symbol definition was changed.",
       "localizations" : {
@@ -2679,6 +2940,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modifier le symbole"
+          }
+        }
+      }
+    },
+    "Edit an operand here, or release the operands to move them and combine them again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifiez un opérande ici, ou libérez les opérandes pour les déplacer et les combiner à nouveau."
           }
         }
       }
@@ -2857,6 +3128,26 @@
         }
       }
     },
+    "Extrude" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extruder"
+          }
+        }
+      }
+    },
+    "Extrusion" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extrusion"
+          }
+        }
+      }
+    },
     "Face" : {
       "comment" : "Snap point kind.",
       "localizations" : {
@@ -2985,6 +3276,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Flammes"
+          }
+        }
+      }
+    },
+    "Flatten" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplatir"
+          }
+        }
+      }
+    },
+    "Flatten keeps the shape as a plain mesh and forgets how it was made." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplatir garde la forme comme simple maillage et oublie comment elle a été construite."
           }
         }
       }
@@ -3359,6 +3670,16 @@
         }
       }
     },
+    "Height Drag Handle" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poignée de hauteur"
+          }
+        }
+      }
+    },
     "Hide" : {
       "localizations" : {
         "fr" : {
@@ -3592,6 +3913,26 @@
         }
       }
     },
+    "Intersect" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intersection"
+          }
+        }
+      }
+    },
+    "Intersect With…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intersection avec…"
+          }
+        }
+      }
+    },
     "Intersection" : {
       "comment" : "Snap point kind.",
       "localizations" : {
@@ -3599,6 +3940,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Intersection"
+          }
+        }
+      }
+    },
+    "Invalid" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non valide"
           }
         }
       }
@@ -4181,6 +4532,16 @@
         }
       }
     },
+    "Modelling" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modélisation"
+          }
+        }
+      }
+    },
     "Monitors / Wedges" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -4515,6 +4876,16 @@
         }
       }
     },
+    "Nothing is left: the solids don’t overlap." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ne reste rien : les solides ne se chevauchent pas."
+          }
+        }
+      }
+    },
     "Nothing to change: this file is already in the document as it is." : {
       "localizations" : {
         "fr" : {
@@ -4571,6 +4942,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Objets remplacés"
+          }
+        }
+      }
+    },
+    "Objects with children can’t be combined." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les objets qui ont des enfants ne peuvent pas être combinés."
           }
         }
       }
@@ -4632,6 +5013,16 @@
         }
       }
     },
+    "One of the objects is not a closed solid (an extrusion with an open end, or a mesh with holes)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’un des objets n’est pas un solide fermé (une extrusion à extrémité ouverte, ou un maillage troué)."
+          }
+        }
+      }
+    },
     "Only Problems" : {
       "localizations" : {
         "fr" : {
@@ -4642,12 +5033,42 @@
         }
       }
     },
+    "Only objects in the scene can be modelled." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seuls les objets de la scène peuvent être modélisés."
+          }
+        }
+      }
+    },
     "Open Patch…" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir le patch…"
+          }
+        }
+      }
+    },
+    "Operands" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opérandes"
+          }
+        }
+      }
+    },
+    "Operation" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opération"
           }
         }
       }
@@ -4828,6 +5249,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le rendu photoréaliste utilise Cycles via Blender, une app gratuite que vous installez vous-même. Téléchargez Blender %@ ou plus récent sur blender.org et placez-le dans le dossier Applications. S’il se trouve ailleurs, localisez-le."
+          }
+        }
+      }
+    },
+    "Pick a closed 2D shape." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez une forme 2D fermée."
+          }
+        }
+      }
+    },
+    "Pick a solid: an extrusion, a boolean solid or a closed mesh." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez un solide : une extrusion, un solide booléen ou un maillage fermé."
           }
         }
       }
@@ -5044,6 +5485,16 @@
         }
       }
     },
+    "Profile" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil"
+          }
+        }
+      }
+    },
     "Projection Screens" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -5168,6 +5619,16 @@
         }
       }
     },
+    "Release Operands" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libérer les opérandes"
+          }
+        }
+      }
+    },
     "Remove Stair Point" : {
       "localizations" : {
         "fr" : {
@@ -5245,6 +5706,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Renuméroter…"
+          }
+        }
+      }
+    },
+    "Replace Profile" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer le profil"
+          }
+        }
+      }
+    },
+    "Replace Profile…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer le profil…"
           }
         }
       }
@@ -5467,6 +5948,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sélectionner les non patchés"
+          }
+        }
+      }
+    },
+    "Select the closed shape that becomes the profile of “%@”." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionnez la forme fermée qui devient le profil de « %@ »."
+          }
+        }
+      }
+    },
+    "Select the solid to intersect with “%@”." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionnez le solide à intersecter avec « %@ »."
+          }
+        }
+      }
+    },
+    "Select the solid to subtract from “%@”." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionnez le solide à soustraire de « %@ »."
+          }
+        }
+      }
+    },
+    "Select the solid to unite with “%@”." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionnez le solide à unir à « %@ »."
           }
         }
       }
@@ -5946,6 +6467,26 @@
         }
       }
     },
+    "Subtract" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soustraction"
+          }
+        }
+      }
+    },
+    "Subtract…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soustraire…"
+          }
+        }
+      }
+    },
     "Subwoofers" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -6099,6 +6640,36 @@
         }
       }
     },
+    "The document changed while the solid was being computed. Try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le document a changé pendant le calcul du solide. Réessayez."
+          }
+        }
+      }
+    },
+    "The geometry kernel failed (%@)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le noyau géométrique a échoué (%@)."
+          }
+        }
+      }
+    },
+    "The height can’t be zero." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La hauteur ne peut pas être nulle."
+          }
+        }
+      }
+    },
     "The import couldn’t be added to the document." : {
       "localizations" : {
         "fr" : {
@@ -6115,6 +6686,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La bibliothèque n’a pas de données DMX. Indiquez combien de canaux chaque produit utilise dans son mode DMX ; les nombres sont enregistrés dans ce document. Les projecteurs avec un fichier GDTF utilisent le GDTF."
+          }
+        }
+      }
+    },
+    "The object no longer exists." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’objet n’existe plus."
+          }
+        }
+      }
+    },
+    "The shape crosses itself." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La forme se croise elle-même."
+          }
+        }
+      }
+    },
+    "The shape is not closed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La forme n’est pas fermée."
+          }
+        }
+      }
+    },
+    "The shapes are not in the same plane." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les formes ne sont pas dans le même plan."
+          }
+        }
+      }
+    },
+    "The taper must be more than 0 %." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dépouille doit être supérieure à 0 %."
           }
         }
       }
@@ -6230,12 +6851,32 @@
         }
       }
     },
+    "Top Face" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Face supérieure"
+          }
+        }
+      }
+    },
     "Top Height" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hauteur du dessus"
+          }
+        }
+      }
+    },
+    "Top Size" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taille du haut"
           }
         }
       }
@@ -6267,6 +6908,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Structures"
+          }
+        }
+      }
+    },
+    "Turns this closed shape into a solid of this height. Shapes inside the outline become holes. Top Size below 100 % tapers the sides." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transforme cette forme fermée en solide de cette hauteur. Les formes à l’intérieur du contour deviennent des trous. Une taille du haut inférieure à 100 % incline les côtés."
           }
         }
       }
@@ -6318,6 +6969,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dégrouper"
+          }
+        }
+      }
+    },
+    "Union" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Union"
+          }
+        }
+      }
+    },
+    "Union With…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Union avec…"
           }
         }
       }
@@ -6606,6 +7277,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "VisionStage"
+          }
+        }
+      }
+    },
+    "Volume" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume"
           }
         }
       }
@@ -7567,6 +8248,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "sACN (E1.31)"
+          }
+        }
+      }
+    },
+    "solid.name.intersect" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intersection"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intersection"
+          }
+        }
+      }
+    },
+    "solid.name.subtract" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtraction"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soustraction"
+          }
+        }
+      }
+    },
+    "solid.name.union" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Union"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Union"
           }
         }
       }

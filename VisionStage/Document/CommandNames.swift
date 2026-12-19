@@ -23,6 +23,7 @@ enum CommandNames {
         case "Edit": String(localized: "Edit", comment: "Undo action name: a generic edit.")
         case "Edit Class": String(localized: "Edit Class", comment: "Undo action name: a class was changed.")
         case "Edit Deck": String(localized: "Edit Deck", comment: "Undo action name: a stage deck's parameters were changed.")
+        case "Edit Solid": String(localized: "Edit Solid", comment: "Undo action name: a modelled solid was changed.")
         case "Edit Layer": String(localized: "Edit Layer", comment: "Undo action name: a design layer was changed.")
         case "Edit Symbol": String(localized: "Edit Symbol", comment: "Undo action name: a symbol definition was changed.")
         case "Group": String(localized: "undo.group", defaultValue: "Group", comment: "Undo action name (a verb): objects were grouped.")

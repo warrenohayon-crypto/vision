@@ -1,7 +1,7 @@
 #!/bin/bash
 # Type-check the VisionStage app, including the local Swift packages it links
 # (VisionStageCore, VisionStageInterchange, VisionStageRender, VisionStageDMX, VisionStageMeshImport,
-# VisionStageRenderJob).
+# VisionStageRenderJob, VisionStageGeometry).
 # Works without any simulator runtime or platform download: it only needs the SDKs.
 #
 # Usage: scripts/typecheck-app.sh [visionos|macos|ios|all]   (default: visionos)
@@ -77,6 +77,14 @@ if [ -d "$MESH/Sources/VisionStageMeshImport" ]; then
     app_flags+=(-I "$hdr" -Xcc "-fmodule-map-file=$hdr/module.modulemap")
   fi
   emit VisionStageMeshImport "$MESH/Sources/VisionStageMeshImport" "${mesh_flags[@]+"${mesh_flags[@]}"}"
+fi
+# D4-01: free-form modelling. Its C++ target (Manifold) is only needed as a Clang module here:
+# type-checking reads the C API header, nothing is compiled or linked.
+GEOM="$ROOT/Packages/VisionStageGeometry"
+if [ -d "$GEOM/Sources/VisionStageGeometry" ]; then
+  cinc="$GEOM/Sources/CManifold/manifold/bindings/c/include"
+  emit VisionStageGeometry "$GEOM/Sources/VisionStageGeometry" -I "$cinc" -Xcc "-fmodule-map-file=$cinc/module.modulemap"
+  app_flags+=(-I "$cinc" -Xcc "-fmodule-map-file=$cinc/module.modulemap")
 fi
 # X1-01: the photoreal render job (imports VisionStageMeshImport, so it needs the same search paths).
 [ -d "$ROOT/Packages/VisionStageRenderJob/Sources/VisionStageRenderJob" ] && \
