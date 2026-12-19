@@ -123,6 +123,12 @@ final class ModelBuilder {
             local: .translation(p), parent: parent, role: .solid)
     }
 
+    /// Ready-made triangles in the builder's frame (each a part of its own, or of the current assembly).
+    func mesh(_ mesh: MeshData, _ m: MaterialKey, role: PrimitiveRole = .solid) {
+        guard !mesh.isEmpty else { return }
+        _ = add(mesh, m, local: matrix_identity_float4x4, parent: nil, role: role)
+    }
+
     /// A tube from a to b (truss chords, diagonals, stand legs …).
     func member(_ a: SIMD3<Float>, _ b: SIMD3<Float>, r: Float, _ m: MaterialKey, parent: Frame? = nil) {
         let v = b - a
