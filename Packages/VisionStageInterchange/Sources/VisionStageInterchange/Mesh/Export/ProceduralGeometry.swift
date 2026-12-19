@@ -82,8 +82,19 @@ public struct BoxProductGeometry: ProceduralGeometrySource {
         return DeckParameters(p)
     }
 
+    /// A parametric LED wall or line array (D1-02), drawn from its model rather than as a box.
+    func parametricModel(of node: StageNode) -> ParametricModel? {
+        guard case .parametric(let p) = node.kind, ParametricModel.isD1_02Object(p) else { return nil }
+        return ParametricModel.model(for: p, catalog: catalog)
+    }
+
     public func geometryKey(for node: StageNode, in document: StageDocument) -> String? {
         if let deck = deck(of: node) { return "deck \(deck)" }
+        if case .parametric(let p) = node.kind, ParametricModel.isD1_02Object(p), p.importedGeometry.isEmpty {
+            var params = p.parameters
+            params[LEDWallParameters.Key.content] = nil
+            return "parametric \(p.typeID) \(params.sorted { $0.key < $1.key })"
+        }
         return size(for: node).map { "box \($0.x) \($0.y) \($0.z)" }
     }
 
@@ -111,11 +122,37 @@ public struct BoxProductGeometry: ProceduralGeometrySource {
             }
             return ProceduralGeometry(name: node.name, parts: parts)
         }
+        if let model = parametricModel(of: node) {
+            return ProceduralGeometry(name: node.name, parts: Self.parts(of: model))
+        }
         guard let size = size(for: node) else { return nil }
         let box = SampleDocuments.boxMesh(name: "Box", size: SIMD3<Float>(size))
         let material = ExportScene.Material(name: "Product", baseColor: StageColor(red: 0.35, green: 0.35, blue: 0.35), roughness: 0.6)
         return ProceduralGeometry(name: "\(node.name) box", parts: [
             .init(material: material, positions: box.positions, normals: box.normals, indices: box.parts.flatMap(\.indices)),
         ], isApproximation: true)
+    }
+}
+
+extension BoxProductGeometry {
+    /// A parametric model's solid parts, one per material (overlays are left out).
+    static func parts(of model: ParametricModel) -> [ProceduralGeometry.Part] {
+        let mesh = model.mesh(name: "Parametric")
+        let materials = model.solidMaterials
+        return mesh.parts.compactMap { part -> ProceduralGeometry.Part? in
+            guard part.materialSlot < materials.count, !part.indices.isEmpty else { return nil }
+            let m = model.materials[materials[part.materialSlot]]
+            var map: [UInt32: UInt32] = [:]
+            var positions: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = []
+            let indices = part.indices.map { i -> UInt32 in
+                if let j = map[i] { return j }
+                let j = UInt32(positions.count)
+                positions.append(mesh.positions[Int(i)]); normals.append(mesh.normals[Int(i)])
+                map[i] = j
+                return j
+            }
+            return .init(material: ExportScene.Material(name: m.name, baseColor: m.color, metallic: m.metallic, roughness: m.roughness),
+                         positions: positions, normals: normals, indices: indices)
+        }
     }
 }

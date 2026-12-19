@@ -379,6 +379,9 @@ struct MVRSceneWriter {
             var items = p.importedGeometry
             if items.isEmpty, let deck = DeckParameters(p), let item = try deckItem(DeckLayout(deck), nodeID: id) {
                 items = [item]   // the deck's own platforms, legs, skirts and rails
+            } else if items.isEmpty, ParametricModel.isD1_02Object(p), let model = ParametricModel.model(for: p),
+                      let item = try parametricItem(model, nodeID: id) {
+                items = [item]   // an LED wall's cabinets and rigging, a line array's boxes and frame (D1-02)
             } else if items.isEmpty, let box = try boxItem(for: p, nodeID: id) {
                 items = [box]
                 report.approximated("parametric.geometry", message: "\(label): drawn as a box from its size (the parametric shape is not part of MVR).",
@@ -730,6 +733,23 @@ struct MVRSceneWriter {
         }
         guard let data = try? GLBWriter.write(mesh, slotMaterials: materials) else { return nil }
         let name = uniqueFileName(Self.glbBaseName(name: document.node(nodeID)?.name ?? "Deck", sourceFile: nil))
+        files[name] = data
+        meshFiles[MeshKey(mesh: meshID, materials: [])] = .some(name)
+        return .mesh(MeshReference(meshID: meshID))
+    }
+
+    /// A parametric LED wall's or line array's solids (D1-02) as a GLB mesh, one material per
+    /// surface (the coverage preview is not exported).
+    mutating func parametricItem(_ model: ParametricModel, nodeID: NodeID) throws -> GeometryItem? {
+        let meshID = DeterministicID.make(MeshID.self, "mvr-export", "parametric", nodeID.uuidString)
+        let mesh = model.mesh(id: meshID, name: document.node(nodeID)?.name ?? "Object")
+        let materials: [StageMaterial?] = model.solidMaterials.map { index in
+            let m = model.materials[index]
+            return StageMaterial(id: DeterministicID.make(MaterialID.self, "mvr-export", "parametric", m.name),
+                                 name: m.name, baseColor: m.color, metallic: m.metallic, roughness: m.roughness)
+        }
+        guard let data = try? GLBWriter.write(mesh, slotMaterials: materials) else { return nil }
+        let name = uniqueFileName(Self.glbBaseName(name: document.node(nodeID)?.name ?? "Object", sourceFile: nil))
         files[name] = data
         meshFiles[MeshKey(mesh: meshID, materials: [])] = .some(name)
         return .mesh(MeshReference(meshID: meshID))

@@ -392,6 +392,8 @@ private final class DXFDocumentWriter {
         case .parametric(let p):
             if p.importedGeometry.isEmpty, let deck = DeckParameters(p) {
                 try writeDeck(DeckLayout(deck), transform: m, layer: layer, into: target)
+            } else if ParametricModel.isD1_02Object(p), let model = ParametricModel.model(for: p, catalog: catalog) {
+                try writeParametric(model, transform: m, layer: layer, into: target)
             } else if p.importedGeometry.isEmpty {
                 consumedChildren = try writeProduct(node, box: productBox(for: p), transform: m, layer: layer, into: target)
             } else {
@@ -845,6 +847,48 @@ private final class DXFDocumentWriter {
             }
             guard !triangles.isEmpty, part.materialSlot < layout.surfaces.count else { continue }
             let colour = DXFColourOut(layout.material(for: layout.surfaces[part.materialSlot]).color)
+            if useFaces {
+                for (a, b, c) in triangles {
+                    try tick()
+                    entity("3DFACE", layer: layer, colour: colour, in: target) { w in
+                        w.tag(100, "AcDbFace")
+                        w.point(10, world[Int(a)]); w.point(11, world[Int(b)]); w.point(12, world[Int(c)]); w.point(13, world[Int(c)])
+                    }
+                }
+            } else {
+                try writePolyface(world, triangles: triangles, colour: colour, layer: layer, into: target)
+            }
+        }
+    }
+
+    /// A parametric LED wall or line array (D1-02): its plan detail (every column's face along
+    /// the curve, the boxes, the aiming line) in plan, its solids as faces in 3D.
+    func writeParametric(_ model: ParametricModel, transform m: simd_double4x4, layer: String, into target: DXFTarget) throws {
+        if plan {
+            let p = plane(m)
+            for segment in model.planSegments {
+                try tick()
+                let a = SIMD2(segment.a.x, segment.a.y), b = SIMD2(segment.b.x, segment.b.y)
+                writeChain(Chain(points: [a, b], bulges: [0, 0], closed: false, single: nil), plane: p, colour: nil, layer: layer, into: target)
+            }
+            return
+        }
+        let mesh = model.mesh(name: "Parametric")
+        let world = mesh.positions.map { out((m * SIMD4(SIMD3<Double>($0), 1)).xyz) }
+        guard !world.isEmpty else { return }
+        extend(target, world)
+        let flip = m.determinant < 0
+        let materials = model.solidMaterials
+        for part in mesh.parts {
+            var triangles: [(UInt32, UInt32, UInt32)] = []
+            var i = 0
+            while i + 2 < part.indices.count {
+                let a = part.indices[i], b = part.indices[i + 1], c = part.indices[i + 2]
+                i += 3
+                triangles.append(flip ? (a, c, b) : (a, b, c))
+            }
+            guard !triangles.isEmpty, part.materialSlot < materials.count else { continue }
+            let colour = DXFColourOut(model.materials[materials[part.materialSlot]].color)
             if useFaces {
                 for (a, b, c) in triangles {
                     try tick()
