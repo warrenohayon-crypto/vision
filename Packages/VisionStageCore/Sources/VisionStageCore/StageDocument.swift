@@ -24,6 +24,9 @@ public struct StageDocument: Sendable, Equatable, Codable {
     public var fixtureTypes: IDTable<GDTFFixtureType>
     /// Opaque document-level data from other formats (e.g. MVR scene `UserData`).
     public var foreignData: [String: String]
+    /// Saved views and option layouts for client presentations (P3-02); nil when there are none,
+    /// so documents without them encode exactly as before. Read it through ``presentationSetup``.
+    public var presentation: PresentationSetup?
 
     public private(set) var nodes: IDTable<StageNode>
     public private(set) var sceneRootIDs: [NodeID]
@@ -41,6 +44,7 @@ public struct StageDocument: Sendable, Equatable, Codable {
         self.hangingPositions = IDTable()
         self.fixtureTypes = IDTable()
         self.foreignData = [:]
+        self.presentation = nil
         self.nodes = IDTable()
         self.sceneRootIDs = []
         self.symbols = IDTable()
