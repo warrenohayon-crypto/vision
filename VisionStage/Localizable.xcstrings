@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ %%" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ %%"
+          }
+        }
+      }
+    },
     "%@ (%lld)" : {
       "comment" : "Library section: product family and its product count.",
       "localizations" : {
@@ -24,6 +34,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ ajouté à la scène"
+          }
+        }
+      }
+    },
+    "%@ packets/s" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ paquets/s"
           }
         }
       }
@@ -1102,6 +1122,16 @@
         }
       }
     },
+    "Another app is using the DMX port and does not share it. Quit it, or turn this protocol off." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une autre app utilise le port DMX et ne le partage pas. Quittez-la ou désactivez ce protocole."
+          }
+        }
+      }
+    },
     "Apply" : {
       "localizations" : {
         "fr" : {
@@ -1128,6 +1158,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Approximé ou non importé"
+          }
+        }
+      }
+    },
+    "Art-Net" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Art-Net"
+          }
+        }
+      }
+    },
+    "Art-Net Numbering" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Numérotation Art-Net"
+          }
+        }
+      }
+    },
+    "Art-Net™ Designed by and Copyright Artistic Licence." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Art-Net™ Designed by and Copyright Artistic Licence."
           }
         }
       }
@@ -1181,6 +1241,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Patch automatique…"
+          }
+        }
+      }
+    },
+    "Automatic" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatique"
           }
         }
       }
@@ -1792,6 +1862,46 @@
         }
       }
     },
+    "Could not answer a console’s Art-Net poll (local network access may be off in Settings)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de répondre à l’ArtPoll d’une console (l’accès au réseau local est peut-être désactivé dans Réglages)."
+          }
+        }
+      }
+    },
+    "Could not join the multicast group of universe %lld. On iPad and Vision Pro this needs Apple’s multicast permission; use unicast instead." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de rejoindre le groupe multicast de l’univers %lld. Sur iPad et Vision Pro, il faut l’autorisation multicast d’Apple ; utilisez plutôt l’unicast."
+          }
+        }
+      }
+    },
+    "Could not listen on port %lld (%@). Check the app’s network permission." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’écouter le port %lld (%@). Vérifiez l’autorisation réseau de l’app."
+          }
+        }
+      }
+    },
+    "Could not open the %@ socket." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ouvrir le socket %@."
+          }
+        }
+      }
+    },
     "Couldn’t open the 3D view. Try again." : {
       "comment" : "visionOS or iPad only, so a Mac build doesn't extract it.",
       "extractionState" : "manual",
@@ -1831,6 +1941,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Patch DMX"
+          }
+        }
+      }
+    },
+    "DMX mode not in its GDTF: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode DMX absent de son GDTF : %@"
           }
         }
       }
@@ -2023,6 +2143,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Télécharger Blender"
+          }
+        }
+      }
+    },
+    "Drive fixtures from a lighting console (sACN, Art-Net)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Piloter les projecteurs depuis une console lumière (sACN, Art-Net)"
+          }
+        }
+      }
+    },
+    "Driven Fixtures" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projecteurs pilotés"
           }
         }
       }
@@ -2325,6 +2465,26 @@
         }
       }
     },
+    "Fixtures follow the console while this is on. Nothing is written to the document." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les projecteurs suivent la console tant que c’est activé. Rien n’est écrit dans le document."
+          }
+        }
+      }
+    },
+    "Fixtures with a GDTF file follow its channels. Library fixtures without one follow a default layout once the patch sheet has their channel count: moving heads Pan, Tilt, Dimmer, Red, Green, Blue, Shutter, Zoom; others Dimmer, Red, Green, Blue, Shutter, Zoom (3 channels: Red, Green, Blue)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les projecteurs avec un fichier GDTF suivent ses canaux. Ceux de la bibliothèque sans GDTF suivent une disposition par défaut dès que la feuille de patch indique leur nombre de canaux : lyres Pan, Tilt, Gradateur, Rouge, Vert, Bleu, Obturateur, Zoom ; les autres Gradateur, Rouge, Vert, Bleu, Obturateur, Zoom (3 canaux : Rouge, Vert, Bleu)."
+          }
+        }
+      }
+    },
     "Fixtures: %lld" : {
       "localizations" : {
         "fr" : {
@@ -2486,6 +2646,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mobilier & Sécurité"
+          }
+        }
+      }
+    },
+    "GDTF file missing: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichier GDTF manquant : %@"
           }
         }
       }
@@ -2826,12 +2996,32 @@
         }
       }
     },
+    "Input" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrée"
+          }
+        }
+      }
+    },
     "Inspector" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inspecteur"
+          }
+        }
+      }
+    },
+    "Interface" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interface"
           }
         }
       }
@@ -2872,6 +3062,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Éléments (%lld)"
+          }
+        }
+      }
+    },
+    "Join sACN Multicast Groups" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rejoindre les groupes multicast sACN"
           }
         }
       }
@@ -3119,6 +3319,36 @@
         }
       }
     },
+    "Live Input" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrée en direct"
+          }
+        }
+      }
+    },
+    "Live Input…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrée en direct…"
+          }
+        }
+      }
+    },
+    "Live input is off." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’entrée en direct est désactivée."
+          }
+        }
+      }
+    },
     "Loading the scene…" : {
       "localizations" : {
         "fr" : {
@@ -3293,6 +3523,16 @@
         }
       }
     },
+    "Multicast Groups Joined" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Groupes multicast rejoints"
+          }
+        }
+      }
+    },
     "Multipatch fixtures take their parent’s number." : {
       "localizations" : {
         "fr" : {
@@ -3319,6 +3559,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nom, ID, type ou adresse"
+          }
+        }
+      }
+    },
+    "Network" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réseau"
           }
         }
       }
@@ -3445,6 +3695,26 @@
         }
       }
     },
+    "No channel count: set one in the patch sheet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de nombre de canaux : indiquez-le dans la feuille de patch"
+          }
+        }
+      }
+    },
+    "No data" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune donnée"
+          }
+        }
+      }
+    },
     "No overlaps, no invalid addresses, no duplicate fixture numbers." : {
       "localizations" : {
         "fr" : {
@@ -3471,6 +3741,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun"
+          }
+        }
+      }
+    },
+    "Not Patched" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non patchés"
           }
         }
       }
@@ -3511,6 +3791,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rien à changer : ce fichier est déjà dans le document tel quel."
+          }
+        }
+      }
+    },
+    "Nothing to drive in mode %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien à piloter dans le mode %@"
           }
         }
       }
@@ -3567,6 +3857,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Décalage appliqué : %1$@, %2$@, %3$@ m"
+          }
+        }
+      }
+    },
+    "On iPad and Apple Vision Pro, sACN multicast and Art-Net discovery need a permission Apple grants to the app. Without it, set the console to send sACN or Art-Net unicast to this device’s address." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur iPad et Apple Vision Pro, le multicast sACN et la découverte Art-Net exigent une autorisation qu’Apple accorde à l’app. Sans elle, réglez la console pour envoyer le sACN ou l’Art-Net en unicast à l’adresse de cet appareil."
           }
         }
       }
@@ -3637,6 +3937,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vue d’ensemble 1:50"
+          }
+        }
+      }
+    },
+    "Packet to screen: %@ ms on average (receive to beams updated)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du paquet à l’écran : %@ ms en moyenne (réception jusqu’aux faisceaux mis à jour)."
+          }
+        }
+      }
+    },
+    "Pan %@°" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pan %@°"
           }
         }
       }
@@ -3762,6 +4082,26 @@
         }
       }
     },
+    "Port-Address 0 = Universe 1" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Port-Address 0 = univers 1"
+          }
+        }
+      }
+    },
+    "Port-Address 1 = Universe 1" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Port-Address 1 = univers 1"
+          }
+        }
+      }
+    },
     "Power" : {
       "localizations" : {
         "fr" : {
@@ -3822,6 +4162,16 @@
         }
       }
     },
+    "Problems" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Problèmes"
+          }
+        }
+      }
+    },
     "Product" : {
       "localizations" : {
         "fr" : {
@@ -3849,6 +4199,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lecture"
+          }
+        }
+      }
+    },
+    "Receive Live DMX" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recevoir le DMX en direct"
           }
         }
       }
@@ -4279,6 +4639,16 @@
         }
       }
     },
+    "Shutter Closed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obturateur fermé"
+          }
+        }
+      }
+    },
     "Size: %@ × %@ × %@ m (W × D × H)" : {
       "localizations" : {
         "en" : {
@@ -4406,6 +4776,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pas : %lld"
+          }
+        }
+      }
+    },
+    "Strobe %@ Hz" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strobe %@ Hz"
           }
         }
       }
@@ -4573,6 +4953,16 @@
         }
       }
     },
+    "This Device" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet appareil"
+          }
+        }
+      }
+    },
     "This file replaces objects already in the document with what the format could keep of them. Once the import is added:" : {
       "localizations" : {
         "fr" : {
@@ -4609,6 +4999,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cette version de l’app ne sait pas importer les fichiers %@."
+          }
+        }
+      }
+    },
+    "Tilt %@°" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tilt %@°"
           }
         }
       }
@@ -4757,6 +5157,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Univers %@"
+          }
+        }
+      }
+    },
+    "Universe %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Univers %lld"
+          }
+        }
+      }
+    },
+    "Universes Received" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Univers reçus"
           }
         }
       }
@@ -4962,6 +5382,16 @@
         }
       }
     },
+    "Waiting for sACN or Art-Net…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente de sACN ou d’Art-Net…"
+          }
+        }
+      }
+    },
     "Warnings" : {
       "localizations" : {
         "fr" : {
@@ -5099,6 +5529,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Z vers le haut"
+          }
+        }
+      }
+    },
+    "Zoom %@°" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoom %@°"
           }
         }
       }
@@ -5741,6 +6181,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Projecteur sans nom"
+          }
+        }
+      }
+    },
+    "sACN (E1.31)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sACN (E1.31)"
           }
         }
       }

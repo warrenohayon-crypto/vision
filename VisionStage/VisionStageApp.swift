@@ -27,6 +27,7 @@ struct VisionStageApp: App {
         #endif
         .commands { ImportExportCommands() }
         .commands { PatchCommands() }
+        .commands { LiveInputCommands() }
         #if os(macOS)
         // File > New from the demo rig (the Mac has no document launch screen).
         .commands { DemoDocumentCommands() }

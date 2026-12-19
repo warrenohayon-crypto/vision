@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		E7FB930A273114FFEF832650 /* VisionStageDMX in Frameworks */ = {isa = PBXBuildFile; productRef = 0D36D4C125829B16ED981EFE /* VisionStageDMX */; };
 		B408BE1BB8E7BDD5F7DDE0F1 /* VisionStageRenderJob in Frameworks */ = {isa = PBXBuildFile; productRef = B3AA37DC972910CBF0155B83 /* VisionStageRenderJob */; };
 		6AD4DF4E91B52E58DB6F8272 /* VisionStageMeshImport in Frameworks */ = {isa = PBXBuildFile; productRef = DAA931E270EE102F0143E60A /* VisionStageMeshImport */; };
 		126C7BEF29848075B4B92BF7 /* VisionStageRender in Frameworks */ = {isa = PBXBuildFile; productRef = 29E680EB127048DF14645761 /* VisionStageRender */; };
@@ -15,6 +16,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		4EC9824B0779B45FDD756DE5 /* VisionStageDMX */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = VisionStageDMX; sourceTree = "<group>"; };
 		F1A51C19101649D1902903C2 /* VisionStageRenderJob */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = VisionStageRenderJob; sourceTree = "<group>"; };
 		C79508ADDBE373DBB8E39668 /* VisionStageMeshImport */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = VisionStageMeshImport; sourceTree = "<group>"; };
 		4936D80731842BEEEBC2338E /* VisionStageRender */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = VisionStageRender; sourceTree = "<group>"; };
@@ -49,6 +51,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E7FB930A273114FFEF832650 /* VisionStageDMX in Frameworks */,
 				B408BE1BB8E7BDD5F7DDE0F1 /* VisionStageRenderJob in Frameworks */,
 				6AD4DF4E91B52E58DB6F8272 /* VisionStageMeshImport in Frameworks */,
 				126C7BEF29848075B4B92BF7 /* VisionStageRender in Frameworks */,
@@ -80,6 +83,7 @@
 		8627901D2F59C44700A0FFBD /* Packages */ = {
 			isa = PBXGroup;
 			children = (
+				4EC9824B0779B45FDD756DE5 /* VisionStageDMX */,
 				F1A51C19101649D1902903C2 /* VisionStageRenderJob */,
 				C79508ADDBE373DBB8E39668 /* VisionStageMeshImport */,
 				4936D80731842BEEEBC2338E /* VisionStageRender */,
@@ -109,6 +113,7 @@
 			);
 			name = VisionStage;
 			packageProductDependencies = (
+				0D36D4C125829B16ED981EFE /* VisionStageDMX */,
 				B3AA37DC972910CBF0155B83 /* VisionStageRenderJob */,
 				DAA931E270EE102F0143E60A /* VisionStageMeshImport */,
 				29E680EB127048DF14645761 /* VisionStageRender */,
@@ -184,14 +189,20 @@
 				"ASSETCATALOG_COMPILER_APPICON_NAME[sdk=macosx*]" = AppIconFlat;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "$(VS_MULTICAST_ENTITLEMENTS)";
+				"CODE_SIGN_ENTITLEMENTS[sdk=xros*]" = "$(VS_MULTICAST_ENTITLEMENTS)";
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
+				VS_MULTICAST_ENTITLEMENTS = "";
 				INFOPLIST_FILE = "$(TARGET_NAME)/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = VisionStage;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.graphics-design";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "VisionStage listens for sACN and Art-Net from your lighting console to show the fixtures live.";
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
@@ -234,14 +245,20 @@
 				"ASSETCATALOG_COMPILER_APPICON_NAME[sdk=macosx*]" = AppIconFlat;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "$(VS_MULTICAST_ENTITLEMENTS)";
+				"CODE_SIGN_ENTITLEMENTS[sdk=xros*]" = "$(VS_MULTICAST_ENTITLEMENTS)";
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
+				VS_MULTICAST_ENTITLEMENTS = "";
 				INFOPLIST_FILE = "$(TARGET_NAME)/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = VisionStage;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.graphics-design";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "VisionStage listens for sACN and Art-Net from your lighting console to show the fixtures live.";
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
@@ -418,6 +435,10 @@
 /* End XCConfigurationList section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		0D36D4C125829B16ED981EFE /* VisionStageDMX */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = VisionStageDMX;
+		};
 		B3AA37DC972910CBF0155B83 /* VisionStageRenderJob */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = VisionStageRenderJob;

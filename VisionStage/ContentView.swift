@@ -46,6 +46,7 @@ struct ContentView: View {
                 .importExport(editor: editor)
                 .aboutButton()
                 .patchSheet(editor: editor)
+                .liveInput(editor: editor)
             #else
             // Mac and iPad: the 3D and plan views, with the inspector beside them (F-09).
             StageWorkspaceView(editor: editor)
@@ -53,6 +54,7 @@ struct ContentView: View {
                 .importExport(editor: editor)
                 .aboutButton()
                 .patchSheet(editor: editor)
+                .liveInput(editor: editor)
             #endif
         }
         .sheet(isPresented: $showAddSheet) {

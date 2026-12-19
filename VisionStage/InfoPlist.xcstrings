@@ -1,6 +1,24 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "NSLocalNetworkUsageDescription" : {
+      "comment" : "Info.plist: why the app asks for local network access (live sACN / Art-Net input, L2-01).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VisionStage listens for sACN and Art-Net from your lighting console to show the fixtures live."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VisionStage écoute le sACN et l’Art-Net de votre console lumière pour montrer les projecteurs en direct."
+          }
+        }
+      }
+    },
     "VisionStage Document" : {
       "comment" : "Info.plist: the document type name (CFBundleTypeName) and the exported type's description (UTTypeDescription), which use their English value as the key.",
       "extractionState" : "manual",
