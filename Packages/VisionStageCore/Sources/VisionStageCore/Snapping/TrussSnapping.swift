@@ -189,14 +189,29 @@ public struct TrussSnapIndex: Sendable {
     /// The visible straight truss spans of a document's scene, minus `excluded` (pass the dragged
     /// node's subtree). `worldTransforms` (from ``StageDocument/worldTransforms()``) is computed if
     /// not given.
+    ///
+    /// With `excludingLocked` (the default), spans that are locked, sit under a locked node or on
+    /// a locked layer (theirs or an ancestor's) are left out: a fixture snapped onto one would
+    /// become its child and could no longer be dragged off.
     public init(document: StageDocument, catalog: ProductCatalog, excluding excluded: Set<NodeID> = [],
-                worldTransforms: [NodeID: StageTransform]? = nil) {
+                excludingLocked: Bool = true, worldTransforms: [NodeID: StageTransform]? = nil) {
         let worlds = worldTransforms ?? document.worldTransforms()
         for id in document.visibleSceneNodeIDs() where !excluded.contains(id) {
             guard let node = document.node(id), let section = TrussSection.resolve(node, catalog: catalog),
                   let world = worlds[id] else { continue }
+            if excludingLocked && Self.isMoveLocked(id, in: document) { continue }
             add(nodeID: id, world: world, section: section)
         }
+    }
+
+    /// The node, an ancestor, or the layer of either is locked.
+    static func isMoveLocked(_ id: NodeID, in document: StageDocument) -> Bool {
+        for nid in [id] + document.ancestorIDs(of: id) {
+            guard let node = document.node(nid) else { continue }
+            if node.isLocked { return true }
+            if let layerID = node.layerID, document.layer(layerID)?.isLocked == true { return true }
+        }
+        return false
     }
 
     public var count: Int { spans.count }

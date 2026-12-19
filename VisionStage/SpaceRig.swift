@@ -247,36 +247,10 @@ final class SpaceRig {
 
     // MARK: Dragging (P0-09, D5-01)
 
-    /// The node being dragged. Each sample is applied to the store under `key`, so the drag is one
-    /// undo step; the panel only catches up when it ends (see `StageEditor`).
-    struct Drag {
-        let id: NodeID
-        /// The coalescing key of this drag (one per gesture).
-        let key = UUID()
-        /// The node's local transform when the drag started.
-        let startTransform: StageTransform
-        /// The parent's world transform (nil for a scene root).
-        let parentWorld: StageTransform?
-        /// Where the pinch started, in model space.
-        let startPinch: SIMD3<Double>
-        /// The transform last sent to the store.
-        var last: StageTransform
-        /// The frame the local transform is relative to (`world = parentFrame * local`).
-        let parentFrame: StageTransform
-        /// The node's world transform when the drag started.
-        let startWorld: StageTransform
-        /// The truss spans a dragged fixture can snap to, built once (nil for other nodes).
-        let trussIndex: TrussSnapIndex?
-        let mounting: TrussMounting
-        /// Where the fixture is snapped now, if anywhere.
-        var snap: TrussSnapResult?
-        /// True once the fixture has been on a truss during this drag: only then does ending
-        /// free of any truss take it off its truss parent (unsnap).
-        var wasSnapped = false
-        /// True once a sample has been processed.
-        var hasSample = false
-    }
-    private(set) var drag: Drag?
+    /// The node being dragged (see `NodeDrag`). Each sample is applied to the store under the
+    /// drag's key, so the drag is one undo step; the panel only catches up when it ends (see
+    /// `StageEditor`).
+    private(set) var drag: NodeDrag?
 
     /// True if a drag of `id` that started at `startPinch` (model space) is in progress.
     func isDragging(_ id: NodeID, startPinch: SIMD3<Double>) -> Bool {
@@ -288,46 +262,26 @@ final class SpaceRig {
     /// when the node can't be dragged. For a fixture, the truss spans it can snap to are indexed
     /// here, once (D5-01).
     @discardableResult
-    func beginDrag(_ id: NodeID, startPinch: SIMD3<Double>) -> Bool {
+    func beginDrag(_ id: NodeID, startPinch: SIMD3<Double>, settings: TrussSnapSettings? = nil) -> Bool {
         cancelDrag()
-        guard let editor, !editor.isMoveLocked(id) else { return false }
-        let doc = editor.store.document
-        guard let node = doc.node(id), let frame = doc.parentFrame(of: id) else { return false }
-        let parentWorld = node.parent.nodeID.flatMap { doc.worldTransform(of: $0) }
-        let startWorld = frame * node.transform
-        var index: TrussSnapIndex?
-        if node.kind.fixture != nil {
-            let spans = TrussSnapIndex(document: doc, catalog: .bundled, excluding: Set(doc.subtreeIDs(of: id)))
-            if spans.count > 0 { index = spans }
-        }
-        drag = Drag(id: id, startTransform: node.transform, parentWorld: parentWorld, startPinch: startPinch,
-                    last: node.transform, parentFrame: frame, startWorld: startWorld, trussIndex: index,
-                    mounting: TrussMounting.of(node, world: startWorld, catalog: .bundled))
+        guard let editor, !editor.isMoveLocked(id),
+              let d = NodeDrag(document: editor.store.document, id: id, startPinch: startPinch,
+                               hold: settings ?? headsetSnapSettings) else { return false }
+        drag = d
         return true
     }
 
+    /// The headset's truss-snap tolerances at the current display scale.
+    private var headsetSnapSettings: TrussSnapSettings { .headset(displayScale: Double(displayScale)) }
+
     /// Moves the dragged node by the pinch's X/Y offset from where it started (model space),
-    /// snapped to 10 cm; the height is kept. A fixture near a truss chord snaps onto it instead:
-    /// `probe` is what looks for the truss (default: where the full 3D pinch offset would put the
-    /// fixture; at full size the view passes a ray from the head through the pinch), with
-    /// `settings` (default: the headset's, for the current display scale).
-    func updateDrag(pinch: SIMD3<Double>, probe: SnapProbe? = nil, settings: TrussSnapSettings? = nil) {
+    /// snapped to 10 cm; the height is kept. A fixture near a truss chord snaps onto it instead
+    /// (D5-01). `rayOrigin` (model space) makes the truss search a ray from there through the
+    /// fixture (the head at full size, the camera on Mac and iPad); `settings` default to the
+    /// headset's for the current display scale.
+    func updateDrag(pinch: SIMD3<Double>, rayOrigin: SIMD3<Double>? = nil, settings: TrussSnapSettings? = nil) {
         guard var d = drag, let editor else { return }
-        d.hasSample = true
-        if let index = d.trussIndex {
-            let probe = probe ?? .point(d.startWorld.translation + (pinch - d.startPinch))
-            let settings = settings ?? .headset(displayScale: Double(displayScale))
-            d.snap = TrussSnapper.snap(probe, in: index, mounting: d.mounting, fixtureWorld: d.startWorld,
-                                       settings: settings, current: d.snap)
-            if d.snap != nil { d.wasSnapped = true }
-        }
-        let target: StageTransform
-        if let snap = d.snap {
-            target = d.parentFrame.inverse * snap.worldTransform
-        } else {
-            let offset = TransformEditing.snappedDragOffset(from: d.startPinch, to: pinch)
-            target = TransformEditing.moved(d.startTransform, by: offset, parentWorld: d.parentWorld)
-        }
+        let target = d.sample(pinch: pinch, rayOrigin: rayOrigin, settings: settings ?? headsetSnapSettings)
         drag = d
         showSnap(d.snap)
         guard target != d.last else { return }
@@ -343,9 +297,7 @@ final class SpaceRig {
         guard let d = drag else { return }
         drag = nil
         showSnap(nil)
-        if let editor, d.hasSample, d.snap != nil || d.wasSnapped,
-           let settle = TrussSnapper.settleCommand(for: d.id, snap: d.snap, in: editor.store.document,
-                                                   actionName: String(localized: "Move")) {
+        if let editor, let settle = d.settleCommand(in: editor.store.document, actionName: String(localized: "Move")) {
             editor.update(settle, interaction: d.key)
         }
         editor?.endInteraction(d.key)
@@ -363,6 +315,8 @@ final class SpaceRig {
 
     /// Thickness of the guide line, in real-world metres.
     private static let guideThickness: Float = 0.004
+    /// Thinnest guide line, in model metres (about a chord tube).
+    private static let guideMinimumModelThickness: Float = 0.03
 
     /// Outlines the snapped truss and draws the guide along its chord, or hides both.
     private func showSnap(_ snap: TrussSnapResult?) {
@@ -378,9 +332,13 @@ final class SpaceRig {
         let a = SIMD3<Float>(snap.lineStart), b = SIMD3<Float>(snap.lineEnd)
         let length = simd_distance(a, b)
         guard length > 1e-4 else { guide.root.isEnabled = false; return }
-        let t = max(Self.guideThickness, Self.guideThickness / max(displayScale, 1e-6))
+        // At least a few millimetres in the real world, and never thinner than about a chord.
+        let t = max(Self.guideMinimumModelThickness, Self.guideThickness / max(displayScale, 1e-6))
+        // The bar is symmetric: turn it the short way (never from +X to exactly −X).
+        var direction = (b - a) / length
+        if direction.x < 0 { direction = -direction }
         guide.line.position = (a + b) / 2
-        guide.line.orientation = simd_quatf(from: [1, 0, 0], to: (b - a) / length)
+        guide.line.orientation = simd_quatf(from: [1, 0, 0], to: direction)
         guide.line.scale = [length, t, t]
         guide.dot.position = SIMD3<Float>(snap.point)
         guide.dot.scale = SIMD3(repeating: 4 * t)

@@ -126,7 +126,12 @@ final class ViewportObjects: ObservableObject {
         guard let selected, let hit = hit(at: point, viewSize: viewSize), hit.id == selected,
               let ray = modelRay(through: point, viewSize: viewSize) else { return false }
         let start = ray.origin + Double(hit.distance) * simd_normalize(ray.direction)
-        return rig.beginDrag(selected, startPinch: start)
+        return rig.beginDrag(selected, startPinch: start, settings: snapSettings(viewSize: viewSize))
+    }
+
+    /// Truss-snap tolerances for a cursor: a few points of the view, whatever the zoom.
+    private func snapSettings(viewSize: CGSize) -> TrussSnapSettings {
+        .viewport(radiansPerPoint: Double(OrbitCamera.fieldOfView) * .pi / 180 / max(Double(viewSize.height), 1))
     }
 
     /// Moves the dragged node to where the cursor ray meets the horizontal plane it was picked up
@@ -139,9 +144,7 @@ final class ViewportObjects: ObservableObject {
             let s = (drag.startPinch.z - ray.origin.z) / ray.direction.z
             if s > 0 { pinch = ray.origin + s * ray.direction }
         }
-        let radiansPerPoint = Double(OrbitCamera.fieldOfView) * .pi / 180 / max(Double(viewSize.height), 1)
-        rig.updateDrag(pinch: pinch, probe: .ray(origin: ray.origin, direction: ray.direction),
-                       settings: .viewport(radiansPerPoint: radiansPerPoint))
+        rig.updateDrag(pinch: pinch, rayOrigin: ray.origin, settings: snapSettings(viewSize: viewSize))
     }
 
     // MARK: Geometry from the renderer

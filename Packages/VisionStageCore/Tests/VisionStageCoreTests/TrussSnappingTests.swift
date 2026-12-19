@@ -293,6 +293,21 @@ struct TrussSnappingTests {
         #expect(TrussSnapIndex(document: doc, catalog: catalog).count == 0)
     }
 
+    @Test func lockedSpansAreLeftOut() throws {
+        var (doc, t, _) = try rig()
+        try doc.updateNode(t) { $0.isLocked = true }
+        #expect(TrussSnapIndex(document: doc, catalog: catalog).count == 0)
+        #expect(TrussSnapIndex(document: doc, catalog: catalog, excludingLocked: false).count == 1)
+        try doc.updateNode(t) { $0.isLocked = false }
+        doc.layers[0].isLocked = true
+        #expect(TrussSnapIndex(document: doc, catalog: catalog).count == 0)
+        doc.layers[0].isLocked = false
+        // Under a locked parent (a roof).
+        let roof = try doc.add(StageNode(name: "Roof", kind: .parametric(ParametricObject(typeID: .roof)), layerID: doc.layers[0].id, isLocked: true))
+        try doc.moveNode(t, to: .node(roof))
+        #expect(TrussSnapIndex(document: doc, catalog: catalog).count == 0)
+    }
+
     /// Drags the fixture as the app does: samples under one key, then the settle command.
     @MainActor
     private func drag(_ store: DocumentStore, _ id: NodeID, through probes: [SIMD3<Double>], settings s: TrussSnapSettings) throws -> TrussSnapResult? {

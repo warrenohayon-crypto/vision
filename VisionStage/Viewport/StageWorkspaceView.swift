@@ -150,13 +150,16 @@ struct Stage3DView: View {
         }
         .simultaneousGesture(MagnifyGesture()
             .onChanged { value in
-                // A pinch cancels a one-finger orbit begun by its first finger (see GestureComposer).
+                // A pinch cancels a one-finger orbit begun by its first finger (see GestureComposer),
+                // and an object drag begun by it.
+                dropObjectDrag()
                 update(.zoom, total: CGSize(width: log(max(value.magnification, 0.001)), height: 0))
             }
             .onEnded { _ in end(.zoom) })
         #if os(iOS)
         .gesture(TwoFingerPanGesture { translation in
-            // The first finger may have started an orbit: the composer drops it.
+            // The first finger may have started an orbit (the composer drops it) or an object drag.
+            dropObjectDrag()
             update(.pan, total: translation)
         } onEnded: {
             end(.pan)
@@ -182,6 +185,13 @@ struct Stage3DView: View {
         }
         .onChange(of: frameRequest) { objects.frameAll(aspect: aspect) }
         .accessibilityLabel("3D view of the scene")
+    }
+
+    /// A second finger turns an object drag into a camera gesture: the object goes back.
+    private func dropObjectDrag() {
+        guard dragRole == .object else { return }
+        objects.rig.cancelDrag()
+        dragRole = .camera
     }
 
     private func update(_ slot: GestureComposer<OrbitCamera>.Slot, total: CGSize) {

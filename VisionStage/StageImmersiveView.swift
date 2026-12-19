@@ -101,7 +101,7 @@ struct StageImmersiveView: View {
                     guard rig.beginDrag(id, startPinch: start) else { return }
                 }
                 let pinch = value.convert(value.location3D, from: .local, to: rig.renderer.root)
-                rig.updateDrag(pinch: SIMD3<Double>(pinch), probe: pointingRay(to: pinch))
+                rig.updateDrag(pinch: SIMD3<Double>(pinch), rayOrigin: pointingOrigin())
             }
             .onEnded { _ in
                 rig.endDrag()
@@ -144,14 +144,12 @@ struct StageImmersiveView: View {
         }
     }
 
-    /// At full size: the ray from the head through `pinch` (model space), which finds a truss
-    /// overhead. On the table (or without head tracking): nil, so the pinch point is used.
-    private func pointingRay(to pinch: SIMD3<Float>) -> SnapProbe? {
+    /// At full size: the head, in model space, so the truss search is a ray from the eyes through
+    /// the dragged fixture (it finds a truss overhead). On the table, or without head tracking
+    /// (the simulator): nil, so the pinch point itself is the probe.
+    private func pointingOrigin() -> SIMD3<Double>? {
         guard model.displayScale == .walk, rig.drag?.trussIndex != nil, let eye = head.currentHeadPosition() else { return nil }
-        let origin = rig.renderer.root.convert(position: eye, from: nil)
-        let direction = pinch - origin
-        guard simd_length(direction) > 1e-3 else { return nil }
-        return .ray(origin: SIMD3<Double>(origin), direction: SIMD3<Double>(direction))
+        return SIMD3<Double>(rig.renderer.root.convert(position: eye, from: nil))
     }
 
     /// Places the rig for the current scale mode around `pose`.
