@@ -42,7 +42,7 @@ struct PatchTableView: View {
         } else {
             ScrollViewReader { proxy in
                 table
-                    .onChange(of: model.scrollTarget) { _, target in
+                    .onChange(of: model.scrollTarget, initial: true) { _, target in
                         guard let target else { return }
                         proxy.scrollTo(target)
                         model.scrollTarget = nil

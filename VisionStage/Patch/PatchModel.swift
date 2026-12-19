@@ -122,6 +122,8 @@ final class PatchModel {
         let kept = selection.intersection(existing)
         if kept != selection { syncingSelection { selection = kept } }
         resort()
+        // First index: select the editor's fixture (it may have been chosen before the sheet opened).
+        if selection.isEmpty { editorSelectionChanged(editor.selectedID) }
     }
 
     /// Catalog product names by ID, for the Type column (main-actor app names, passed to the

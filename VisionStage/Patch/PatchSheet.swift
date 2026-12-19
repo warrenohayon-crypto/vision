@@ -107,31 +107,60 @@ enum PatchAction: String, Identifiable {
 struct PatchSheetView: View {
     @Bindable var model: PatchModel
     @Environment(\.dismiss) private var dismiss
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
     @State private var mode: PatchSheetMode = .table
-    @State private var showIssues = true
+    @State private var showIssues: Bool?
     @State private var action: PatchAction?
     @State private var confirmUnpatch = false
 
     private var editor: StageEditor { model.editor }
 
+    private var isCompact: Bool {
+        #if os(iOS)
+        sizeClass == .compact
+        #else
+        false
+        #endif
+    }
+
+    /// The issues panel shows by default except in a narrow layout.
+    private var issuesShown: Binding<Bool> {
+        Binding(get: { showIssues ?? !isCompact }, set: { showIssues = $0 })
+    }
+
+    // The controls live in the sheet's content, not its toolbar: a Mac sheet's toolbar reliably
+    // shows only the confirmation and cancellation buttons (the import sheet's precedent).
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                switch mode {
-                case .table: PatchTableView(model: model)
-                case .universes: PatchUniversesView(model: model)
-                }
+                header
                 Divider()
-                statusBar
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        switch mode {
+                        case .table: PatchTableView(model: model)
+                        case .universes: PatchUniversesView(model: model)
+                        }
+                        Divider()
+                        statusBar
+                    }
+                    if issuesShown.wrappedValue {
+                        Divider()
+                        PatchIssuesPanel(model: model) { action = .channelCounts }
+                            .frame(width: isCompact ? 280 : 340)
+                    }
+                }
             }
             .navigationTitle("DMX Patch")
             #if !os(macOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .searchable(text: $model.searchText, prompt: Text("Name, ID, type or address"))
-            .toolbar { toolbar }
-            .issuesPanel(isPresented: $showIssues) {
-                PatchIssuesPanel(model: model) { action = .channelCounts }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
             }
         }
         .onAppear { model.retain() }
@@ -156,36 +185,59 @@ struct PatchSheetView: View {
         }
     }
 
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .confirmationAction) {
-            Button("Done") { dismiss() }
-        }
-        ToolbarItem(placement: .principal) {
+    /// View switch, search, filter, actions, undo and the issues toggle.
+    private var header: some View {
+        HStack(spacing: 12) {
             Picker("View", selection: $mode) {
                 ForEach(PatchSheetMode.allCases) { m in
                     Label(m.title, systemImage: m.icon).tag(m)
                 }
             }
             .pickerStyle(.segmented)
-        }
-        ToolbarItemGroup(placement: .primaryAction) {
-            Button { editor.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
-                .disabled(!editor.canUndo)
-            Button { editor.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward") }
-                .disabled(!editor.canRedo)
+            .labelsHidden()
+            .fixedSize()
+            HStack(spacing: 4) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Name, ID, type or address", text: $model.searchText)
+                    .textFieldStyle(.plain)
+                    .autocorrectionDisabled()
+                if !model.searchText.isEmpty {
+                    Button { model.searchText = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Clear the search")
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+            .frame(minWidth: 140, maxWidth: 320)
             Toggle(isOn: $model.onlyProblems) {
                 Label("Only Problems", systemImage: "exclamationmark.triangle")
             }
+            .toggleStyle(.button)
             .help("Show only rows with patch issues")
+            Spacer(minLength: 0)
+            Button { editor.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
+                .labelStyle(.iconOnly)
+                .disabled(!editor.canUndo)
+                .help("Undo")
+            Button { editor.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward") }
+                .labelStyle(.iconOnly)
+                .disabled(!editor.canRedo)
+                .help("Redo")
             actionsMenu
-            Button {
-                showIssues.toggle()
-            } label: {
+                .fixedSize()
+            Toggle(isOn: issuesShown) {
                 Label("Issues", systemImage: "sidebar.trailing")
             }
+            .toggleStyle(.button)
+            .labelStyle(.iconOnly)
             .help("Show or hide the issues panel")
         }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
     }
 
     private var actionsMenu: some View {
@@ -243,27 +295,6 @@ struct PatchSheetView: View {
 
 // MARK: - Issues panel
 
-private extension View {
-    /// The issues panel beside the main area: an inspector column on Mac and iPad, a side column
-    /// on visionOS (which has no inspector).
-    @ViewBuilder
-    func issuesPanel<Panel: View>(isPresented: Binding<Bool>, @ViewBuilder panel: () -> Panel) -> some View {
-        #if os(visionOS)
-        HStack(spacing: 0) {
-            self
-            if isPresented.wrappedValue {
-                Divider()
-                panel().frame(width: 360)
-            }
-        }
-        #else
-        inspector(isPresented: isPresented) {
-            panel().inspectorColumnWidth(min: 280, ideal: 340, max: 480)
-        }
-        #endif
-    }
-}
-
 /// The issues, grouped by kind. Tapping one selects its fixtures (in the table and the editor).
 struct PatchIssuesPanel: View {
     let model: PatchModel
@@ -289,14 +320,14 @@ struct PatchIssuesPanel: View {
     private func list(_ index: PatchIndex) -> some View {
         let namer = index.namer
         return List {
+            if index.groups.contains(where: { $0.code == .unknownFootprint }) {
+                Button("Set Channel Counts…", systemImage: "number.square", action: openChannelCounts)
+            }
             ForEach(index.groups) { group in
                 Section(isExpanded: Binding(
                     get: { !collapsed.contains(group.code) },
                     set: { if $0 { collapsed.remove(group.code) } else { collapsed.insert(group.code) } }
                 )) {
-                    if group.code == .unknownFootprint {
-                        Button("Set Channel Counts…", systemImage: "number.square", action: openChannelCounts)
-                    }
                     ForEach(group.issueIndices, id: \.self) { i in
                         let issue = index.issues[i]
                         Button {
@@ -322,9 +353,8 @@ struct PatchIssuesPanel: View {
                 }
             }
         }
-        #if os(macOS)
+        // The sidebar style makes the sections collapsible on every platform.
         .listStyle(.sidebar)
-        #endif
     }
 }
 
@@ -355,9 +385,10 @@ struct PatchInspectorIssues: View {
                     }
                 }
             }
-            .onAppear { model.retain() }
-            .onDisappear { model.release() }
+            // On the one view that is always there, so every retain has its release.
             Button("Open Patch…", systemImage: "cable.connector") { model.isSheetPresented = true }
+                .onAppear { model.retain() }
+                .onDisappear { model.release() }
         }
     }
 }

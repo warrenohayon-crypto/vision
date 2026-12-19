@@ -348,6 +348,18 @@ struct PatchRig {
         model.release()
     }
 
+    /// The fixture selected before the sheet opens is selected in the table once the index is ready.
+    @Test func firstIndexTakesTheEditorsSelection() async throws {
+        let rig = try PatchRig()
+        let (editor, _) = makeEditor(rig.doc)
+        editor.selectedID = rig.wash
+        let model = PatchModel(editor: editor)
+        model.retain()
+        await model.refresh()
+        #expect(model.selection == model.index!.rowIDs(of: [rig.wash]))
+        model.release()
+    }
+
     /// Card L1-02's performance bar: the index of a 10,000-object stress document (≈ 7,800
     /// fixtures) builds well under a second, off the main actor, and filtering a search over all
     /// rows is quick.

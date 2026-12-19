@@ -53,6 +53,9 @@ struct AutoPatchSheet: View {
 
     private var editor: StageEditor { model.editor }
 
+    /// Rows listed in the preview (a form is not lazy everywhere); the counts cover them all.
+    static let previewLimit = 200
+
     /// The options, or nil when the start address doesn't parse.
     private var options: AutoPatchOptions? {
         guard case .address(let a) = PatchAddressInput.parseAddress(start, universe: 1, dmxBreak: 0) else { return nil }
@@ -133,23 +136,29 @@ struct AutoPatchSheet: View {
             let labels = model.index?.labels ?? [:]
             let unpatching = Set(p.patches.compactMap { $0.value == nil ? $0.key : nil })
             Section {
-                ForEach(p.order, id: \.self) { id in
+                ForEach(p.order.prefix(Self.previewLimit), id: \.self) { id in
                     LabeledContent(labels[id] ?? "?") {
                         Text(addresses(p.patches[id] ?? nil)).monospacedDigit()
                     }
+                }
+                if p.order.count > Self.previewLimit {
+                    Text("… and \(PatchFormat.number(p.order.count - Self.previewLimit)) more").foregroundStyle(.secondary)
                 }
             } header: {
                 Text("To patch: \(p.order.count)")
             }
             if !p.skipped.isEmpty {
                 Section {
-                    ForEach(Array(p.skipped.enumerated()), id: \.offset) { _, skip in
+                    ForEach(Array(p.skipped.prefix(Self.previewLimit).enumerated()), id: \.offset) { _, skip in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(labels[skip.nodeID] ?? "?")
                             Text(PatchIssueText.skip(skip.reason, wasUnpatched: unpatching.contains(skip.nodeID)))
                                 .font(.caption)
                                 .foregroundStyle(unpatching.contains(skip.nodeID) ? Color.red : Color.orange)
                         }
+                    }
+                    if p.skipped.count > Self.previewLimit {
+                        Text("… and \(PatchFormat.number(p.skipped.count - Self.previewLimit)) more").foregroundStyle(.secondary)
                     }
                 } header: {
                     Text("Left out: \(p.skipped.count)")
@@ -172,6 +181,7 @@ struct AutoPatchSheet: View {
     /// Plans off the main actor (a large selection takes a moment), after a short pause so typing
     /// doesn't plan on every keystroke.
     private func updatePlan() async {
+        plan = nil   // never apply against a preview of other options
         guard let options else { plan = .failure(.invalidOptions); return }
         try? await Task.sleep(for: .milliseconds(150))
         if Task.isCancelled { return }

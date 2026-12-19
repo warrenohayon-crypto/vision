@@ -1512,6 +1512,16 @@
         }
       }
     },
+    "Clear the search" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer la recherche"
+          }
+        }
+      }
+    },
     "Close" : {
       "localizations" : {
         "fr" : {
@@ -5242,6 +5252,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "« %@ » n’est pas un format de fichier que VisionStage sait ouvrir."
+          }
+        }
+      }
+    },
+    "… and %@ more" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "… et %@ de plus"
           }
         }
       }
