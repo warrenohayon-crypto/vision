@@ -2,11 +2,12 @@
 //  ImportReportSummary.swift
 //  VisionStage
 //
-//  What the import report sheet shows, in French (card I-08): counts, the merge's effect on the
-//  document, the size and the unit and axis decisions, warnings, and what was approximated or
-//  dropped. A re-import that would replace existing objects with less (I-08b) says what will be
-//  lost, kind by kind. The importers' English messages go through `ReportFrench`. UI-free;
-//  checked on the Mac by AppLogicTests.
+//  What the import report sheet shows (card I-08): counts, the merge's effect on the document,
+//  the size and the unit and axis decisions, warnings, and what was approximated or dropped. A
+//  re-import that would replace existing objects with less (I-08b) says what will be lost, kind
+//  by kind. The app's own text is localized through Localizable.xcstrings (P3-01); the
+//  importers' English messages go through `ReportText`. UI-free; checked on the Mac by
+//  AppLogicTests.
 //
 
 import Foundation
@@ -26,7 +27,7 @@ nonisolated struct ImportReportSummary: Sendable, Equatable {
     struct ReimportLine: Sendable, Equatable, Identifiable {
         var id: String { kind.rawValue }
         var kind: ReimportImpact.Kind
-        /// What will happen, e.g. "3 appareils seront reliés à un autre type GDTF…".
+        /// What will happen, e.g. "3 fixtures will be linked to another GDTF type…".
         var text: String
         /// The label of the option that keeps those objects as they are.
         var skipLabel: String
@@ -43,7 +44,7 @@ nonisolated struct ImportReportSummary: Sendable, Equatable {
 
     var fileName: String
     var formatName: String
-    /// "12 convertis, 0 approximé, 3 perdus".
+    /// "12 converted, 0 approximated, 3 lost".
     var totals: String
     var converted: Int
     var approximated: Int
@@ -52,11 +53,11 @@ nonisolated struct ImportReportSummary: Sendable, Equatable {
     var placement: [String]
     /// True if the import would change nothing (an unchanged re-import).
     var isNoOp: Bool
-    /// "Taille : 3,00 × 1,00 × 1,00 m (L × P × H)", if the import has geometry.
+    /// "Size: 3.00 × 1.00 × 1.00 m (W × D × H)", if the import has geometry.
     var size: String?
     /// The unit and up-axis used, and where each came from.
     var decisions: [String]
-    /// Warnings (assumed units, suspicious size …), in French when ``ReportFrench`` knows them.
+    /// Warnings (assumed units, suspicious size …), in the UI language when ``ReportText`` can.
     var warnings: [String]
     var notes: [String]
     var rows: [Row]
@@ -75,7 +76,7 @@ nonisolated struct ImportReportSummary: Sendable, Equatable {
         self.init(report: prepared.report, fileName: prepared.request.fileName, formatName: prepared.request.format.name,
                   summary: prepared.summary, isNoOp: prepared.isNoOp)
         if prepared.reusedStoredOrigin {
-            placement.append("Même décalage que l’import précédent de ce fichier, pour qu’il retombe au même endroit")
+            placement.append(String(localized: "Same offset as this file’s previous import, so it lands in the same place"))
         }
         reimport = prepared.impact.kinds.map { kind in
             ReimportLine(kind: kind, text: kind.warning(prepared.impact.count(kind)), skipLabel: kind.skipLabel,
@@ -86,8 +87,7 @@ nonisolated struct ImportReportSummary: Sendable, Equatable {
     /// The re-import's warning, in one sentence, or nil for a plain import.
     var reimportIntro: String? {
         guard !reimport.isEmpty else { return nil }
-        return "Ce fichier remplace des objets déjà présents dans le document par ce que le format a pu en garder. "
-            + "Une fois l’import ajouté :"
+        return String(localized: "This file replaces objects already in the document with what the format could keep of them. Once the import is added:")
     }
 
     init(report: ImportReport, fileName: String, formatName: String, summary: MergeSummary?, isNoOp: Bool) {
@@ -95,28 +95,29 @@ nonisolated struct ImportReportSummary: Sendable, Equatable {
         self.formatName = formatName
         let t = report.totals
         converted = t.converted; approximated = t.approximated; lost = t.lost
-        totals = [Self.count(t.converted, "converti", "convertis"),
-                  Self.count(t.approximated, "approximé", "approximés"),
-                  Self.count(t.lost, "perdu", "perdus")].joined(separator: ", ")
+        totals = String(localized: "\(t.converted) converted, \(t.approximated) approximated, \(t.lost) lost",
+                        comment: "Import or export totals; each number counts objects.")
         self.isNoOp = isNoOp
         placement = summary.map(Self.placementLines) ?? []
         if let bounds = report.bounds {
             let s = bounds.size
-            size = "Taille : \(Self.metres(s.x)) × \(Self.metres(s.y)) × \(Self.metres(s.z)) m (L × P × H)"
+            size = String(localized: "Size: \(Self.metres(s.x)) × \(Self.metres(s.y)) × \(Self.metres(s.z)) m (W × D × H)")
         } else {
             size = nil
         }
         if let space = report.sourceSpace {
             decisions = [
-                "Unités : \(ImportLabels.unit(space.space.unit)) (\(ImportLabels.origin(space.unitOrigin)))",
-                "Axe vertical : \(ImportLabels.upAxis(space.space.upAxis)) (\(ImportLabels.origin(space.upAxisOrigin)))",
+                String(localized: "Units: \(ImportLabels.unit(space.space.unit)) (\(ImportLabels.origin(space.unitOrigin)))"),
+                String(localized: "Up axis: \(ImportLabels.upAxis(space.space.upAxis)) (\(ImportLabels.origin(space.upAxisOrigin)))"),
             ]
-            if space.additionalScale != 1 { decisions.append("Échelle supplémentaire : ×\(space.additionalScale)") }
+            if space.additionalScale != 1 {
+                decisions.append(String(localized: "Extra scale: ×\(space.additionalScale.formatted())"))
+            }
         } else {
             decisions = []
         }
-        warnings = report.warnings.map { ReportFrench.text($0.text) }
-        notes = report.notes.filter { $0.severity == .info }.map { ReportFrench.text($0.text) }
+        warnings = report.warnings.map { ReportText.localized($0.text) }
+        notes = report.notes.filter { $0.severity == .info }.map { ReportText.localized($0.text) }
         rows = report.categories.map { category in
             let tally = report.tally(category)
             return Row(category: category, label: Self.label(forCategory: category),
@@ -125,7 +126,7 @@ nonisolated struct ImportReportSummary: Sendable, Equatable {
         issues = report.messages.enumerated().compactMap { index, message in
             guard message.outcome != .converted else { return nil }
             return Issue(id: index, isLost: message.outcome == .lost, category: Self.label(forCategory: message.category),
-                         text: ReportFrench.text(message.text), source: message.sourceReference)
+                         text: ReportText.localized(message.text), source: message.sourceReference)
         }
         hiddenIssueCount = report.droppedMessageCount
     }
@@ -134,43 +135,60 @@ nonisolated struct ImportReportSummary: Sendable, Equatable {
 
     static func placementLines(_ s: MergeSummary) -> [String] {
         var lines: [String] = []
-        func add(_ n: Int, _ one: String, _ many: String) { if n > 0 { lines.append(count(n, one, many)) } }
-        add(s.addedNodes.count, "objet ajouté", "objets ajoutés")
-        add(s.updatedNodes.count, "objet mis à jour", "objets mis à jour")
-        add(s.movedNodes.count, "objet déplacé dans l’arborescence", "objets déplacés dans l’arborescence")
-        add(s.unchangedNodes.count, "objet inchangé", "objets inchangés")
-        add(s.addedLayers.count, "calque créé", "calques créés")
-        add(s.updatedLayers.count, "calque mis à jour", "calques mis à jour")
-        add(s.addedClasses.count, "classe créée", "classes créées")
-        add(s.addedSymbols.count, "symbole ajouté", "symboles ajoutés")
-        add(s.addedTableEntries, "définition ajoutée (maillage, matériau, type d’appareil…)",
-            "définitions ajoutées (maillages, matériaux, types d’appareil…)")
+        func add(_ n: Int, _ line: @autoclosure () -> String) { if n > 0 { lines.append(line()) } }
+        // One key per line, with plural variations in the catalog.
+        add(s.addedNodes.count, String(localized: "\(s.addedNodes.count) objects added"))
+        add(s.updatedNodes.count, String(localized: "\(s.updatedNodes.count) objects updated"))
+        add(s.movedNodes.count, String(localized: "\(s.movedNodes.count) objects moved in the tree"))
+        add(s.unchangedNodes.count, String(localized: "\(s.unchangedNodes.count) objects unchanged"))
+        add(s.addedLayers.count, String(localized: "\(s.addedLayers.count) layers created"))
+        add(s.updatedLayers.count, String(localized: "\(s.updatedLayers.count) layers updated"))
+        add(s.addedClasses.count, String(localized: "\(s.addedClasses.count) classes created"))
+        add(s.addedSymbols.count, String(localized: "\(s.addedSymbols.count) symbols added"))
+        add(s.addedTableEntries, String(localized: "\(s.addedTableEntries) definitions added (meshes, materials, fixture types…)"))
         if s.originOffset != .zero {
-            lines.append("Décalage appliqué : \(metres(s.originOffset.x)), \(metres(s.originOffset.y)), \(metres(s.originOffset.z)) m")
+            lines.append(String(localized: "Offset applied: \(metres(s.originOffset.x)), \(metres(s.originOffset.y)), \(metres(s.originOffset.z)) m"))
         }
         return lines
     }
 
-    /// "1 perdu", "0 perdu", "3 perdus" (French: 0 and 1 are singular).
-    static func count(_ n: Int, _ one: String, _ many: String) -> String {
-        "\(n) \(n > 1 ? many : one)"
-    }
-
+    /// A length in metres with two decimals, in the user's number format.
     static func metres(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(2)).locale(Locale(identifier: "fr_FR")))
+        value.formatted(.number.precision(.fractionLength(2)))
     }
 
-    /// French names for the categories the importers use; others are shown as they are.
+    /// Display names for the categories the importers use; others are shown as they are.
     static func label(forCategory category: String) -> String {
-        let known: [String: String] = [
-            "fixture": "Appareils", "layer": "Calques", "class": "Classes", "mesh": "Maillages", "material": "Matériaux",
-            "symbol": "Symboles", "group": "Groupes", "node": "Objets", "position": "Positions d’accroche",
-            "truss": "Structures", "support": "Supports", "videoScreen": "Écrans vidéo", "projector": "Projecteurs vidéo",
-            "sceneObject": "Objets de scène", "texture": "Textures", "animation": "Animations", "camera": "Caméras",
-            "light": "Lumières", "fixtureType": "Types d’appareil", "geometry": "Géométrie",
-        ]
-        if let label = known[category] { return label }
-        if category.hasPrefix("gdtf."), let inner = known[String(category.dropFirst(5))] { return "GDTF : \(inner)" }
+        if let label = knownCategory(category) { return label }
+        if category.hasPrefix("gdtf."), let inner = knownCategory(String(category.dropFirst(5))) {
+            return String(localized: "GDTF: \(inner)")
+        }
         return category
+    }
+
+    private static func knownCategory(_ category: String) -> String? {
+        switch category {
+        case "fixture": String(localized: "Fixtures")
+        case "layer": String(localized: "Layers")
+        case "class": String(localized: "Classes")
+        case "mesh": String(localized: "Meshes")
+        case "material": String(localized: "Materials")
+        case "symbol": String(localized: "Symbols")
+        case "group": String(localized: "Groups")
+        case "node": String(localized: "Objects")
+        case "position": String(localized: "Hanging Positions")
+        case "truss": String(localized: "Trusses")
+        case "support": String(localized: "Supports")
+        case "videoScreen": String(localized: "Video Screens")
+        case "projector": String(localized: "Video Projectors")
+        case "sceneObject": String(localized: "Scene Objects")
+        case "texture": String(localized: "Textures")
+        case "animation": String(localized: "Animations")
+        case "camera": String(localized: "Cameras")
+        case "light": String(localized: "Lights")
+        case "fixtureType": String(localized: "Fixture Types")
+        case "geometry": String(localized: "Geometry")
+        default: nil
+        }
     }
 }

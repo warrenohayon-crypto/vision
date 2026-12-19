@@ -191,19 +191,19 @@ struct StageSpaceControls: View {
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 12) {
-            Picker("Échelle", selection: $model.displayScale) {
+            Picker("Scale", selection: $model.displayScale) {
                 ForEach(DisplayScale.allCases) { scale in
-                    Text(scale.shortTitle)
+                    Text(verbatim: scale.shortTitle)
                         .accessibilityLabel(scale.title)
                         .tag(scale)
                 }
             }
             .pickerStyle(.segmented)
             HStack(spacing: 12) {
-                Button("Recentrer", systemImage: "scope", action: onRecenter)
+                Button("Recentre", systemImage: "scope", action: onRecenter)
                 // The document's window stays open while the space shows it
                 // (closing it closes the space), so exiting leaves it as the UI.
-                Button("Quitter", systemImage: "xmark.circle", role: .destructive) {
+                Button("Exit", systemImage: "xmark.circle", role: .destructive) {
                     Task { await dismissImmersiveSpace() }
                 }
             }

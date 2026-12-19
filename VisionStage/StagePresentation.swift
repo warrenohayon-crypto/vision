@@ -42,9 +42,9 @@ enum DisplayScale: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .overview: return "Vue d’ensemble 1:50"
-        case .tabletop: return "Maquette 1:20"
-        case .walk:     return "Taille réelle 1:1"
+        case .overview: return String(localized: "Overview 1:50")
+        case .tabletop: return String(localized: "Tabletop Model 1:20")
+        case .walk:     return String(localized: "Full Size 1:1")
         }
     }
 }

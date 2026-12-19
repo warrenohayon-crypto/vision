@@ -45,13 +45,13 @@ struct RegistryTests {
         #expect(request.fileName == "cubes.obj")
     }
 
-    @Test func unknownFilesFailWithAFrenchMessage() throws {
+    @Test func unknownFilesFailWithAReadableMessage() throws {
         let url = try Paths.temporaryFile("notes.txt", contents: Data("hello".utf8))
         #expect(throws: InterchangeError.self) { try ImportPipeline.detect(url, registry: AppInterchange.registry) }
         do {
             _ = try ImportPipeline.detect(url, registry: AppInterchange.registry)
         } catch {
-            #expect(ImportPipeline.message(for: error).contains("n’est pas un format"))
+            #expect(ImportPipeline.message(for: error).contains("isn’t a file format"))
         }
     }
 }
@@ -128,10 +128,13 @@ struct ImportFlowTests {
         // The size readout: two 1 m cubes side by side, Y-up OBJ turned Z-up.
         let size = try #require(prepared.report.bounds?.size)
         #expect(simd_distance(size, SIMD3(3, 1, 1)) < 1e-3)
-        #expect(summary.size == "Taille : 3,00 × 1,00 × 1,00 m (L × P × H)")
-        #expect(summary.decisions.contains { $0.hasPrefix("Unités : Mètres (supposé") })
-        #expect(summary.placement.contains("1 calque créé"))
-        #expect(summary.placement.contains { $0.hasSuffix("objets ajoutés") })
+        // These tests run without the app's compiled string catalog, so the text is the English
+        // source (plural keys uninflected); the catalog's variations are checked in the built app.
+        let m = ImportReportSummary.metres
+        #expect(summary.size == "Size: \(m(3)) × \(m(1)) × \(m(1)) m (W × D × H)")
+        #expect(summary.decisions.contains { $0.hasPrefix("Units: Metres (assumed") })
+        #expect(summary.placement.contains { $0.hasPrefix("1 ") && $0.contains("created") })
+        #expect(summary.placement.contains { $0.hasSuffix("added") })
         // Nothing changed yet.
         #expect(editor.store.document == before)
 
@@ -142,7 +145,7 @@ struct ImportFlowTests {
         let cubesLayer = try #require(after.layers.last)
         #expect(after.sceneNodeIDs().count == prepared.summary.addedNodes.count)
         #expect(after.sceneRootIDs.allSatisfy { after.node($0)?.layerID == cubesLayer.id })
-        #expect(undoManager.canUndo && undoManager.undoActionName == "Importer cubes.obj")
+        #expect(undoManager.canUndo && undoManager.undoActionName == "Import cubes.obj")
         #expect(editor.document == after)  // the panel's copy follows
 
         editor.undo()
@@ -195,7 +198,7 @@ struct ImportFlowTests {
         controller.runImport(settings)
         await controller.waitForTask()
         guard case let .review(prepared, summary) = controller.importStage else { Issue.record("no review"); return }
-        #expect(summary.decisions.contains("Unités : Centimètres (choisi à l’import)"))
+        #expect(summary.decisions.contains("Units: Centimetres (chosen in the import options)"))
         let size = try #require(prepared.report.bounds?.size)
         #expect(simd_distance(size, SIMD3(0.03, 0.01, 0.01)) < 1e-5)
         _ = grouped(undoManager) { controller.applyImport() }
@@ -258,9 +261,9 @@ struct ImportFlowTests {
         await controller.waitForTask()
         #expect(log.ranOnMainThread == [false])
         guard case let .review(_, summary) = controller.importStage else { Issue.record("no review"); return }
-        #expect(summary.totals == "1 converti, 0 approximé, 1 perdu")
+        #expect(summary.totals == "1 converted, 0 approximated, 1 lost")
         #expect(summary.issues.map(\.text) == ["Light not supported"])
-        #expect(summary.rows.map(\.label) == ["Groupes", "Lumières"])
+        #expect(summary.rows.map(\.label) == ["Groups", "Lights"])
         #expect(grouped(undoManager) { controller.applyImport() })
         #expect(editor.store.document.sceneNodeIDs().count == 1)
     }

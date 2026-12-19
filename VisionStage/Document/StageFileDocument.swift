@@ -61,7 +61,7 @@ nonisolated final class StageFileDocument: ReferenceFileDocument, @unchecked Sen
 
     /// A new, empty document with one design layer.
     static func empty() -> StageFileDocument {
-        var doc = StageDocument(info: DocumentInfo(title: "Nouvel Événement", createdAt: Date()),
+        var doc = StageDocument(info: DocumentInfo(title: String(localized: "New Event"), createdAt: Date()),
                                 units: DocumentUnits(displayUnit: .meter, displayPrecision: 2))
         doc.layers = [DesignLayer(name: StageEditor.defaultLayerName)]
         return StageFileDocument(package: VStagePackage(document: doc))

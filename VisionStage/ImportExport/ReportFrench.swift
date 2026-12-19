@@ -2,7 +2,13 @@
 //  ReportFrench.swift
 //  VisionStage
 //
-//  French text for the import and export reports (card I-08b). The interchange packages write
+//  The import and export reports in the UI language (card I-08b; language step P3-01). The
+//  interchange packages write their messages in English, which is the app's development
+//  language, so `ReportText` shows them unchanged in English and sends them through
+//  `ReportFrench` when the app runs in French. The regex table stays in Swift: its capture-group
+//  templates don't fit a string catalog.
+//
+//  French text for the import and export reports. The interchange packages write
 //  their report messages and notes in English, and the report has no message codes: only a
 //  category per message. So the common messages are recognised by their English wording (one
 //  anchored pattern per message template) and rewritten in French; names, files and numbers taken
@@ -13,6 +19,23 @@
 //
 
 import Foundation
+
+/// A report message or note in the language the app's UI runs in.
+nonisolated enum ReportText {
+    /// The language the UI resolved to ("en", "fr" …): the first of the app's localizations that
+    /// matches the user's preferred languages. Not `Locale.current`, whose region can be French
+    /// while the app runs in English (or in a language it doesn't have, which falls back to English).
+    static var uiLanguage: String { Bundle.main.preferredLocalizations.first ?? "en" }
+
+    /// `english` (a package's report text) in `language`: unchanged in English and any language
+    /// without a report translation, through ``ReportFrench`` in French.
+    static func localized(_ english: String, language: String = uiLanguage) -> String {
+        switch Locale.Language(identifier: language).languageCode {
+        case .french?: ReportFrench.text(english)
+        default: english
+        }
+    }
+}
 
 nonisolated enum ReportFrench {
     /// The French text of a report message or note, or the English one if it is not known.

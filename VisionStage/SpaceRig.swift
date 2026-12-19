@@ -279,7 +279,7 @@ final class SpaceRig {
         let offset = TransformEditing.snappedDragOffset(from: d.startPinch, to: pinch)
         let target = TransformEditing.moved(d.startTransform, by: offset, parentWorld: d.parentWorld)
         guard target != d.last else { return }
-        if editor.update(SetTransformsCommand.setTransform(target, of: d.id, actionName: "Déplacer"), interaction: d.key) {
+        if editor.update(SetTransformsCommand.setTransform(target, of: d.id, actionName: String(localized: "Move")), interaction: d.key) {
             d.last = target
             drag = d
         }

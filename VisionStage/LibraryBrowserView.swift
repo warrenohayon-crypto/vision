@@ -25,7 +25,7 @@ struct LibraryBrowserView: View {
         return catalog.products.filter { p in
             (category == nil || p.category == category) &&
             (brand == nil || p.brand == brand) &&
-            (q.isEmpty || "\(p.brand) \(p.model) \(p.family) \(p.specs)".lowercased().contains(q))
+            (q.isEmpty || "\(p.brand) \(p.displayBrand) \(p.model) \(p.family) \(p.displayFamily) \(p.specs)".lowercased().contains(q))
         }
     }
 
@@ -34,7 +34,7 @@ struct LibraryBrowserView: View {
         var order: [String] = []
         var dict: [String: [CatalogProduct]] = [:]
         for p in results {
-            let key = category == nil ? "\(p.category.displayName) · \(p.family)" : p.family
+            let key = category == nil ? "\(p.category.displayName) · \(p.displayFamily)" : p.displayFamily
             if dict[key] == nil { order.append(key) }
             dict[key, default: []].append(p)
         }
@@ -48,7 +48,7 @@ struct LibraryBrowserView: View {
                     .padding(.vertical, 10)
                 List {
                     ForEach(groups, id: \.family) { group in
-                        Section("\(group.family) (\(group.items.count))") {
+                        Section(String(localized: "\(group.family) (\(group.items.count))", comment: "Library section: product family and its product count.")) {
                             ForEach(group.items) { product in
                                 NavigationLink(value: product) {
                                     ProductRow(product: product) { add(product) }
@@ -63,14 +63,14 @@ struct LibraryBrowserView: View {
                     }
                 }
             }
-            .navigationTitle("Bibliothèque (\(results.count) / \(catalog.products.count))")
-            .searchable(text: $search, prompt: "Marque, modèle, type… (ex. Robe, K2, wash)")
+            .navigationTitle("Library (\(results.count) / \(catalog.products.count))")
+            .searchable(text: $search, prompt: "Brand, model, type… (e.g. Robe, K2, wash)")
             .navigationDestination(for: CatalogProduct.self) { product in
                 ProductDetailView(product: product) { qty in add(product, quantity: qty) }
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Fermer") { dismiss() }
+                    Button("Close") { dismiss() }
                 }
                 ToolbarItem(placement: .stageTrailing) {
                     brandMenu
@@ -79,13 +79,13 @@ struct LibraryBrowserView: View {
                     Button {
                         showCustom = true
                     } label: {
-                        Label("Élément personnalisé", systemImage: "square.and.pencil")
+                        Label("Custom Item", systemImage: "square.and.pencil")
                     }
                 }
             }
             .overlay(alignment: .bottom) {
                 if let lastAdded {
-                    Label("\(lastAdded) ajouté à la scène", systemImage: "checkmark.circle.fill")
+                    Label("\(lastAdded) added to the scene", systemImage: "checkmark.circle.fill")
                         .padding(.horizontal, 20).padding(.vertical, 12)
                         .stageGlassBackground()
                         .padding(.bottom, 20)
@@ -102,7 +102,7 @@ struct LibraryBrowserView: View {
     private var categoryBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                chip("Tout", icon: "square.grid.2x2", count: catalog.products.count, selected: category == nil) {
+                chip(String(localized: "All"), icon: "square.grid.2x2", count: catalog.products.count, selected: category == nil) {
                     category = nil; brand = nil
                 }
                 ForEach(CatalogCategory.allCases) { c in
@@ -117,7 +117,7 @@ struct LibraryBrowserView: View {
 
     private func chip(_ title: String, icon: String, count: Int, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label("\(title) \(count)", systemImage: icon)
+            Label(title + " " + count.formatted(), systemImage: icon)
                 .font(.callout)
                 .padding(.horizontal, 6)
         }
@@ -131,17 +131,22 @@ struct LibraryBrowserView: View {
 
     private var brandMenu: some View {
         Menu {
-            Button("Toutes les marques") { brand = nil }
+            Button("All Brands") { brand = nil }
             Divider()
             ForEach(catalog.brands(in: category), id: \.self) { b in
                 Button {
                     brand = b
                 } label: {
-                    if brand == b { Label(b, systemImage: "checkmark") } else { Text(b) }
+                    let name = CatalogProduct.displayBrand(b)
+                    if brand == b { Label(name, systemImage: "checkmark") } else { Text(name) }
                 }
             }
         } label: {
-            Label(brand ?? "Marques", systemImage: "line.3.horizontal.decrease.circle")
+            if let brand {
+                Label(CatalogProduct.displayBrand(brand), systemImage: "line.3.horizontal.decrease.circle")
+            } else {
+                Label("Brands", systemImage: "line.3.horizontal.decrease.circle")
+            }
         }
     }
 
@@ -169,7 +174,7 @@ struct ProductRow: View {
                 .frame(width: 32)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(product.brand).font(.caption).foregroundStyle(.secondary)
+                    Text(product.displayBrand).font(.caption).foregroundStyle(.secondary)
                 }
                 Text(product.model).font(.headline)
                 Text(subtitle).font(.caption).foregroundStyle(.tertiary).lineLimit(1)
@@ -179,14 +184,14 @@ struct ProductRow: View {
                 Image(systemName: "plus.circle.fill").font(.title2)
             }
             .buttonStyle(.borderless)
-            .help("Ajouter à la scène")
+            .help("Add to Scene")
         }
         .padding(.vertical, 2)
     }
 
     private var subtitle: String {
         var parts = [product.dimensionText]
-        if product.weight > 0 { parts.append(String(format: "%.0f kg", product.weight)) }
+        if product.weight > 0 { parts.append(product.weight.formatted(.number.precision(.fractionLength(0))) + " kg") }
         if product.power > 0 { parts.append("\(product.power) W") }
         if !product.specs.isEmpty { parts.append(product.specs) }
         return parts.joined(separator: " · ")
@@ -210,42 +215,45 @@ struct ProductDetailView: View {
                         .font(.system(size: 44))
                         .foregroundStyle(.tint)
                     VStack(alignment: .leading) {
-                        Text(product.brand).foregroundStyle(.secondary)
+                        Text(product.displayBrand).foregroundStyle(.secondary)
                         Text(product.model).font(.largeTitle.bold())
-                        Text("\(product.category.displayName) · \(product.family)")
+                        Text(verbatim: "\(product.category.displayName) · \(product.displayFamily)")
                             .foregroundStyle(.secondary)
                     }
                 }
                 .padding(.vertical, 8)
             }
-            Section("Caractéristiques (approx.)") {
-                LabeledContent("Dimensions (L × H × P)", value: product.dimensionText)
+            Section("Specifications (Approx.)") {
+                LabeledContent("Dimensions (W × H × D)", value: product.dimensionText)
                 if product.weight > 0 {
-                    LabeledContent("Poids", value: String(format: "%.1f kg", product.weight))
+                    LabeledContent("Weight", value: product.weight.formatted(.number.precision(.fractionLength(1))) + " kg")
                 }
                 if product.power > 0 {
-                    LabeledContent("Consommation", value: "\(product.power) W")
+                    LabeledContent("Power Draw", value: "\(product.power) W")
                 }
                 if !product.specs.isEmpty {
-                    LabeledContent("Infos", value: product.specs)
+                    LabeledContent("Info", value: product.specs)
                 }
             }
             if isStackable {
                 Section("Configuration") {
-                    Stepper(product.shape == .lineArrayBox ? "Boîtes dans le cluster : \(quantity)" : "Nombre de subs : \(quantity)",
-                            value: $quantity, in: 1...24)
+                    if product.shape == .lineArrayBox {
+                        Stepper("Boxes in the Hang: \(quantity)", value: $quantity, in: 1...24)
+                    } else {
+                        Stepper("Subs: \(quantity)", value: $quantity, in: 1...24)
+                    }
                 }
             }
             Section {
                 Button {
                     onAdd(isStackable ? quantity : nil)
                 } label: {
-                    Label("Ajouter à la scène", systemImage: "plus.circle.fill")
+                    Label("Add to Scene", systemImage: "plus.circle.fill")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
             } footer: {
-                Text("Valeurs indicatives pour l'implantation. Vérifiez toujours la fiche technique du fabricant avant toute charge ou accroche.")
+                Text("Indicative values for layout. Always check the manufacturer’s data sheet before loading or rigging anything.")
             }
         }
         .navigationTitle(product.displayName)

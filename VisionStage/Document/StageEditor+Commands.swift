@@ -16,26 +16,26 @@ extension StageEditor {
 
     func rename(_ id: NodeID, to name: String) {
         guard document.node(id)?.name != name else { return }
-        perform(SetNodeValuesCommand(.name, name, of: [id], actionName: "Renommer"))
+        perform(SetNodeValuesCommand(.name, name, of: [id], actionName: String(localized: "Rename")))
     }
 
     func setVisible(_ id: NodeID, _ visible: Bool) {
-        perform(SetNodeValuesCommand(.isVisible, visible, of: [id], actionName: visible ? "Activer" : "Désactiver"))
+        perform(SetNodeValuesCommand(.isVisible, visible, of: [id], actionName: visible ? String(localized: "Activate") : String(localized: "Deactivate")))
     }
 
     func setLocked(_ id: NodeID, _ locked: Bool) {
-        perform(SetNodeValuesCommand(.isLocked, locked, of: [id], actionName: locked ? "Verrouiller" : "Déverrouiller"))
+        perform(SetNodeValuesCommand(.isLocked, locked, of: [id], actionName: locked ? String(localized: "Lock") : String(localized: "Unlock")))
     }
 
     func setLayer(_ id: NodeID, _ layerID: LayerID) {
-        perform(SetLayerCommand(layerID, of: [id], actionName: "Changer de calque"))
+        perform(SetLayerCommand(layerID, of: [id], actionName: String(localized: "Change Layer")))
     }
 
     func setClass(_ id: NodeID, _ classID: ClassID) {
-        perform(SetNodeValuesCommand.setClass(classID, of: [id], actionName: "Changer de classe"))
+        perform(SetNodeValuesCommand.setClass(classID, of: [id], actionName: String(localized: "Change Class")))
     }
 
-    func setTransform(_ id: NodeID, _ transform: StageTransform, actionName: String = "Déplacer") {
+    func setTransform(_ id: NodeID, _ transform: StageTransform, actionName: String = String(localized: "Move")) {
         guard document.node(id)?.transform != transform else { return }
         perform(SetTransformsCommand.setTransform(transform, of: id, actionName: actionName))
     }
@@ -45,7 +45,7 @@ extension StageEditor {
     }
 
     /// Edits a fixture's data (patch, fixture ID …) as one step. Ignored for other kinds.
-    func editFixture(_ id: NodeID, actionName: String = "Modifier le patch", _ body: @escaping @Sendable (inout FixtureData) -> Void) {
+    func editFixture(_ id: NodeID, actionName: String = String(localized: "Edit Patch"), _ body: @escaping @Sendable (inout FixtureData) -> Void) {
         guard document.node(id)?.kind.fixture != nil else { return }
         perform(EditNodeCommand(id, actionName: actionName) { node in
             guard case .fixture(var f) = node.kind else { return }
@@ -55,7 +55,7 @@ extension StageEditor {
     }
 
     func delete(_ id: NodeID) {
-        perform(DeleteNodesCommand([id], actionName: "Supprimer"))
+        perform(DeleteNodesCommand([id], actionName: String(localized: "Delete")))
     }
 
     // MARK: Mounting (hung or standing)
@@ -64,11 +64,11 @@ extension StageEditor {
         case hung, standing
         var id: String { rawValue }
 
-        /// User-facing name (French for now), as in Phase 0.
+        /// User-facing name, localized (P3-01).
         var displayName: String {
             switch self {
-            case .hung: return "Suspendu"
-            case .standing: return "Posé"
+            case .hung: return String(localized: "Flown", comment: "Mounting: hung from truss or a rigging point.")
+            case .standing: return String(localized: "Ground-Supported", comment: "Mounting: standing on the floor or a deck.")
             }
         }
     }
@@ -93,9 +93,9 @@ extension StageEditor {
         guard let node = document.node(id), self.mounting(of: id) != mounting else { return }
         switch node.kind {
         case .fixture:
-            setTransform(id, TransformEditing.withUpsideDown(node.transform, mounting == .standing), actionName: "Montage")
+            setTransform(id, TransformEditing.withUpsideDown(node.transform, mounting == .standing), actionName: String(localized: "Mounting"))
         case .parametric:
-            setParameter(id, "hung", mounting == .hung ? .bool(true) : nil, actionName: "Montage")
+            setParameter(id, "hung", mounting == .hung ? .bool(true) : nil, actionName: String(localized: "Mounting"))
         default:
             break
         }
@@ -119,12 +119,12 @@ extension StageEditor {
     // MARK: Layers and classes
 
     func setLayerVisible(_ id: LayerID, _ visible: Bool) {
-        guard let command = try? SetDocumentTablesCommand.editLayer(id, in: document, actionName: visible ? "Afficher le calque" : "Masquer le calque", { $0.isVisible = visible }) else { return }
+        guard let command = try? SetDocumentTablesCommand.editLayer(id, in: document, actionName: visible ? String(localized: "Show Layer") : String(localized: "Hide Layer"), { $0.isVisible = visible }) else { return }
         perform(command)
     }
 
     func setClassVisible(_ id: ClassID, _ visible: Bool) {
-        guard let command = try? SetDocumentTablesCommand.editClass(id, in: document, actionName: visible ? "Afficher la classe" : "Masquer la classe", { $0.isVisible = visible }) else { return }
+        guard let command = try? SetDocumentTablesCommand.editClass(id, in: document, actionName: visible ? String(localized: "Show Class") : String(localized: "Hide Class"), { $0.isVisible = visible }) else { return }
         perform(command)
     }
 
@@ -138,14 +138,14 @@ extension StageEditor {
             doc.node(id).flatMap(StageTotals.productID(of:)).flatMap { ProductCatalog.bundled.product(id: $0) }?.category == product.category
         }.count
         let p = Self.defaultPosition(for: product, sameKindCount: sameKind)
-        insertOnFirstLayer(actionName: "Ajouter \(product.model)") { layerID in
+        insertOnFirstLayer(actionName: String(localized: "Add \(product.model)")) { layerID in
             product.makePlacedNode(position: p, quantity: quantity ?? (product.shape == .lineArrayBox ? 8 : 1), layerID: layerID)
         }
     }
 
     /// Adds a generic element (a box without a product), as the Phase 0 "custom element" did.
     func addCustomElement(named name: String) {
-        insertOnFirstLayer(actionName: "Ajouter \(name)") { layerID in
+        insertOnFirstLayer(actionName: String(localized: "Add \(name)")) { layerID in
             StageNode(name: name, kind: .parametric(ParametricObject(typeID: .product)),
                       transform: StageTransform(translation: SIMD3(0, 3, 0)), layerID: layerID)
         }
@@ -168,7 +168,8 @@ extension StageEditor {
         }
     }
 
-    nonisolated static let defaultLayerName = "Calque 1"
+    /// The name of a new document's first layer, in the UI language (written into the document).
+    nonisolated static var defaultLayerName: String { String(localized: "Layer 1") }
 
     /// The Phase 0 default spot per category (x right, y up, −z upstage), in model space (Z up).
     static func defaultPosition(for product: CatalogProduct, sameKindCount: Int) -> SIMD3<Double> {
@@ -233,6 +234,6 @@ nonisolated struct EventInfo: Equatable {
 extension StageEditor {
     func setEventInfo(_ event: EventInfo) {
         guard event != EventInfo(document: document) else { return }
-        perform(SetDocumentTablesCommand(event.edit(of: document), actionName: "Infos événement"))
+        perform(SetDocumentTablesCommand(event.edit(of: document), actionName: String(localized: "Event Info")))
     }
 }
