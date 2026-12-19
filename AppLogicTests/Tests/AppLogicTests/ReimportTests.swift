@@ -218,7 +218,8 @@ struct ReimportWarningTests {
         let (prepared, summary) = try await review(controller, url)
         #expect(!prepared.impact.isEmpty)
         #expect(prepared.impact.count(.fixtureRelinked) > 0)
-        #expect(prepared.impact.count(.parametricToGeometry) + prepared.impact.count(.parametricParameters) > 0)
+        // PERF-02: the parametric objects' parameters come back from VisionStage's UserData block.
+        #expect(prepared.impact.count(.parametricToGeometry) + prepared.impact.count(.parametricParameters) == 0)
         #expect(summary.reimportIntro != nil)
         #expect(!summary.isClean)
         #expect(summary.reimport.map(\.kind) == prepared.impact.kinds)
@@ -320,6 +321,40 @@ struct ReimportWarningTests {
         let new = try #require(editor.store.document.node(id)?.kind.fixture)
         #expect(new.gdtf == old.gdtf)
         #expect(new.patch?.addresses.first?.universe == 9 && new.patch?.addresses.first?.address == 101)
+    }
+
+    /// The same file without VisionStage's UserData block (as another application would write it
+    /// back) still warns that the decks and trusses lose their parameters.
+    @Test func aFileWithoutVisionStagesBlockStillWarns() async throws {
+        let (editor, _) = makeEditor(try SampleDocuments.demoRig())
+        let controller = ImportExportController(editor: editor)
+        var (entries, _, _) = try await exportMVR(controller)
+        let scene = entries.removeValue(forKey: "GeneralSceneDescription.xml")
+        let xml = String(decoding: try #require(scene), as: UTF8.self)
+        let stripped = xml.replacingOccurrences(of: #"<Data provider="VisionStage"[\s\S]*?</Data>"#, with: "", options: .regularExpression)
+        #expect(stripped != xml)
+        let url = try Paths.temporaryFile("demo-elsewhere.mvr", contents: Synth.mvr(xml: stripped, files: entries))
+        let (prepared, _) = try await review(controller, url)
+        #expect(prepared.impact.count(.parametricToGeometry) > 0)
+        #expect(prepared.impact.count(.parametricParameters) > 0)
+    }
+
+    /// A deck edited after the export: re-importing the older file gives it the file's (older)
+    /// parameters. That is an update from the file, not a loss.
+    @Test func restoredParametersWithOtherValuesAreNotALoss() async throws {
+        let (editor, _, controller, url) = try await exportedDemoRig()
+        let deckID = try #require(editor.store.document.nodes.values.first { $0.kind.parametric?.typeID == .deck }?.id)
+        var deck = try #require(editor.store.document.node(deckID)?.kind.parametric)
+        deck[parameter: "width"] = .length(3)
+        let kind = NodeProperty<NodeKind>(name: "kind", get: { $0.kind }, set: { $0.kind = $1 })
+        _ = try editor.store.apply(SetNodeValuesCommand(kind, values: [deckID: .parametric(deck)], actionName: "Edit"))
+        let (prepared, _) = try await review(controller, url)
+        #expect(prepared.summary.updatedNodes.contains(deckID))
+        #expect(prepared.impact.nodes.values.joined().contains(deckID) == false)
+        #expect(ReimportImpact.loss(from: .parametric(ParametricObject(typeID: .deck, parameters: ["width": .length(2)])),
+                                    to: .parametric(ParametricObject(typeID: .deck, parameters: ["width": .length(3)]))) == nil)
+        #expect(ReimportImpact.loss(from: .parametric(ParametricObject(typeID: .truss, parameters: ["length": .length(2)], catalogProductID: "t")),
+                                    to: .parametric(ParametricObject(typeID: .truss))) == .parametricParameters)
     }
 
     @Test func aPlainImportHasNoWarning() async throws {

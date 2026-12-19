@@ -103,10 +103,21 @@ final class ViewportObjects: ObservableObject {
     func hit(at point: CGPoint, viewSize: CGSize) -> (id: NodeID, distance: Float)? {
         guard let ray = camera.ray(through: point, viewSize: viewSize), let realityScene = scene.scene else { return nil }
         let hits = realityScene.raycast(origin: ray.origin, direction: ray.direction, length: 2000, query: .all)
+        var nearest: (id: NodeID, distance: Float)?
         for hit in hits.sorted(by: { $0.distance < $1.distance }) {
-            if let id = rig.nodeID(for: hit.entity) { return (id, hit.distance) }
+            if let id = rig.nodeID(for: hit.entity) { nearest = (id, hit.distance); break }
         }
-        return nil
+        // Merged 2D curves (PERF-02) have no collision of their own: pick them on the CPU, with
+        // about 5 points of slack, and keep whichever is nearer. The rig is not scaled here, so
+        // model-space distances are scene distances.
+        let root = rig.renderer.root
+        let origin = root.convert(position: ray.origin, from: nil), direction = root.convert(direction: ray.direction, from: nil)
+        let slack = Float(OrbitCamera.fieldOfView) * .pi / 180 / max(Float(viewSize.height), 1) * 5
+        if let curve = rig.renderer.pickCurve(rayOrigin: origin, direction: direction, tolerance: 0.005, angularTolerance: slack),
+           curve.distance < (nearest?.distance ?? .infinity) {
+            nearest = (curve.id, curve.distance)
+        }
+        return nearest
     }
 
     // MARK: Object drag (D5-01)
@@ -162,6 +173,14 @@ final class ViewportObjects: ObservableObject {
                 hi = simd_max(hi, p)
             }
         }
+        // Merged 2D curves (PERF-02) have no entity of their own.
+        if let b = rig.renderer.batchedCurveBounds {
+            for c in Self.corners(of: b) {
+                let p = rig.renderer.root.convert(position: c, to: rig.stageRoot)
+                lo = simd_min(lo, p)
+                hi = simd_max(hi, p)
+            }
+        }
         return lo.x.isFinite ? (lo, hi) : nil
     }
 
@@ -175,19 +194,28 @@ final class ViewportObjects: ObservableObject {
         if let cache = cornerCache, cache.revision == revision { return cache.corners }
         let doc = editor.store.document
         var result: [NodeID: [SIMD3<Double>]] = [:]
-        for id in doc.visibleSceneNodeIDs() {
-            guard let node = doc.node(id), !PlanDisplayList.isPurely2D(node, in: doc) else { continue }
-            if let entity = rig.renderer.entity(for: id), let b = rig.renderer.selectionBounds(for: id), !b.isEmpty {
-                result[id] = Self.corners(of: b).map { SIMD3<Double>(entity.convert(position: $0, to: rig.renderer.root)) }
-            } else if node.childIDs.isEmpty, let p = doc.worldTransform(of: id)?.translation {
-                switch node.kind {
-                case .geometry, .group: continue
-                default: result[id] = [p]
-                }
-            }
-        }
+        for id in doc.visibleSceneNodeIDs() { result[id] = corners(of: id, in: doc) }
         cornerCache = (revision, result)
         return result
+    }
+
+    /// One node's entry of ``objectCorners()``, for an in-place plan update (PERF-02); the caller
+    /// knows the node is visible.
+    func objectCorners(of id: NodeID) -> [SIMD3<Double>]? {
+        guard let editor else { return nil }
+        return corners(of: id, in: editor.store.document)
+    }
+
+    private func corners(of id: NodeID, in doc: StageDocument) -> [SIMD3<Double>]? {
+        guard let node = doc.node(id), !PlanDisplayList.isPurely2D(node, in: doc) else { return nil }
+        if let entity = rig.renderer.entity(for: id), let b = rig.renderer.selectionBounds(for: id), !b.isEmpty {
+            return Self.corners(of: b).map { SIMD3<Double>(entity.convert(position: $0, to: rig.renderer.root)) }
+        }
+        guard node.childIDs.isEmpty, let p = doc.worldTransform(of: id)?.translation else { return nil }
+        switch node.kind {
+        case .geometry, .group: return nil
+        default: return [p]
+        }
     }
 
     /// Forgets the cached footprints and corners (after the renderer finished pending work).

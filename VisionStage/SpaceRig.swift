@@ -113,6 +113,22 @@ final class SpaceRig {
     /// The scene node a tapped or dragged entity belongs to.
     func nodeID(for entity: Entity) -> NodeID? { renderer.nodeID(for: entity) }
 
+    /// The scene node tapped at `point` (renderer root space) on `entity`: its node, or, on a merged
+    /// curve chunk (PERF-02), the curve nearest the point within 2 cm in the real world.
+    func nodeID(for entity: Entity, at point: SIMD3<Float>) -> NodeID? {
+        if let id = renderer.nodeID(for: entity) { return id }
+        guard renderer.isCurveChunk(entity) else { return nil }
+        return renderer.pickCurve(near: point, tolerance: 0.02 / max(displayScale, 1e-6))
+    }
+
+    /// The entity a node's label and bounds hang from: its own entity, or the renderer root for a
+    /// merged curve (whose bounds are in root space).
+    private func anchor(of id: NodeID) -> (entity: Entity, bounds: BoundingBox?)? {
+        if let e = renderer.entity(for: id) { return (e, renderer.selectionBounds(for: id)) }
+        if let b = renderer.curveBounds(of: id) { return (renderer.root, b) }
+        return nil
+    }
+
     // MARK: Placement and display scale
 
     /// Places and scales the rig (see `StagePresentation.placement`), and moves the control panel.
@@ -162,6 +178,13 @@ final class SpaceRig {
                 corners.append([s.x, s.z])
             }
         }
+        // Merged 2D curves (PERF-02) have no entity: their bounds, in one go.
+        if let b = renderer.batchedCurveBounds {
+            for p in Self.corners(of: b) {
+                let s = renderer.root.convert(position: p, to: stageRoot)
+                corners.append([s.x, s.z])
+            }
+        }
         return StagePresentation.Footprint(points: corners)
     }
 
@@ -194,7 +217,7 @@ final class SpaceRig {
             renderer.setSelection(outlined)
             outlinedIDs = outlined
         }
-        guard let id, let node = doc.node(id), let entity = renderer.entity(for: id) else {
+        guard let id, let node = doc.node(id), let entity = anchor(of: id)?.entity else {
             labelPivot.removeFromParent()
             labelledID = nil
             return
@@ -211,10 +234,10 @@ final class SpaceRig {
 
     /// Puts the label above the selected object, facing the viewer at a readable size.
     private func layoutLabel() {
-        guard let id = labelledID, let entity = renderer.entity(for: id) else { return }
+        guard let id = labelledID, let (entity, bounds) = anchor(of: id) else { return }
         let k = StagePresentation.labelScale(fontSize: Float(Self.labelFontSize), scale: displayScale)
         var top: SIMD3<Float>
-        if let b = renderer.selectionBounds(for: id), !b.isEmpty {
+        if let b = bounds, !b.isEmpty {
             let points = Self.corners(of: b).map { entity.convert(position: $0, to: stageRoot) }
             let lo = points.reduce(points[0], simd_min), hi = points.reduce(points[0], simd_max)
             top = [(lo.x + hi.x) / 2, hi.y, (lo.z + hi.z) / 2]

@@ -98,7 +98,10 @@ struct StageImmersiveView: View {
                 pointLaser(at: point)
                 return
             }
-            if let id = rig.nodeID(for: value.entity) {
+            // A merged curve chunk (PERF-02) is one tap target: the curve under the finger is found
+            // from the tap location.
+            let point = value.convert(value.location3D, from: .local, to: rig.renderer.root)
+            if let id = rig.nodeID(for: value.entity, at: point) {
                 editor.selectedID = id
             }
         })

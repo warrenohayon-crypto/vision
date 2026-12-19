@@ -21,6 +21,8 @@ public enum RenderEntityName {
     public static let beams = "beams"
     /// Instanced products (child of the root, ``RenderOptions/instancing``): one entity per product spec.
     public static let instances = "instances"
+    /// Merged 2D curves (child of the root, PERF-02): one entity per chunk of a layer/colour/weight bucket.
+    public static let curves = "curves"
     public static func node(_ id: NodeID) -> String { "node_\(id.uuidString)" }
 }
 
@@ -51,14 +53,21 @@ public struct RenderOptions: Sendable, Equatable {
     /// but the `content` entity has no `ModelComponent`, so `HoverEffectComponent` has nothing to
     /// highlight on visionOS. Off by default until the hover trade-off is checked on device.
     public var instancing: Bool
+    /// Merge plain 2D curve nodes (free geometry with curves only and no children: DXF lines,
+    /// polylines, arcs …) into a few meshes per layer, colour and line weight instead of one entity
+    /// each (PERF-02). Those nodes then have no entity: use ``DocumentRenderer/pickCurve(rayOrigin:direction:tolerance:angularTolerance:)``,
+    /// ``DocumentRenderer/curveBounds(of:)`` and ``DocumentRenderer/isBatchedCurve(_:)``.
+    public var batchCurves: Bool
 
     public init(beams: BeamStyle = .simple, showHelpers: Bool = true, minRealHitSize: Float = 0.03,
                 highlightColor: RenderColor = RenderColor(red: 1, green: 0.8, blue: 0),
-                highlightThickness: Float = 0.02, minRealHighlightThickness: Float = 0.002, instancing: Bool = false) {
+                highlightThickness: Float = 0.02, minRealHighlightThickness: Float = 0.002, instancing: Bool = false,
+                batchCurves: Bool = true) {
         self.beams = beams; self.showHelpers = showHelpers; self.minRealHitSize = minRealHitSize
         self.highlightColor = highlightColor; self.highlightThickness = highlightThickness
         self.minRealHighlightThickness = minRealHighlightThickness
         self.instancing = instancing
+        self.batchCurves = batchCurves
     }
 }
 
@@ -83,5 +92,14 @@ public struct RenderStatistics: Sendable, Equatable {
     public var lastUpdateBeamNodes = 0
     /// Fixtures whose beams the last live-state update redrew (L2-01).
     public var lastLiveBeamNodes = 0
+    /// Plain curve nodes drawn merged (PERF-02), and the merged chunk meshes built so far.
+    public var batchedCurves = 0
+    public var curveChunkBuilds = 0
+    /// Chunk meshes rebuilt by the last full build or update, and their segments (F-10 rule: one
+    /// edit rebuilds the chunks of the edited curves only).
+    public var lastUpdateCurveChunkBuilds = 0
+    public var lastUpdateCurveSegments = 0
+    /// Batched curve nodes whose geometry, key or visibility the last update re-evaluated.
+    public var lastUpdateCurveNodes = 0
     public init() {}
 }

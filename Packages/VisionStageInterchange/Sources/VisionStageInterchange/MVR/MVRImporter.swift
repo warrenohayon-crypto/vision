@@ -109,6 +109,10 @@ struct MVRFragmentBuilder {
     /// True for the plain mm, Z-up scene: matrices are then read straight into metres with an
     /// exact decimal shift (``MVRNumber``) instead of being parsed in mm and scaled.
     let exactMillimetres: Bool
+    /// VisionStage parametric parameters from the file's `UserData`, by object UUID (PERF-02).
+    var parametricEntries: [NodeID: MVRUserData.Entry] = [:]
+    /// The digest of each object's `Geometries` that has such an entry, as read.
+    var geometryDigests: [NodeID: String] = [:]
 
     init(zip: ZipArchive, fileName: String, options: ImportOptions, importer: MVRImporter, progress: ProgressReporter) {
         self.zip = zip; self.fileName = fileName; self.options = options; self.importer = importer; self.progress = progress
@@ -165,8 +169,16 @@ struct MVRFragmentBuilder {
         let provider = [XMLNumber.text(root["provider"]), XMLNumber.text(root["providerVersion"])].compactMap { $0 }.joined(separator: " ")
         report.note("MVR \(version)\(provider.isEmpty ? " (exporting application not named)" : " from \(provider)").")
         if let userData = root.child("UserData"), !userData.children.isEmpty {
-            fragment.foreignData["mvr.UserData"] = userData.xmlString
-            report.approximated("element.UserData", message: "Application-specific UserData is kept for export, not used.")
+            // VisionStage's own block (PERF-02) is read; other applications' blocks are kept for export.
+            let read = MVRUserData.read(userData)
+            parametricEntries = read.entries
+            if let newer = read.newerVersion {
+                report.note("The file's VisionStage data is version \(newer), newer than this version of VisionStage reads; parametric objects keep the file's geometry.", severity: .warning)
+            }
+            if !read.others.isEmpty {
+                fragment.foreignData["mvr.UserData"] = "<UserData>" + read.others.joined() + "</UserData>"
+                report.approximated("element.UserData", message: "Application-specific UserData is kept for export, not used.")
+            }
         }
         guard let sceneXML = root.child("Scene") else {
             report.note("The file has no <Scene>; nothing to import.", severity: .warning)
@@ -182,6 +194,7 @@ struct MVRFragmentBuilder {
             report.lost("element.\(unknown.name)", message: "<\(unknown.name)> in <Scene> is not part of MVR 1.6 and was skipped.")
         }
         resolveReferences()
+        try restoreParametricObjects()
         summarizeUnusedFiles()
     }
 
@@ -345,6 +358,7 @@ struct MVRFragmentBuilder {
         for g in e.child("Geometries")?.children ?? [] {
             if let item = try geometryItem(g, owner: label, ownerID: id.rawValue, symbolIndex: &symbolIndex) { items.append(item) }
         }
+        if parametricEntries[id] != nil { geometryDigests[id] = MVRUserData.digest(e.child("Geometries")) }
 
         let spec = e.childText("GDTFSpec")
         let mode = e.childText("GDTFMode")
@@ -679,6 +693,80 @@ struct MVRFragmentBuilder {
     }
 
     /// Lists archive files nothing referenced (R-01: real files carry stray copies of fixture meshes).
+    // MARK: VisionStage parametric objects (PERF-02)
+
+    /// Gives objects VisionStage exported their parametric parameters back from the file's
+    /// `UserData` (``MVRUserData``): name, matrix, layer, class, GDTF, position and function stay
+    /// what the file says; type, parameters and catalog product come from the block. Geometry the
+    /// exporter generated from the parameters (deck layout, box) is dropped with its meshes, so the
+    /// object is drawn from its parameters again. An object whose geometry another application
+    /// changed keeps the file's geometry.
+    mutating func restoreParametricObjects() throws {
+        guard !parametricEntries.isEmpty else { return }
+        var restored = 0
+        var droppedMeshes = Set<MeshID>()
+        for entry in parametricEntries.values.sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
+            guard let node = fragment.node(entry.id), fragment.isInScene(entry.id) else { continue }
+            let label = "“\(node.name)”"
+            let imported: [GeometryItem]
+            var base = ParametricObject(typeID: entry.payload.typeID)
+            switch node.kind {
+            case .geometry(let g) where g.curves == nil: imported = g.items
+            case .symbolInstance(let s): imported = [.symbol(s.symbolID)]
+            case .parametric(let p):
+                imported = p.importedGeometry
+                base = p
+            default:
+                continue   // a fixture, focus point or group now: not the object VisionStage wrote
+            }
+            guard geometryDigests[entry.id] == entry.geometryDigest else {
+                report.approximated("parametric.userData", message: "\(label) was changed in another application; it keeps the file's geometry, without its VisionStage parameters.",
+                                    source: entry.id.uuidString)
+                continue
+            }
+            let payload = entry.payload
+            var p = base
+            p.typeID = payload.typeID
+            p.parameters = payload.parameters
+            p.catalogProductID = payload.catalogProductID
+            p.function = p.function ?? payload.function
+            p.modeName = p.modeName ?? payload.modeName
+            if p.hangingPositionID == nil, let position = payload.hangingPositionID, fragment.hangingPositions[position] != nil {
+                p.hangingPositionID = position
+            }
+            if payload.generatedGeometry {
+                for item in imported { if case .mesh(let ref) = item.source { droppedMeshes.insert(ref.meshID) } }
+                p.importedGeometry = []
+            } else {
+                p.importedGeometry = imported
+            }
+            try fragment.updateNode(entry.id) { $0.kind = .parametric(p) }
+            report.converted("parametric.userData")
+            restored += 1
+        }
+        if restored > 0 {
+            report.note("\(restored) parametric object(s) got their VisionStage parameters back from the file.")
+        }
+        // Meshes only the dropped geometry used (the box or deck mesh the export generated).
+        guard !droppedMeshes.isEmpty else { return }
+        var used = Set<MeshID>()
+        for node in fragment.nodes.values {
+            let items: [GeometryItem]
+            switch node.kind {
+            case .geometry(let g): items = g.items
+            case .parametric(let p): items = p.importedGeometry
+            case .fixture(let f): items = f.geometry
+            case .focusPoint(let f): items = f.geometry
+            default: items = []
+            }
+            for item in items { if case .mesh(let ref) = item.source { used.insert(ref.meshID) } }
+        }
+        for type in fragment.fixtureTypes.values {
+            for model in type.details?.models ?? [] { if let id = model.meshID { used.insert(id) } }
+        }
+        for id in droppedMeshes.sorted() where !used.contains(id) { fragment.meshes.remove(id) }
+    }
+
     mutating func summarizeUnusedFiles() {
         let used = Set(meshCache.keys.compactMap { entry(for: $0)?.0.name })
             .union(fixtureTypeCache.keys.compactMap { gdtfEntry($0)?.name })

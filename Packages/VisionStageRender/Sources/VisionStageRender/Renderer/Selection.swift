@@ -16,11 +16,26 @@ extension DocumentRenderer {
     }
 
     func refreshSelection(forceLayout: Bool = false) {
-        for (id, h) in highlights where !selection.contains(id) || records[id] == nil {
+        for (id, h) in highlights where !selection.contains(id) || (records[id] == nil && !curves.contains(id)) {
             h.removeFromParent()
             highlights[id] = nil
         }
         for id in selection {
+            // A batched curve (PERF-02) has no entity: its outline goes in the curve layer, in model space.
+            if records[id] == nil, curves.contains(id) {
+                guard let bounds = curves.bounds(of: id), curves.members[id]?.visible == true else {
+                    highlights.removeValue(forKey: id)?.removeFromParent()
+                    continue
+                }
+                let existing = highlights[id]
+                if let existing, existing.parent === curves.entity, !forceLayout,
+                   existing.components[HighlightComponent.self]?.bounds == bounds { continue }
+                existing?.removeFromParent()
+                let h = makeHighlight(around: bounds)
+                curves.entity.addChild(h)
+                highlights[id] = h
+                continue
+            }
             guard let r = records[id], !r.selectionBounds.isEmpty else {
                 highlights.removeValue(forKey: id)?.removeFromParent()
                 continue

@@ -2,12 +2,16 @@
 //  ReimportImpact.swift
 //  VisionStage
 //
-//  What a re-import would lose (card I-08b). Importing an MVR that VisionStage exported back into
-//  the document it came from replaces each node with what MVR could carry: decks and stairs come
-//  back as free geometry, trusses, supports and screens without their parameters, catalog
-//  fixtures relinked to placeholder GDTF types (Interchange README, "MVR export (I-03)", scope
-//  limits). This finds those nodes, so the review sheet can say so, and can keep the existing
-//  objects of a kind as they are. UI-free; checked on the Mac by AppLogicTests.
+//  What a re-import would lose (card I-08b). Importing an MVR back into the document it came from
+//  replaces each node with what the file carries. Since PERF-02 an MVR that VisionStage exported
+//  carries the parameters of its parametric objects (decks, stairs, trusses, supports, screens …)
+//  in VisionStage's own UserData block, and the importer restores them, so those objects no longer
+//  count as lost. They still do when the file has no such block (written by another application or
+//  an older VisionStage) or another application changed the object's geometry: decks and stairs
+//  then come back as free geometry, trusses, supports and screens without their parameters.
+//  Catalog fixtures still come back relinked to placeholder GDTF types (Interchange README, "MVR
+//  export (I-03)", scope limits). This finds those nodes, so the review sheet can say so, and can
+//  keep the existing objects of a kind as they are. UI-free; checked on the Mac by AppLogicTests.
 //
 
 import Foundation
@@ -55,7 +59,12 @@ nonisolated struct ReimportImpact: Sendable, Equatable {
     static func loss(from old: NodeKind, to new: NodeKind) -> Kind? {
         switch (old, new) {
         case let (.parametric(p), .parametric(q)):
-            return p.parameters != q.parameters || p.catalogProductID != q.catalogProductID ? .parametricParameters : nil
+            // A loss is a parameter or catalog product the file does not carry. Parameters the file
+            // does carry (restored from VisionStage's UserData, PERF-02) but with other values are an
+            // ordinary update from the file, like a moved object.
+            let missing = p.parameters.keys.contains { q.parameters[$0] == nil }
+            let catalogLost = p.catalogProductID != nil && q.catalogProductID == nil
+            return missing || catalogLost || p.typeID != q.typeID ? .parametricParameters : nil
         case (.parametric, .geometry):
             return .parametricToGeometry
         case let (.fixture(f), .fixture(g)):

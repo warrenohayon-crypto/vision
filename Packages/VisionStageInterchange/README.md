@@ -94,16 +94,19 @@ The Model I/O, GLTFKit2 and Assimp loaders live in the sibling package `Packages
   - It holds a box model of the product's size, a beam, and one dimmer channel per DMX break used.
   - This keeps the patch, IDs, focus and position, which a `SceneObject` would lose.
   - It is reported as approximated so the user replaces it with the manufacturer's file.
-- **Parametric objects without imported geometry** are written as a box of their size: parameters first, then the catalog product, then the renderer's defaults. This is reported as approximated.
+- **Parametric objects without imported geometry** are written as a box of their size: parameters first, then the catalog product, then the renderer's defaults. This is reported as approximated. Decks are written as their real pieces (D1-01).
+- **Parametric parameters (PERF-02)** go into VisionStage's own `UserData` block (`MVR/MVRUserData.swift`): `<Data provider="VisionStage" ver="1">` with one `<Parametric uuid="…" geometry="…">` JSON entry per parametric object (type, parameters, catalog product, function, mode, position, and whether the MVR geometry was generated). Entries are sorted by UUID and the JSON has sorted keys, so exports stay deterministic.
+  - Other applications ignore the block and see the plain geometry. Another provider's `UserData` blocks kept from an import are written back next to it; VisionStage's own block is never kept, so round trips do not pile up copies.
+  - The importer restores the parameters when the object's `Geometries` still match the digest (name, matrix, layer, class, GDTF and children stay what the file says), drops the geometry the exporter generated with its meshes, and reports objects another application changed (they keep the file's geometry). A block with a newer `ver` is not read (reported).
 - **Not exported, and reported:**
   - lights, cameras and annotations (written as a group if they have exported children)
   - 2D curves, records, layer and class colours, textures
   - fixture-only fields on a fixture that has its own geometry (written as a `SceneObject`)
   - a focus or multipatch whose target is not exported
 - **Scope limits:**
-  - **Kinds that come back differently.** Decks, stairs and other non-MVR parametric types re-import as free geometry. Lights, cameras and annotations do not come back.
+  - **Kinds that come back differently.** Lights, cameras and annotations do not come back. Parametric objects come back as they were from a VisionStage export (PERF-02); from a file without VisionStage's block (another application's export, or an object it changed), decks, stairs and other non-MVR parametric types re-import as free geometry.
     - On re-import into the source document, `ImportMergeCommand` replaces those nodes with what came back. Today that replacement is destructive: catalog-only fixtures, for example, gain a placeholder GDTF type.
-    - Truss, support, video screen and projector objects keep their kind, but lose their parameters. If they had no imported geometry, they gain a box mesh.
+    - Without VisionStage's block, truss, support, video screen and projector objects keep their kind, but lose their parameters. If they had no imported geometry, they gain a box mesh.
     - **Fixture types without GDTF bytes.** A fixture type exported without its GDTF bytes comes back as a placeholder type with an ID derived from its file name. Its fixtures are then relinked to that placeholder; nothing else about them changes. Types imported from GDTF files always have derived IDs, so with their bytes they re-import unchanged.
     - The UI should warn about this, or offer a per-kind skip (I-08). `demoRigReimportChangesOnlyWhatMVRCannotHold` pins what changes.
   - **Symbol content.** It re-imports as one geometry node per symbol, with an ID derived from the symbol. Richer content (several nodes, groups, fixtures) comes back flattened, and the original content nodes stay as well. Only documents whose symbol content already has that shape re-import as a no-op.

@@ -8,6 +8,10 @@
 //  so a 150,000-line drawing redraws in well under a frame. Segments shorter than a quarter of a
 //  pixel are dropped in the vertex shader (level of detail).
 //
+//  PERF-02: after an in-place edit of the list, `update(_:delta:)` copies only the ranges that
+//  changed into buffers allocated with room to grow; holes left by the edit are degenerate
+//  strokes and zero-area triangles, which draw nothing.
+//
 //  No SwiftUI: `PlanMetalView` hosts it, and AppLogicTests renders it offscreen.
 //
 
@@ -61,12 +65,19 @@ final class PlanRenderer {
 
     private var segments: (any MTLBuffer)?
     private var segmentCount = 0
+    private var segmentCapacity = 0
     private var fills: (any MTLBuffer)?
     private var fillCount = 0
+    private var fillCapacity = 0
     private var styles: (any MTLBuffer)?
     /// One byte per item: bit 0 selected, bit 1 dragged.
     private var flags: (any MTLBuffer)?
     private var itemCount = 0
+    private var flagCapacity = 0
+    /// Bytes copied to the GPU by the last `setDisplayList` or `update` (work counter).
+    private(set) var lastUploadBytes = 0
+    /// Full uploads so far.
+    private(set) var fullUploads = 0
     private var origin = SIMD2<Double>.zero
     private var flaggedItems: Set<Int> = []
 
@@ -105,24 +116,70 @@ final class PlanRenderer {
         segmentCount = list.segments.count
         fillCount = list.fillVertices.count
         itemCount = list.items.count
-        segments = list.segments.withUnsafeBytes { raw in
-            raw.count > 0 ? device.makeBuffer(bytes: raw.baseAddress!, length: raw.count, options: .storageModeShared) : nil
+        // Room for edits to append without a new buffer.
+        func room(_ n: Int) -> Int { n + max(n / 4, 1024) }
+        segmentCapacity = room(segmentCount)
+        fillCapacity = room(fillCount)
+        segments = Self.buffer(device, list.segments, capacity: segmentCapacity)
+        fills = Self.buffer(device, list.fillVertices, capacity: fillCapacity)
+        lastUploadBytes = list.segments.count * MemoryLayout<PlanDisplayList.Segment>.stride
+            + list.fillVertices.count * MemoryLayout<PlanDisplayList.FillVertex>.stride
+        fullUploads += 1
+        uploadStyles(list)
+        flagCapacity = room(itemCount)
+        flags = device.makeBuffer(length: flagCapacity, options: .storageModeShared)
+        if let flags { memset(flags.contents(), 0, flags.length) }
+        flaggedItems = []
+    }
+
+    /// Applies an in-place edit of the list uploaded last (`delta` = the ranges written since);
+    /// falls back to a full upload when the list outgrew its buffers or moved its origin.
+    func update(_ list: PlanDisplayList, delta: PlanDisplayList.Delta) {
+        guard list.origin == origin, list.segments.count <= segmentCapacity, list.fillVertices.count <= fillCapacity,
+              list.items.count <= flagCapacity, segments != nil, fills != nil, flags != nil else {
+            setDisplayList(list)
+            return
         }
-        fills = list.fillVertices.withUnsafeBytes { raw in
-            raw.count > 0 ? device.makeBuffer(bytes: raw.baseAddress!, length: raw.count, options: .storageModeShared) : nil
+        var bytes = 0
+        if let segments { bytes += Self.copy(list.segments, ranges: delta.segments, into: segments) }
+        if let fills { bytes += Self.copy(list.fillVertices, ranges: delta.fills, into: fills) }
+        segmentCount = list.segments.count
+        fillCount = list.fillVertices.count
+        itemCount = list.items.count
+        if delta.stylesChanged { uploadStyles(list) }
+        lastUploadBytes = bytes
+    }
+
+    private static func buffer<T>(_ device: any MTLDevice, _ items: [T], capacity: Int) -> (any MTLBuffer)? {
+        let buffer = device.makeBuffer(length: max(capacity, 1) * MemoryLayout<T>.stride, options: .storageModeShared)
+        if let buffer { _ = copy(items, ranges: [0..<items.count], into: buffer) }
+        return buffer
+    }
+
+    private static func copy<T>(_ items: [T], ranges: [Range<Int>], into buffer: any MTLBuffer) -> Int {
+        let stride = MemoryLayout<T>.stride
+        var bytes = 0
+        items.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            for r in ranges where !r.isEmpty && r.upperBound <= items.count && r.upperBound * stride <= buffer.length {
+                (buffer.contents() + r.lowerBound * stride).copyMemory(from: base + r.lowerBound * stride, byteCount: r.count * stride)
+                bytes += r.count * stride
+            }
         }
+        return bytes
+    }
+
+    private func uploadStyles(_ list: PlanDisplayList) {
         var styleData: [SIMD4<Float>] = []
         styleData.reserveCapacity(max(list.styles.count, 1) * 2)
         for s in list.styles { styleData += [PlanColors.display(s.color), SIMD4(PlanColors.points(forWeight: s.weight), 0, 0, 0)] }
         if styleData.isEmpty { styleData = [.one, .zero] }
         styles = device.makeBuffer(bytes: styleData, length: styleData.count * MemoryLayout<SIMD4<Float>>.stride, options: .storageModeShared)
-        flags = device.makeBuffer(length: max(itemCount, 1), options: .storageModeShared)
-        flaggedItems = []
     }
 
     private func updateFlags(_ frame: PlanFrame) {
         guard let flags else { return }
-        let p = flags.contents().bindMemory(to: UInt8.self, capacity: max(itemCount, 1))
+        let p = flags.contents().bindMemory(to: UInt8.self, capacity: max(flagCapacity, 1))
         for i in flaggedItems where i < itemCount { p[i] = 0 }
         flaggedItems = []
         for i in frame.selectedItems where i >= 0 && i < itemCount { p[i] |= 1; flaggedItems.insert(i) }

@@ -84,6 +84,12 @@ public final class DocumentRenderer {
     private var pendingCollision: [NodeID: Task<Void, Never>] = [:]
     let beamLayer: BeamLayer
     let instancer = ProductInstancer()
+    /// Plain 2D curve nodes drawn merged (PERF-02, ``RenderOptions/batchCurves``), and each one as
+    /// last drawn; such nodes have no record.
+    let curves = CurveBatchLayer()
+    var curveNodes: [NodeID: StageNode] = [:]
+    /// Layers as last seen by the curves (a layer edit redraws only the curves on changed layers).
+    var lastCurveLayers: [LayerID: DesignLayer] = [:]
     /// Nodes whose beams (and product instances) are recomputed at the end of the current update (see ``flushBeams()``).
     var beamDirty = Set<NodeID>()
     var beamsAllDirty = true
@@ -112,6 +118,7 @@ public final class DocumentRenderer {
         beamLayer = BeamLayer()
         root.addChild(beamLayer.entity)
         root.addChild(instancer.entity)
+        root.addChild(curves.entity)
         StageNodeComponent.registerComponent()
         HighlightComponent.registerComponent()
     }
@@ -126,6 +133,9 @@ public final class DocumentRenderer {
         pendingCollision.removeAll()
         for record in records.values { record.entity.removeFromParent() }
         records.removeAll()
+        curves.clear(); curveNodes.removeAll()
+        lastCurveLayers = Self.layerTable(document)
+        statistics.lastUpdateCurveNodes = 0
         templates.removeAll()
         meshVersionTable.removeAll(); lastMeshes.removeAll()
         symbolVersionTable.removeAll(); symbolSignatures.removeAll()
@@ -140,6 +150,7 @@ public final class DocumentRenderer {
         lastTables = RenderedTables(document)
         statistics.fullBuilds += 1
         statistics.nodeEntities = records.count
+        commitCurves()
         sweepProductCache()
         resources.clearPreparedMeshes()
         beamLayer.clear()
@@ -175,6 +186,7 @@ public final class DocumentRenderer {
         let contentBuildsBefore = statistics.contentBuilds
         statistics.lastUpdateTransformWrites = 0
         statistics.lastUpdateKeyChecks = 0
+        statistics.lastUpdateCurveNodes = 0
         let new = document
 
         // Versions of meshes and symbols (both feed geometry keys).
@@ -182,7 +194,7 @@ public final class DocumentRenderer {
         let touchesSymbols = !change.tables.isDisjoint(with: [.symbols, .classes, .materials, .meshes, .fixtureTypes])
             || change.allNodeIDs.contains { id in
                 // Not rendered before (symbol content, or new) or symbol content now.
-                if records[id] == nil { return true }
+                if records[id] == nil && curveNodes[id] == nil { return true }
                 if case .symbol? = new.container(of: id) { return true }
                 return false
             }
@@ -190,10 +202,11 @@ public final class DocumentRenderer {
         if !meshesChanged.isEmpty { resources.forgetDocumentMeshes(except: Set(new.meshes.ids)) }
 
         // 1. Removed nodes, and nodes that left the scene (moved into a symbol).
-        for id in change.removed { dropRecord(id) }
+        for id in change.removed { dropRecord(id); removeCurve(id) }
         for id in change.changed where records[id] != nil && !new.isInScene(id) {
             for sub in renderedSubtree(of: id) { dropRecord(sub) }
         }
+        for id in change.changed where curveNodes[id] != nil && !new.isInScene(id) { removeCurve(id) }
 
         // 2. Added and changed scene nodes: create, reparent, transform, visibility, geometry.
         var synced = Set<NodeID>()
@@ -202,6 +215,7 @@ public final class DocumentRenderer {
         }
         // Beams of everything under a synced node may have moved (descendants follow their parent).
         for id in synced { beamDirty.formUnion(new.subtreeIDs(of: id)) }
+        refreshCurvesBelow(synced, in: new)
 
         // 3. Table-wide effects on nodes that were not listed. Only nodes that use a table entry that
         //    actually changed get their geometry key recomputed (F-10).
@@ -210,6 +224,7 @@ public final class DocumentRenderer {
             beamsAllDirty = true
         }
         let classDiff = change.tables.contains(.classes) ? Self.changedIDs(old.classes, new.classes) : []
+        refreshCurves(afterLayers: change.tables.contains(.layers), classes: classDiff, synced: synced, in: new)
         let visibilityClasses = classDiff.filter { old.classes[$0]?.isVisible != new.classes[$0]?.isVisible }
         if change.tables.contains(.layers) || !visibilityClasses.isEmpty {
             let all = change.tables.contains(.layers)
@@ -251,10 +266,14 @@ public final class DocumentRenderer {
         // 4. Anything left over from moves that the change could not name (defensive).
         if !change.removed.isEmpty || change.tables.contains(.sceneRoots) || change.tables.contains(.symbols) {
             for id in Array(records.keys) where !new.isInScene(id) { dropRecord(id) }
+            if !change.removed.isEmpty || change.tables.contains(.symbols) {
+                for id in Array(curveNodes.keys) where !new.isInScene(id) { removeCurve(id) }
+            }
         }
 
         lastTables = RenderedTables(new)
         statistics.nodeEntities = records.count
+        commitCurves()
         statistics.lastUpdateContentBuilds = statistics.contentBuilds - contentBuildsBefore
         if statistics.lastUpdateContentBuilds > 0 || !change.removed.isEmpty { sweepProductCache() }
         if !meshesChanged.isEmpty { resources.clearPreparedMeshes() }
@@ -351,6 +370,13 @@ public final class DocumentRenderer {
 
     private func createSubtree(_ id: NodeID, under parent: Entity, in doc: StageDocument, visited: inout Set<NodeID>) {
         guard visited.insert(id).inserted, let node = doc.node(id) else { return }
+        if let set = batchedCurveSet(node) {
+            records[id]?.entity.removeFromParent()
+            records[id] = nil
+            updateCurve(node, set, parent: parent, in: doc)
+            return
+        }
+        removeCurve(id)
         let entity = Entity()
         entity.name = RenderEntityName.node(id)
         entity.components.set(StageNodeComponent(nodeID: id))
@@ -361,7 +387,7 @@ public final class DocumentRenderer {
         records[id] = record
         buildContent(record, in: doc)
         parent.addChild(entity)
-        for child in node.childIDs where records[child] == nil {
+        for child in node.childIDs where records[child] == nil && curveNodes[child] == nil {
             createSubtree(child, under: entity, in: doc, visited: &visited)
         }
     }
@@ -401,6 +427,12 @@ public final class DocumentRenderer {
         guard !synced.contains(id), let node = doc.node(id), doc.isInScene(id) else { return }
         synced.insert(id)
         guard let parent = parentEntity(of: node, in: doc, synced: &synced) else { return }
+        if let set = batchedCurveSet(node) {
+            if records[id] != nil { dropRecord(id) }
+            updateCurve(node, set, parent: parent, in: doc)
+            return
+        }
+        removeCurve(id)
         guard let r = records[id] else {
             var visited = Set<NodeID>()
             createSubtree(id, under: parent, in: doc, visited: &visited)
@@ -413,7 +445,7 @@ public final class DocumentRenderer {
         let key = geometryKey(for: node, in: doc)
         if key != r.key { rebuildContent(r, node: node, key: key, in: doc) }
         // Children the change did not list but that have no entity yet (moved in from a symbol).
-        for child in node.childIDs where records[child] == nil {
+        for child in node.childIDs where records[child] == nil && curveNodes[child] == nil {
             var visited: Set<NodeID> = [id]
             createSubtree(child, under: r.entity, in: doc, visited: &visited)
         }
