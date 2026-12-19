@@ -21,6 +21,7 @@ let package = Package(
             name: "VisionStageCore",
             resources: [
                 .copy("Resources/ProductCatalog.json"),
+                .copy("Resources/ShowcaseLEDTestPattern.png"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
