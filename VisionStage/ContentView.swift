@@ -44,11 +44,13 @@ struct ContentView: View {
                 // view itself, visionOS doesn't show it at all.
                 .toolbar { toolbarContent }
                 .importExport(editor: editor)
+                .aboutButton()
             #else
             // Mac and iPad: the 3D and plan views, with the inspector beside them (F-09).
             StageWorkspaceView(editor: editor)
                 .toolbar { toolbarContent }
                 .importExport(editor: editor)
+                .aboutButton()
             #endif
         }
         .sheet(isPresented: $showAddSheet) {
@@ -87,8 +89,8 @@ struct ContentView: View {
             }
             #endif
         }
-        #if os(visionOS)
-        // Debug/demo: launch with `-autoImmersive` to open the 3D view at start.
+        #if os(visionOS) && DEBUG
+        // Debug/demo: launch with `-autoImmersive` to open the 3D view at start (debug builds only).
         .task {
             if ProcessInfo.processInfo.arguments.contains("-autoImmersive"), !model.isImmersiveSpaceOpen {
                 model.activeEditor = editor

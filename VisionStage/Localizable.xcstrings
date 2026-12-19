@@ -802,6 +802,16 @@
         }
       }
     },
+    "About VisionStage" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À propos de VisionStage"
+          }
+        }
+      }
+    },
     "Accessories" : {
       "comment" : "Product family in the library.",
       "localizations" : {
@@ -809,6 +819,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Accessoires"
+          }
+        }
+      }
+    },
+    "Acknowledgements" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remerciements"
           }
         }
       }
@@ -3343,18 +3363,6 @@
         }
       }
     },
-    "Stage Vision" : {
-      "comment" : "visionOS or iPad only, so a Mac build doesn't extract it.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stage Vision"
-          }
-        }
-      }
-    },
     "Stages & Decks" : {
       "localizations" : {
         "fr" : {
@@ -3465,6 +3473,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Textures"
+          }
+        }
+      }
+    },
+    "The acknowledgements file is missing from this build." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier des remerciements manque dans cette version de l’app."
           }
         }
       }
@@ -3673,6 +3691,16 @@
         }
       }
     },
+    "Version" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version"
+          }
+        }
+      }
+    },
     "Video & LED" : {
       "localizations" : {
         "fr" : {
@@ -3710,6 +3738,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vue"
+          }
+        }
+      }
+    },
+    "VisionStage" : {
+      "comment" : "visionOS or iPad only, so a Mac build doesn't extract it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VisionStage"
           }
         }
       }
