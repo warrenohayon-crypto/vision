@@ -100,7 +100,7 @@ struct ProductCatalogTests {
     /// The catalog text is English (CONTENT-01). Brand names such as "Bütec" and "Défender" and the
     /// product name "Tour Hazer II" are proper nouns and keep their spelling.
     @Test func catalogTextIsEnglish() {
-        let french = try! Regex(#"\b(?:Générique|Scène|Escalier|Praticable|Palan|Caméra|Lampe|Barre|Pont|Retour|Enceinte|couteaux|voies|cardioïde|amplifié|pied|Tente|Régie|Mur LED|Écran|Étincelles|Hybride|Truss carré)\b"#)
+        let french = try! Regex(#"\b(?:Générique|Scène|Escalier|Praticable|Palan|Caméra|Lampe|Barre|Pont|Retour|Enceinte|couteaux|voies|cardioïde|amplifié|pied|Tente|Régie|Mur LED|Écran|Étincelles|Hybride|Truss carré|lentille|Stack basse|case standard|LED transparent)\b"#)
         for p in catalog.products {
             for text in [p.brand, p.model, p.family, p.specs] {
                 #expect(text.firstMatch(of: french) == nil, "\(p.id): \(text)")

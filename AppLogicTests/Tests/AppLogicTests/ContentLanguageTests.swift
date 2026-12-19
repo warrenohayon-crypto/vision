@@ -23,6 +23,8 @@ struct ContentLanguageTests {
                 == "27 élément(s) sans poids connu : les totaux de poids sont des estimations.")
         #expect(ReportText.localized("The list is empty: no equipment in the exported scope.", language: "fr")
                 == "La liste est vide : aucun matériel dans la sélection exportée.")
+        #expect(ReportText.localized("The schedule is empty: no fixtures in the exported scope.", language: "fr")
+                == "Le tableau est vide : aucun appareil dans la sélection exportée.")
         #expect(ImportReportSummary.label(forCategory: "items") == "Items")
         #expect(ImportReportSummary.label(forCategory: "fixtures") == "Fixtures")
     }
