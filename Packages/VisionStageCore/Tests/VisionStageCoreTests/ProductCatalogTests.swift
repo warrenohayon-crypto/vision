@@ -60,13 +60,13 @@ struct ProductCatalogTests {
         // c.light("Robe", "MegaPointe", hybrid, .movingHead, 0.41, 0.68, 0.25, kg: 22, W: 670, ...)
         let mega = try #require(catalog.product(id: "robe-megapointe"))
         #expect(mega == CatalogProduct(id: "robe-megapointe", brand: "Robe", model: "MegaPointe", category: .lighting,
-                                       family: "Hybride", shape: .movingHead, width: 0.41, height: 0.68, depth: 0.25,
-                                       weight: 22, power: 670, specs: "Lampe 470W, beam/spot/wash, 1.8°–42°"))
+                                       family: "Hybrid", shape: .movingHead, width: 0.41, height: 0.68, depth: 0.25,
+                                       weight: 22, power: 670, specs: "470W lamp, beam/spot/wash, 1.8°–42°"))
         #expect(catalog.products.first?.id == "robe-megapointe")
 
         // Loop-generated truss: Prolyte H30V, 1.5 m, size 0.29, 5.5 kg/m.
         let truss = try #require(catalog.product(id: "prolyte-h30v-1-5-m"))
-        #expect(truss.model == "H30V 1.5 m" && truss.family == "Truss carré" && truss.shape == .boxTruss)
+        #expect(truss.model == "H30V 1.5 m" && truss.family == "Box Truss" && truss.shape == .boxTruss)
         #expect(truss.width == 1.5 && truss.height == 0.29 && truss.depth == 0.29 && truss.weight == 8.25)
         #expect(catalog.product(id: "tomcat-spigoted-20-5-20-5-corner-block")?.shape == .cornerBlock)
 
@@ -75,14 +75,37 @@ struct ProductCatalogTests {
         #expect(deck.model == "2×1 m H20 cm" && deck.category == .staging && deck.shape == .stageDeck)
         #expect(deck.width == 2 && deck.height == 0.2 && deck.depth == 1 && deck.weight == 31.6)
 
-        // Generated assembled stage and stairs (accents folded in the ID, kept in brand/model).
+        // Generated assembled stage and stairs: English text (CONTENT-01), IDs still the slugs of
+        // the original French names ("Générique Scène …", "Générique Escalier …").
         let stage = try #require(catalog.product(id: "generique-scene-12-10-m-h150"))
-        #expect(stage.brand == "Générique" && stage.model == "Scène 12×10 m H150" && stage.weight == 4200)
-        #expect(catalog.product(id: "generique-escalier-h160-cm")?.depth == 2.08)
+        #expect(stage.brand == "Generic" && stage.model == "Stage 12×10 m H150" && stage.weight == 4200)
+        let stairs = try #require(catalog.product(id: "generique-escalier-h160-cm"))
+        #expect(stairs.model == "Stairs H160 cm" && stairs.family == "Stairs" && stairs.depth == 2.08)
 
         let sam = try #require(catalog.product(id: "stageline-sam575"))
         #expect(sam.shape == .mobileStage && sam.weight == 45000 && sam.width == 20.1)
         #expect(catalog.products.last?.id == "generique-loge-dressing-6-3-m")
+    }
+
+    /// Product IDs are persisted keys (saved documents refer to them). Tests/Fixtures/catalog-ids-v1.txt
+    /// holds every ID, in catalog order, as of CONTENT-01 (the English translation, which kept them).
+    /// Adding products at the end is fine (append them to the file); never change or remove a line.
+    @Test func productIDsNeverChange() throws {
+        let url = fixturesDirectory.appendingPathComponent("catalog-ids-v1.txt")
+        let frozen = try String(contentsOf: url, encoding: .utf8).split(separator: "\n").map(String.init)
+        #expect(frozen.count == 623)
+        #expect(Array(catalog.products.map(\.id).prefix(frozen.count)) == frozen)
+    }
+
+    /// The catalog text is English (CONTENT-01). Brand names such as "Bütec" and "Défender" and the
+    /// product name "Tour Hazer II" are proper nouns and keep their spelling.
+    @Test func catalogTextIsEnglish() {
+        let french = try! Regex(#"\b(?:Générique|Scène|Escalier|Praticable|Palan|Caméra|Lampe|Barre|Pont|Retour|Enceinte|couteaux|voies|cardioïde|amplifié|pied|Tente|Régie|Mur LED|Écran|Étincelles|Hybride|Truss carré)\b"#)
+        for p in catalog.products {
+            for text in [p.brand, p.model, p.family, p.specs] {
+                #expect(text.firstMatch(of: french) == nil, "\(p.id): \(text)")
+            }
+        }
     }
 
     @Test func everyShapeAndCategoryIsUsed() {

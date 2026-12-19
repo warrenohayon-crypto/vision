@@ -133,7 +133,7 @@ struct LibraryProduct: Identifiable, Hashable {
         }
     }
 
-    var displayName: String { brand == "Générique" ? model : "\(brand) \(model)" }
+    var displayName: String { brand == "Generic" ? model : "\(brand) \(model)" }
 
     var dimensionText: String {
         String(format: "%.2f × %.2f × %.2f m", width, height, depth)
