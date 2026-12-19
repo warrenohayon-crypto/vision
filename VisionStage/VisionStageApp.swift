@@ -28,6 +28,10 @@ struct VisionStageApp: App {
         .commands { ImportExportCommands() }
         .commands { PatchCommands() }
         .commands { LiveInputCommands() }
+        #if !os(visionOS)
+        // Present menu (P3-02): Mac, and iPad with a keyboard.
+        .commands { PresentationMenuCommands() }
+        #endif
         #if os(macOS)
         // File > New from the demo rig (the Mac has no document launch screen).
         .commands { DemoDocumentCommands() }

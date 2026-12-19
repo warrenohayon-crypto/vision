@@ -144,6 +144,13 @@ enum ViewpointMath {
         return turn.act(p - placement.position) / placement.scale - placement.rootOffset
     }
 
+    /// The scale a view captured on the Mac or iPad is presented at on Vision Pro: an eye at a
+    /// person's height (below 3 m) is an audience position (full size); anything higher is a
+    /// bird's-eye view, shown as the tabletop model.
+    static func suggestedScale(for pose: ViewpointPose) -> PresentationScale {
+        pose.eye.z < 3 ? .fullSize : .tabletop
+    }
+
     // MARK: A default view
 
     /// A view from the audience when nothing better is known: on the floor-plan centre line of

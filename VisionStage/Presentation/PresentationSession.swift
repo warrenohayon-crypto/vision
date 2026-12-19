@@ -15,6 +15,7 @@
 //    Home/End, Escape asks to exit, D for dark venue, 1–9 toggle options).
 //
 
+import CoreGraphics
 import Foundation
 import Observation
 import VisionStageCore
@@ -68,6 +69,11 @@ final class PresentationSession {
     /// The current view of the 3D view that shows this document, for "Add View": set by that view
     /// while it is on screen.
     @ObservationIgnored var captureCurrentView: (() -> (pose: ViewpointPose, scale: PresentationScale)?)?
+    /// Mac and iPad: a tap in the 3D view while presenting (point, view size), which lights the
+    /// laser pointer instead of selecting. Set by the presentation overlay.
+    @ObservationIgnored var laserTap: ((CGPoint, CGSize) -> Void)?
+    /// The Views & Options sheet of this document's window is shown.
+    var isSetupSheetPresented = false
 
     init(editor: StageEditor, platform: ViewpointMath.Platform) {
         self.editor = editor

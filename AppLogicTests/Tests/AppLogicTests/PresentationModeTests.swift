@@ -442,3 +442,10 @@ struct PresentationModeTests {
         #expect(empty.eye.y < empty.target.y)
     }
 }
+
+extension PresentationModeTests {
+    @Test func windowCapturesSuggestAScale() {
+        #expect(ViewpointMath.suggestedScale(for: PresentationPose.foh) == .fullSize)
+        #expect(ViewpointMath.suggestedScale(for: PresentationPose.table) == .tabletop)
+    }
+}

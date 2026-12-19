@@ -27,6 +27,8 @@ struct ContentView: View {
     @State private var showAddSheet = false
     @State private var showEventSheet = false
     @State private var showReadProblems = false
+    /// Hidden to the detail column while presenting (P3-02).
+    @State private var columnVisibility = NavigationSplitViewVisibility.automatic
 
     private var editor: StageEditor { document.editor }
     #if os(visionOS)
@@ -35,11 +37,13 @@ struct ContentView: View {
     #endif
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             SidebarView(editor: editor)
         } detail: {
             #if os(visionOS)
             DetailView(editor: editor)
+                // While presenting, the window is the presenter's remote (P3-02).
+                .presentationRemote(editor: editor)
                 // The toolbar must live on a column: attached to the split
                 // view itself, visionOS doesn't show it at all.
                 .toolbar { toolbarContent }
@@ -63,6 +67,7 @@ struct ContentView: View {
         .sheet(isPresented: $showEventSheet) {
             EventInfoSheet(editor: editor)
         }
+        .presentationWindow(editor: editor, columnVisibility: $columnVisibility)
         .alert("Error", isPresented: Binding(
             get: { editor.errorMessage != nil },
             set: { if !$0 { editor.errorMessage = nil } }
@@ -130,6 +135,9 @@ struct ContentView: View {
                 Label("Redo", systemImage: "arrow.uturn.forward")
             }
             .disabled(!editor.canRedo)
+        }
+        ToolbarItem(placement: .stageTrailing) {
+            PresentToolbarButton(editor: editor)
         }
         ToolbarItem(placement: .stageTrailing) {
             Button {
