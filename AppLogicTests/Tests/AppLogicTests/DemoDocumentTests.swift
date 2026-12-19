@@ -1,5 +1,6 @@
 import Foundation
 import PDFKit
+import simd
 import Testing
 import VisionStageCore
 import VisionStageInterchange
@@ -79,6 +80,10 @@ struct DemoDocumentTests {
         #expect(sheets.sheets.count == 1)
         let pdf = try #require(PDFDocument(data: await sheets.pdfData()))
         #expect(pdf.pageCount == 1)
+        // The "PDF Sheets" export too.
+        let (exported, exportReport) = try PDFSheetExporter().exportData(doc)
+        #expect(PDFDocument(data: exported)?.pageCount == 1)
+        #expect(exportReport.notes.isEmpty, "\(exportReport.notes)")
 
         // The LED wall shows the bundled test pattern.
         let content = try #require(SampleDocuments.showcaseLEDContent)
@@ -107,5 +112,56 @@ struct DemoDocumentTests {
         for note in Set(notes) { #expect(ReportFrench.isKnown(note), "\(note)") }
         // A clean demo: nothing unpatched, nothing without weight.
         #expect(!notes.contains { $0.contains("not patched") || $0.contains("no weight data") }, "\(notes)")
+    }
+
+    /// One drag of `id` as `SpaceRig` sends it (samples under the drag's key, the settle command,
+    /// then the end), with the headset's tolerances at 1:20.
+    @discardableResult
+    private func drag(_ editor: StageEditor, _ undo: UndoManager, _ id: NodeID, through pinches: [SIMD3<Double>]) throws -> NodeDrag {
+        let settings = TrussSnapSettings.headset(displayScale: 1.0 / 20)
+        let start = try #require(editor.store.document.worldTransform(of: id)).translation
+        var d = try #require(NodeDrag(document: editor.store.document, id: id, startPinch: start, hold: settings))
+        for p in pinches {
+            let target = d.sample(pinch: p, settings: settings)
+            if target != d.last, editor.update(SetTransformsCommand.setTransform(target, of: id), interaction: d.key) { d.last = target }
+        }
+        if let settle = d.settleCommand(in: editor.store.document, actionName: "Move") {
+            #expect(editor.update(settle, interaction: d.key))
+        }
+        grouped(undo) { editor.endInteraction(d.key) }
+        return d
+    }
+
+    /// The demo's hoists and moving heads start held by their (catalog) spans: dragged off they
+    /// go back to the scene, dragged back on they snap and reparent, each drag one undo step.
+    @Test func demoHoistsAndFixturesDragOffAndBackOnTheirSpans() throws {
+        let file = try StageFileDocument.demo(language: "en")
+        let editor = file.editor
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        editor.undoManager = undo
+        let doc = editor.store.document
+        let span = try #require(doc.nodes.first { $0.name == "Front Truss" })
+        for name in ["Hoist Front SR", "Spot 2"] {
+            let id = try #require(doc.nodes.first { $0.name == name }?.id)
+            #expect(editor.store.document.node(id)?.parent == .node(span.id))
+            let home = try #require(editor.store.document.worldTransform(of: id)).translation
+            let before = editor.store.document
+            let away = try drag(editor, undo, id, through: [home + SIMD3(0, -3, 0)])
+            #expect(away.snap == nil && away.wasSnapped, "\(name)")
+            #expect(editor.store.document.node(id)?.parent == .scene, "\(name)")
+            undo.undo()
+            #expect(editor.store.document == before, "\(name)")
+            undo.redo()
+            // And back on, 1 m along the span.
+            let back = try drag(editor, undo, id, through: [home + SIMD3(1, -1, 0), home + SIMD3(1, 0.02, 0.02)])
+            #expect(back.snap?.trussID == span.id, "\(name)")
+            #expect(editor.store.document.node(id)?.parent == .node(span.id), "\(name)")
+            let now = try #require(editor.store.document.worldTransform(of: id)).translation
+            #expect(simd_distance(now, home + SIMD3(1, 0, 0)) < 1e-6, "\(name)")
+        }
+        // The rig is still clean after the moves.
+        let rigging = RiggingAnalysis(document: editor.store.document)
+        #expect(rigging.worstSeverity != .red && rigging.runs.allSatisfy { $0.pointIDs.count == 2 })
     }
 }

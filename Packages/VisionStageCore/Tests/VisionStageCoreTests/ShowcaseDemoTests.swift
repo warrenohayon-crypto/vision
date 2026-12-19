@@ -60,6 +60,15 @@ struct ShowcaseDemoTests {
         }
         let hung = nodes { $0.kind.fixture != nil && $0.parent != .scene }
         #expect(hung.count == 18)
+        // Every hoist is flown (the equipment list and the Inspector's Mounting agree).
+        let hoists = nodes { TrussMounting.isRiggingPoint($0, catalog: catalog) }
+        #expect(hoists.count == 8 && hoists.allSatisfy { $0.kind.parametric?.parameters["hung"]?.boolValue == true })
+        // The PA hangs toe in: each array's front (−Y) turns towards the centre line.
+        for array in nodes(where: { $0.kind.parametric.map { LineArrayParameters.isParametricArray($0) } ?? false }) {
+            let world = try #require(doc.worldTransform(of: array.id))
+            let front = world.apply(toVector: SIMD3(0, -1, 0))
+            #expect(front.x * world.translation.x < 0, "\(array.name)")
+        }
     }
 
     @Test func fixturesArePatchedWithoutIssues() throws {
@@ -76,7 +85,10 @@ struct ShowcaseDemoTests {
         let decks = nodes { $0.kind.parametric.map { DeckParameters($0) != nil } ?? false }
         #expect(decks.count == 1)
         let deck = try #require(decks.first?.kind.parametric.flatMap { DeckParameters($0) })
-        #expect(deck.stairs.count == 2)
+        #expect(deck.stairs.count == 2 && deck.system == "Litedeck")
+        // A known platform system: the deck has a weight.
+        let deckItem = StageItems.items(in: doc, catalog: catalog).first { $0.id == decks[0].id }
+        #expect(deckItem?.totalWeight ?? 0 > 0)
         let walls = nodes { $0.kind.parametric.map(LEDWallParameters.isParametricWall) ?? false }
         #expect(walls.count == 1)
         let wall = try #require(walls.first?.kind.parametric.flatMap { LEDWallParameters($0, catalog: catalog) })

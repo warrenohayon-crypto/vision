@@ -96,7 +96,8 @@ extension SampleDocuments {
         let deckParameters = DeckParameters(width: 12, depth: 8, platform: .m2x1, height: deckHeight, legType: .square,
                                             skirtEdges: [.front, .left, .right], railEdges: [.back],
                                             stairs: [DeckParameters.StairAttachment(edge: .left, offset: -2.5, width: 1.2),
-                                                     DeckParameters.StairAttachment(edge: .right, offset: -2.5, width: 1.2)])
+                                                     DeckParameters.StairAttachment(edge: .right, offset: -2.5, width: 1.2)],
+                                            system: "Litedeck")
         try doc.add(StageNode(id: ids.next(), name: t("Main Stage Deck 12×8"),
                               kind: .parametric(ParametricObject(typeID: .deck, parameters: deckParameters.parameterValues)),
                               transform: StageTransform(translation: SIMD3(0, 4, 0)), layerID: stageLayer.id, classID: staging.id))
@@ -127,7 +128,8 @@ extension SampleDocuments {
         for (span, y, label) in [(front, 1.0, "Front"), (mid, 4.0, "Mid"), (back, 7.0, "Back")] {
             for (k, x) in [-5.5, 5.5].enumerated() {
                 let hoist = hoistProduct.makePlacedNode(id: ids.next(), name: t("Hoist \(label) \(k == 0 ? "SR" : "SL")"),
-                                                        position: SIMD3(x, y, 0), layerID: riggingLayer.id, classID: rigging.id)
+                                                        position: SIMD3(x, y, trimHeight + 0.4), layerID: riggingLayer.id,
+                                                        classID: rigging.id)
                 try snapOnto(span, hoist, probe: SIMD3(x, y, trimHeight + 0.45), mounting: .pick)
             }
         }
@@ -171,7 +173,8 @@ extension SampleDocuments {
                              layer: stageLayer, cls: video) { $0.isVisible = false }
 
         // MARK: PA: two K2 hangs under their own hoists (direct loads), subs on the ground.
-        for (x, rot, side) in [(-8.5, -8.0, "Left"), (8.5, 8.0, "Right")] {
+        // Fronts face −Y: a positive turn about Z toes the house-left (−X) hang in towards the centre.
+        for (x, rot, side) in [(-8.5, 8.0, "Left"), (8.5, -8.0, "Right")] {
             let hoistZ = 10.0
             let hoist = try put("columbus-mckinnon-lodestar-1-t", SIMD3(x, -0.5, hoistZ), name: "Hoist PA \(side)",
                                 layer: riggingLayer, cls: rigging)
