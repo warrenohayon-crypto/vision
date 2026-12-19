@@ -374,6 +374,22 @@ struct MVRExporterTests {
         #expect(fixture.gdtf != nil)
     }
 
+    /// L1-01: the patch sheet (rows, footprints from the GDTF, conflicts, universe usage) is the same
+    /// after VisionStage → MVR → VisionStage.
+    @Test func patchReportSurvivesTheRoundTrip() throws {
+        let (doc, gdtf) = try Self.imported(Synth.rig())
+        let before = doc.patchReport()
+        #expect(before.entries.contains { $0.isPatched && $0.footprint.channels != nil })
+        let (back, _) = try Self.imported(try Self.export(doc, gdtf: gdtf).data, fileName: "export.mvr")
+        let after = back.patchReport()
+        func rows(_ r: PatchReport) -> [String] {
+            r.entries.map { "\($0.slot) \($0.address.map { "\($0.universe).\($0.address)" } ?? "-") \($0.footprint)" }.sorted()
+        }
+        #expect(rows(after) == rows(before))
+        #expect(Set(after.issues) == Set(before.issues))
+        #expect(after.universes == before.universes)
+    }
+
     // MARK: XML structure
 
     static func isMVRMatrix(_ text: String) -> Bool {
