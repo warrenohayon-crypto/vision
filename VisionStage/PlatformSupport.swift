@@ -41,12 +41,12 @@ extension View {
 }
 
 #if os(macOS)
-/// File > "Nouveau depuis le rig de démo": the Mac has no document launch screen, so the demo rig
+/// File > "New from Demo Rig": the Mac has no document launch screen, so the demo rig
 /// is offered from the File menu, next to File > New.
 struct DemoDocumentCommands: Commands {
     var body: some Commands {
         CommandGroup(after: .newItem) {
-            NewDocumentButton("Nouveau depuis le rig de démo", for: StageFileDocument.self) {
+            NewDocumentButton("New from Demo Rig", for: StageFileDocument.self) {
                 try StageFileDocument.demo()
             }
         }

@@ -75,7 +75,7 @@ nonisolated struct ImportSettings: Sendable, Equatable {
             options.layerPlacement = .sourceLayers
         case .newLayer:
             let name = newLayerName.trimmingCharacters(in: .whitespacesAndNewlines)
-            options.layerPlacement = .newLayer(name: name.isEmpty ? "Import" : name)
+            options.layerPlacement = .newLayer(name: name.isEmpty ? String(localized: "layer.import", defaultValue: "Import", comment: "Name of the layer an import goes to when none was typed.") : name)
         case .existing(let id):
             options.layerPlacement = .existingLayer(id)
         }
@@ -92,14 +92,14 @@ nonisolated struct ImportSettings: Sendable, Equatable {
     }
 }
 
-// MARK: - Labels (French UI)
+// MARK: - Labels (localized, P3-01)
 
 nonisolated extension ImportSettings.Origin {
     var label: String {
         switch self {
-        case .keep: "Conserver les coordonnées du fichier"
-        case .centre: "Centrer sur l’origine"
-        case .centreOnFloor: "Centrer sur l’origine, posé au sol"
+        case .keep: String(localized: "Keep the File’s Coordinates")
+        case .centre: String(localized: "Centre on the Origin")
+        case .centreOnFloor: String(localized: "Centre on the Origin, on the Floor")
         }
     }
 }
@@ -107,30 +107,30 @@ nonisolated extension ImportSettings.Origin {
 nonisolated enum ImportLabels {
     static func unit(_ unit: LinearUnit) -> String {
         switch unit.name {
-        case "mm": "Millimètres"
-        case "cm": "Centimètres"
-        case "dm": "Décimètres"
-        case "m": "Mètres"
-        case "km": "Kilomètres"
-        case "in": "Pouces"
-        case "ft": "Pieds"
-        case "yd": "Yards"
+        case "mm": String(localized: "Millimetres")
+        case "cm": String(localized: "Centimetres")
+        case "dm": String(localized: "Decimetres")
+        case "m": String(localized: "Metres")
+        case "km": String(localized: "Kilometres")
+        case "in": String(localized: "Inches")
+        case "ft": String(localized: "Feet")
+        case "yd": String(localized: "Yards")
         default: unit.name
         }
     }
 
     static func upAxis(_ axis: UpAxis) -> String {
         switch axis {
-        case .y: "Y vers le haut"
-        case .z: "Z vers le haut"
+        case .y: String(localized: "Y Up")
+        case .z: String(localized: "Z Up")
         }
     }
 
     static func origin(_ origin: DecisionOrigin) -> String {
         switch origin {
-        case .file: "lu dans le fichier"
-        case .override: "choisi à l’import"
-        case .assumed: "supposé, le fichier ne le précise pas"
+        case .file: String(localized: "from the file")
+        case .override: String(localized: "chosen in the import options")
+        case .assumed: String(localized: "assumed; the file doesn’t say")
         }
     }
 }

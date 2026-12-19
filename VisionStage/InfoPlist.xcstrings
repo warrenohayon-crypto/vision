@@ -1,0 +1,24 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "VisionStage Document" : {
+      "comment" : "Info.plist: the document type name (CFBundleTypeName) and the exported type's description (UTTypeDescription), which use their English value as the key.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VisionStage Document"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Document VisionStage"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

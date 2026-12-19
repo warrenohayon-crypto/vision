@@ -29,7 +29,7 @@ struct StageWorkspaceView: View {
     enum Mode: String, CaseIterable, Identifiable {
         case model3D, plan
         var id: String { rawValue }
-        var title: String { self == .model3D ? "3D" : "Plan" }
+        var title: String { self == .model3D ? String(localized: "3D") : String(localized: "Plan") }
         var icon: String { self == .model3D ? "cube" : "square.grid.3x3" }
     }
 
@@ -50,29 +50,29 @@ struct StageWorkspaceView: View {
         .onDisappear { objects.detach() }
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Picker("Vue", selection: $mode) {
+                Picker("View", selection: $mode) {
                     ForEach(Mode.allCases) { m in
                         Label(m.title, systemImage: m.icon).tag(m)
                     }
                 }
                 .pickerStyle(.segmented)
-                .help("Vue 3D ou plan")
+                .help("3D view or plan")
             }
             ToolbarItem(placement: .stageTrailing) {
                 Button {
                     frameRequest += 1
                 } label: {
-                    Label("Tout afficher", systemImage: "arrow.up.left.and.down.right.magnifyingglass")
+                    Label("Show All", systemImage: "arrow.up.left.and.down.right.magnifyingglass")
                 }
-                .help("Cadrer toute la scène")
+                .help("Frame the whole scene")
             }
             ToolbarItem(placement: .stageTrailing) {
                 Button {
                     showInspector.toggle()
                 } label: {
-                    Label("Inspecteur", systemImage: "sidebar.trailing")
+                    Label("Inspector", systemImage: "sidebar.trailing")
                 }
-                .help("Afficher ou masquer l’inspecteur")
+                .help("Show or hide the inspector")
             }
         }
         .inspector(isPresented: $showInspector) {
@@ -147,7 +147,7 @@ struct Stage3DView: View {
             if !objects.hasFramedCamera { objects.frameAll(aspect: aspect) }
         }
         .onChange(of: frameRequest) { objects.frameAll(aspect: aspect) }
-        .accessibilityLabel("Vue 3D de la scène")
+        .accessibilityLabel("3D view of the scene")
     }
 
     private func update(_ slot: GestureComposer<OrbitCamera>.Slot, total: CGSize) {
@@ -230,7 +230,7 @@ struct StagePlanView: View {
             if let saved = objects.plan { transform = saved } else { fit() }
         }
         .onChange(of: frameRequest) { fit() }
-        .accessibilityLabel("Plan de la scène")
+        .accessibilityLabel("Plan of the scene")
     }
 
     private func update(_ slot: GestureComposer<PlanViewTransform>.Slot, total: SIMD2<Double>, anchor: CGPoint = .zero) {

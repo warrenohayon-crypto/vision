@@ -165,7 +165,7 @@ struct OriginMemoryTests {
         let changed = try Paths.temporaryFile("rig.mvr", contents: Synth.rig(fixtureAX: 9000))
         let (p2, summary) = try await review(controller, changed) { $0.origin = origin }
         #expect(p2.reusedStoredOrigin && p2.originOffset == offset)
-        #expect(summary.placement.contains { $0.hasPrefix("Même décalage") })
+        #expect(summary.placement.contains { $0.hasPrefix("Same offset") })
         #expect(grouped(undoManager) { controller.applyImport() })
         controller.cancelImport()
         #expect(simd_distance(try Self.deckWorld(editor.store.document), deckBefore) < 1e-9)
@@ -332,9 +332,36 @@ struct ReimportWarningTests {
     }
 }
 
-@Suite("French report text (I-08b)")
+@Suite("Report text in the UI language (I-08b, P3-01)")
 @MainActor
 struct ReportFrenchTests {
+    static let samples = [
+        "Units: mm (from the file).",
+        "Robin MegaPointe.gdtf is not in the archive; its fixtures keep a placeholder type.",
+        "SPLINE entities are not supported",
+        "Something new happened.",
+    ]
+
+    /// English is the development language: the packages' English text is shown unchanged.
+    @Test func englishShowsThePackagesText() {
+        for english in Self.samples {
+            #expect(ReportText.localized(english, language: "en") == english)
+            #expect(ReportText.localized(english, language: "en-GB") == english)
+        }
+        // A language without report translations falls back to English, like the UI.
+        #expect(ReportText.localized(Self.samples[0], language: "de") == Self.samples[0])
+    }
+
+    /// French goes through the translation table; unknown text stays English.
+    @Test func frenchUsesTheTranslations() {
+        #expect(ReportText.localized(Self.samples[0], language: "fr") == "Unités : mm (lu dans le fichier).")
+        #expect(ReportText.localized(Self.samples[1], language: "fr-CA")
+                == "Robin MegaPointe.gdtf n’est pas dans l’archive : ses appareils gardent un type provisoire.")
+        #expect(ReportText.localized(Self.samples[2], language: "fr") == "Les entités SPLINE ne sont pas prises en charge")
+        #expect(ReportText.localized(Self.samples[3], language: "fr") == Self.samples[3])
+        for english in Self.samples { #expect(ReportText.localized(english, language: "fr") == ReportFrench.text(english)) }
+    }
+
     @Test func knownMessagesAreTranslated() {
         let cases: [(String, String)] = [
             ("Units: mm (from the file).", "Unités : mm (lu dans le fichier)."),
@@ -392,12 +419,15 @@ struct ReportFrenchTests {
         }
     }
 
-    @Test func theSummaryShowsFrench() async throws {
+    /// The summary's report text goes through `ReportText` in the UI language: English in this
+    /// test process (no French localization), so the package's text is shown as it is.
+    @Test func theSummaryShowsTheUILanguage() async throws {
         let (editor, _) = makeEditor()
         let controller = ImportExportController(editor: editor)
         let url = try Paths.temporaryFile("nogdtf.mvr", contents: Synth.rig(gdtf: nil))
         let (_, summary) = try await review(controller, url)
-        #expect(summary.issues.contains { $0.text.hasSuffix("ses appareils gardent un type provisoire.") })
-        #expect(!summary.issues.contains { $0.text.contains("its fixtures keep a placeholder type") })
+        #expect(ReportText.uiLanguage.hasPrefix("en"))
+        let english = try #require(summary.issues.first { $0.text.hasSuffix("its fixtures keep a placeholder type.") })
+        #expect(ReportText.localized(english.text, language: "fr").hasSuffix("ses appareils gardent un type provisoire."))
     }
 }

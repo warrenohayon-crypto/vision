@@ -34,8 +34,8 @@ struct VisionStageApp: App {
         #if !os(macOS)
         // The document browser's launch screen: a blank document or the demo rig.
         DocumentGroupLaunchScene("Stage Vision") {
-            NewDocumentButton("Nouveau document")
-            NewDocumentButton("Nouveau depuis le rig de démo", for: StageFileDocument.self) {
+            NewDocumentButton("New Document")
+            NewDocumentButton("New from Demo Rig", for: StageFileDocument.self) {
                 try StageFileDocument.demo()
             }
         }

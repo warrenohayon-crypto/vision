@@ -32,10 +32,10 @@ struct ImportExportCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .importExport) {
-            Button("Importer…") { controller?.beginImport() }
+            Button("Import…") { controller?.beginImport() }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
                 .disabled(controller == nil || controller?.isBusy == true)
-            Button("Exporter…") { controller?.beginExport() }
+            Button("Export…") { controller?.beginExport() }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
                 .disabled(controller == nil || controller?.isBusy == true)
         }
@@ -55,10 +55,10 @@ private struct ImportExportModifier: ViewModifier {
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        Button("Importer…", systemImage: "square.and.arrow.down") { controller.beginImport() }
-                        Button("Exporter…", systemImage: "square.and.arrow.up") { controller.beginExport() }
+                        Button("Import…", systemImage: "square.and.arrow.down") { controller.beginImport() }
+                        Button("Export…", systemImage: "square.and.arrow.up") { controller.beginExport() }
                     } label: {
-                        Label("Importer / Exporter", systemImage: "arrow.up.arrow.down.circle")
+                        Label("Import / Export", systemImage: "arrow.up.arrow.down.circle")
                     }
                     .disabled(controller.isBusy)
                 }
@@ -107,30 +107,32 @@ private struct ImportSheet: View {
             case let .options(request, settings):
                 ImportOptionsView(controller: controller, request: request, settings: settings)
             case .running(let request):
-                ProgressStageView(title: "Import de « \(request.fileName) »…", progress: controller.progress) {
+                ProgressStageView(title: String(localized: "Importing “\(request.fileName)”…"), progress: controller.progress) {
                     controller.cancelImport()
                 }
             case let .review(prepared, summary):
                 ImportReportView(summary: summary) { kind, skip in controller.setSkipped(kind, skip) }
-                    .navigationTitle("Rapport d’import")
+                    .navigationTitle("Import Report")
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Annuler") { controller.cancelImport() }
+                            Button("Cancel") { controller.cancelImport() }
                         }
                         ToolbarItem(placement: .confirmationAction) {
-                            Button(prepared.isNoOp ? "Fermer" : "Ajouter au document") { controller.applyImport() }
+                            Button { controller.applyImport() } label: {
+                                if prepared.isNoOp { Text("Close") } else { Text("Add to Document") }
+                            }
                         }
                     }
             case .done(let summary):
                 ImportReportView(summary: summary, isApplied: true)
-                    .navigationTitle("Import terminé")
+                    .navigationTitle("Import Complete")
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Terminé") { controller.cancelImport() }
+                            Button("Done") { controller.cancelImport() }
                         }
                     }
             case .failed(let message):
-                FailureView(title: "Import impossible", message: message) { controller.cancelImport() }
+                FailureView(title: String(localized: "Import Failed"), message: message) { controller.cancelImport() }
             }
         }
     }
@@ -150,64 +152,64 @@ private struct ImportOptionsView: View {
     var body: some View {
         let layers = controller.editor.document.layers
         Form {
-            Section("Fichier") {
-                LabeledContent("Nom", value: request.fileName)
-                LabeledContent("Format détecté", value: request.format.name)
+            Section("File") {
+                LabeledContent("Name", value: request.fileName)
+                LabeledContent("Detected Format", value: request.format.name)
             }
             Section {
-                Picker("Unités", selection: $settings.unit) {
-                    Text("Selon le fichier").tag(LinearUnit?.none)
+                Picker("Units", selection: $settings.unit) {
+                    Text("As in the File").tag(LinearUnit?.none)
                     ForEach(LinearUnit.common, id: \.self) { unit in
                         Text(ImportLabels.unit(unit)).tag(LinearUnit?.some(unit))
                     }
                 }
-                Picker("Axe vertical", selection: $settings.upAxis) {
-                    Text("Selon le fichier").tag(UpAxis?.none)
+                Picker("Up Axis", selection: $settings.upAxis) {
+                    Text("As in the File").tag(UpAxis?.none)
                     ForEach(UpAxis.allCases, id: \.self) { axis in
                         Text(ImportLabels.upAxis(axis)).tag(UpAxis?.some(axis))
                     }
                 }
             } header: {
-                Text("Lecture")
+                Text("Reading")
             } footer: {
-                Text("Gardez « Selon le fichier » sauf si l’import arrive à la mauvaise taille ou couché sur le côté.")
+                Text("Keep “As in the File” unless the import comes in at the wrong size or lying on its side.")
             }
             Section("Placement") {
-                Picker("Origine", selection: $settings.origin) {
+                Picker("Origin", selection: $settings.origin) {
                     ForEach(ImportSettings.Origin.allCases, id: \.self) { origin in
                         Text(origin.label).tag(origin)
                     }
                 }
-                Picker("Calque", selection: $settings.layer) {
+                Picker("Layer", selection: $settings.layer) {
                     if ImportSettings.keepsSourceLayers(request.format) {
-                        Text("Calques du fichier").tag(ImportSettings.Layer.fileLayers)
+                        Text("Layers from the File").tag(ImportSettings.Layer.fileLayers)
                     }
-                    Text("Nouveau calque").tag(ImportSettings.Layer.newLayer)
+                    Text("New Layer").tag(ImportSettings.Layer.newLayer)
                     ForEach(layers) { layer in
                         Text(layer.name).tag(ImportSettings.Layer.existing(layer.id))
                     }
                 }
                 if settings.layer == .newLayer {
-                    TextField("Nom du nouveau calque", text: $settings.newLayerName)
+                    TextField("New Layer Name", text: $settings.newLayerName)
                 }
                 if settings.origin != .keep,
                    let stored = ImportOriginMemory.stored(in: controller.editor.document, origin: settings.origin,
                                                           formatID: request.format.id, fileName: request.fileName) {
                     Toggle(isOn: $settings.reuseStoredOrigin) {
-                        Text("Même décalage que l’import précédent")
-                        Text("\(ImportReportSummary.metres(stored.x)), \(ImportReportSummary.metres(stored.y)), \(ImportReportSummary.metres(stored.z)) m : le fichier retombe au même endroit même s’il a changé.")
+                        Text("Same Offset as the Previous Import")
+                        Text("\(ImportReportSummary.metres(stored.x)), \(ImportReportSummary.metres(stored.y)), \(ImportReportSummary.metres(stored.z)) m: the file lands in the same place even if it has changed.")
                     }
                 }
             }
         }
         .formStyle(.grouped)
-        .navigationTitle("Importer")
+        .navigationTitle("Import")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Annuler") { controller.cancelImport() }
+                Button("Cancel") { controller.cancelImport() }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Importer") { controller.runImport(settings) }
+                Button("Import") { controller.runImport(settings) }
             }
         }
     }
@@ -231,9 +233,9 @@ struct ImportReportView: View {
                         .foregroundStyle(summary.isClean ? .green : .orange)
                 }
                 if isApplied {
-                    Label("Ajouté au document. « Annuler » le retire en une fois.", systemImage: "arrow.uturn.backward")
+                    Label("Added to the document. Undo removes it in one step.", systemImage: "arrow.uturn.backward")
                 } else if summary.isNoOp {
-                    Label("Rien à changer : ce fichier est déjà dans le document tel quel.", systemImage: "equal.circle")
+                    Label("Nothing to change: this file is already in the document as it is.", systemImage: "equal.circle")
                 }
             }
             if let intro = summary.reimportIntro {
@@ -246,38 +248,40 @@ struct ImportReportView: View {
                             if let setSkipped, !isApplied {
                                 Toggle(line.skipLabel, isOn: Binding(get: { line.isSkipped }, set: { setSkipped(line.kind, $0) }))
                             } else if line.isSkipped {
-                                Text("Conservés tels quels.").font(.caption).foregroundStyle(.secondary)
+                                Text("Kept as they are.").font(.caption).foregroundStyle(.secondary)
                             }
                         }
                     }
                 } header: {
-                    Text(isApplied ? "Objets remplacés" : "Ce qui sera perdu")
+                    if isApplied { Text("Objects Replaced") } else { Text("What Will Be Lost") }
                 } footer: {
                     if setSkipped != nil, !isApplied {
-                        Text("Une option cochée garde ces objets tels qu’ils sont ; leur nom, leur position et leur calque suivent quand même le fichier.")
+                        Text("A checked option keeps those objects as they are; their name, position and layer still follow the file.")
                     }
                 }
             }
             if !summary.placement.isEmpty {
-                Section(isApplied ? "Dans le document" : "Ce que l’import va faire") {
+                Section {
                     ForEach(summary.placement, id: \.self) { Text($0) }
+                } header: {
+                    if isApplied { Text("In the Document") } else { Text("What the Import Will Do") }
                 }
             }
             if summary.size != nil || !summary.decisions.isEmpty {
-                Section("Lecture") {
+                Section("Reading") {
                     if let size = summary.size { Text(size) }
                     ForEach(summary.decisions, id: \.self) { Text($0) }
                 }
             }
             if !summary.warnings.isEmpty {
-                Section("Avertissements") {
+                Section("Warnings") {
                     ForEach(summary.warnings, id: \.self) { warning in
                         Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                     }
                 }
             }
             if !summary.rows.isEmpty {
-                Section("Détail") {
+                Section("Details") {
                     ForEach(summary.rows) { row in
                         HStack {
                             Text(row.label)
@@ -288,7 +292,7 @@ struct ImportReportView: View {
                 }
             }
             if !summary.issues.isEmpty {
-                Section("Approximé ou non importé") {
+                Section("Approximated or Not Imported") {
                     ForEach(summary.issues) { issue in
                         VStack(alignment: .leading, spacing: 2) {
                             Label(issue.text, systemImage: issue.isLost ? "xmark.circle" : "circle.lefthalf.filled")
@@ -297,7 +301,7 @@ struct ImportReportView: View {
                         }
                     }
                     if summary.hiddenIssueCount > 0 {
-                        Text("… et \(summary.hiddenIssueCount) autres messages non affichés.").foregroundStyle(.secondary)
+                        Text("… and \(summary.hiddenIssueCount) more messages not shown.").foregroundStyle(.secondary)
                     }
                 }
             }
@@ -315,9 +319,9 @@ private struct TallyText: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text("\(row.converted)").foregroundStyle(.primary)
-            if row.approximated > 0 { Text("≈ \(row.approximated)").foregroundStyle(.orange) }
-            if row.lost > 0 { Text("✕ \(row.lost)").foregroundStyle(.red) }
+            Text(row.converted, format: .number).foregroundStyle(.primary)
+            if row.approximated > 0 { Text(verbatim: "≈ \(row.approximated)").foregroundStyle(.orange) }
+            if row.lost > 0 { Text(verbatim: "✕ \(row.lost)").foregroundStyle(.red) }
         }
         .monospacedDigit()
     }
@@ -340,15 +344,15 @@ private struct ExportSheet: View {
             case .choosing:
                 chooser
             case .running(let format):
-                ProgressStageView(title: "Export \(format.name)…", progress: controller.progress) {
+                ProgressStageView(title: String(localized: "Exporting \(format.name)…"), progress: controller.progress) {
                     controller.cancelExport()
                 }
             case let .done(file, summary):
                 ImportReportView(summary: summary)
                     .safeAreaInset(edge: .bottom) {
                         HStack {
-                            ShareLink(items: file.allURLs) { Label("Partager…", systemImage: "square.and.arrow.up") }
-                            Button("Enregistrer dans Fichiers…", systemImage: "folder") {
+                            ShareLink(items: file.allURLs) { Label("Share…", systemImage: "square.and.arrow.up") }
+                            Button("Save to Files…", systemImage: "folder") {
                                 saveDocument = try? ExportedFileDocument(file: file)
                                 isSaving = saveDocument != nil
                             }
@@ -356,10 +360,10 @@ private struct ExportSheet: View {
                         .buttonStyle(.borderedProminent)
                         .padding()
                     }
-                    .navigationTitle("Export prêt")
+                    .navigationTitle("Export Ready")
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Terminé") { controller.cancelExport() }
+                            Button("Done") { controller.cancelExport() }
                         }
                     }
                     .fileExporter(isPresented: $isSaving, document: saveDocument,
@@ -368,7 +372,7 @@ private struct ExportSheet: View {
                                   defaultFilename: file.companions.isEmpty
                                       ? file.fileName : file.url.deletingPathExtension().lastPathComponent) { _ in }
             case .failed(let message):
-                FailureView(title: "Export impossible", message: message) { controller.cancelExport() }
+                FailureView(title: String(localized: "Export Failed"), message: message) { controller.cancelExport() }
             }
         }
     }
@@ -377,14 +381,14 @@ private struct ExportSheet: View {
         let formats = controller.exportableFormats
         if formats.isEmpty {
             ContentUnavailableView {
-                Label("Aucun format d’export", systemImage: "square.and.arrow.up")
+                Label("No Export Formats", systemImage: "square.and.arrow.up")
             } description: {
-                Text("Cette version de l’app ne sait encore exporter dans aucun format. Les formats apparaîtront ici dès qu’ils seront disponibles.")
+                Text("This version of the app can’t export to any format yet. Formats will appear here as soon as they’re available.")
             }
-            .navigationTitle("Exporter")
+            .navigationTitle("Export")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Fermer") { controller.cancelExport() }
+                    Button("Close") { controller.cancelExport() }
                 }
             }
         } else {
@@ -393,7 +397,7 @@ private struct ExportSheet: View {
                 Section("Format") {
                     Picker("Format", selection: Binding(get: { chosen.id }, set: { formatID = $0 })) {
                         ForEach(formats) { format in
-                            Text("\(format.name) (.\(format.preferredExtension ?? ""))").tag(format.id)
+                            Text(verbatim: "\(format.name) (.\(format.preferredExtension ?? ""))").tag(format.id)
                         }
                     }
                     .pickerStyle(.inline)
@@ -401,18 +405,18 @@ private struct ExportSheet: View {
                 }
                 if controller.editor.selectedID != nil {
                     Section {
-                        Toggle("Uniquement l’élément sélectionné", isOn: $selectionOnly)
+                        Toggle("Selected Item Only", isOn: $selectionOnly)
                     }
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("Exporter")
+            .navigationTitle("Export")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler") { controller.cancelExport() }
+                    Button("Cancel") { controller.cancelExport() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Exporter") { controller.runExport(chosen, selectionOnly: selectionOnly) }
+                    Button("Export") { controller.runExport(chosen, selectionOnly: selectionOnly) }
                 }
             }
         }
@@ -471,7 +475,7 @@ private struct ProgressStageView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Annuler", action: cancel)
+                Button("Cancel", action: cancel)
             }
         }
     }

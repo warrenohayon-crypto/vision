@@ -152,7 +152,7 @@ nonisolated enum ImportPipeline {
         try impact.keepExisting(skipping, in: &fragment, gdtfFiles: &gdtfFiles, document: document)
 
         let command = ImportMergeCommand(fragment: fragment, options: options, sourceName: request.fileName,
-                                         actionName: "Importer \(request.fileName)")
+                                         actionName: String(localized: "Import \(request.fileName)"))
         let plan = try command.plan(for: document)
         return PreparedImport(request: request, settings: settings, result: result, command: command,
                               summary: plan.summary, isNoOp: plan.isNoOp, impact: impact, skipped: skipping,
@@ -179,24 +179,24 @@ nonisolated enum ImportPipeline {
         return true
     }
 
-    /// A French message for a failed import or export.
+    /// A message for a failed import or export, in the UI language.
     static func message(for error: any Error) -> String {
         guard let error = error as? InterchangeError else {
             return (error as NSError).localizedDescription
         }
         switch error {
         case .unrecognizedFormat(let file):
-            return "« \(file) » n’est pas un format de fichier que VisionStage sait ouvrir."
+            return String(localized: "“\(file)” isn’t a file format VisionStage can open.")
         case .noImporter(let id):
-            return "Cette version de l’app ne sait pas importer les fichiers \(id.uppercased())."
+            return String(localized: "This version of the app can’t import \(id.uppercased()) files.")
         case .noExporter(let id):
-            return "Cette version de l’app ne sait pas exporter en \(id.uppercased())."
+            return String(localized: "This version of the app can’t export to \(id.uppercased()).")
         case let .unreadable(file, reason):
-            return "« \(file) » n’a pas pu être lu : \(reason)"
+            return String(localized: "“\(file)” couldn’t be read: \(reason)")
         case let .malformed(file, reason):
-            return "« \(file) » est endommagé ou n’est pas un fichier valide : \(reason)"
+            return String(localized: "“\(file)” is damaged or isn’t a valid file: \(reason)")
         case .unsupported(let what):
-            return "Non pris en charge : \(what)"
+            return String(localized: "Not supported: \(what)")
         }
     }
 }

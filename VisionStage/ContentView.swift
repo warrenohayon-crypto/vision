@@ -57,7 +57,7 @@ struct ContentView: View {
         .sheet(isPresented: $showEventSheet) {
             EventInfoSheet(editor: editor)
         }
-        .alert("Erreur", isPresented: Binding(
+        .alert("Error", isPresented: Binding(
             get: { editor.errorMessage != nil },
             set: { if !$0 { editor.errorMessage = nil } }
         )) {
@@ -65,7 +65,7 @@ struct ContentView: View {
         } message: {
             Text(editor.errorMessage ?? "")
         }
-        .alert("Fichier incomplet", isPresented: $showReadProblems) {
+        .alert("Incomplete File", isPresented: $showReadProblems) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(readProblemsText)
@@ -101,9 +101,7 @@ struct ContentView: View {
 
     private var readProblemsText: String {
         let n = document.readProblems.count
-        return n == 1
-            ? "1 problème a été trouvé à l’ouverture (fichier manquant ou donnée invalide). Le document reste utilisable."
-            : "\(n) problèmes ont été trouvés à l’ouverture (fichiers manquants ou données invalides). Le document reste utilisable."
+        return String(localized: "\(n) problems were found while opening (missing files or invalid data). The document is still usable.")
     }
 
     @ToolbarContentBuilder
@@ -112,18 +110,18 @@ struct ContentView: View {
             Button {
                 showEventSheet = true
             } label: {
-                Label("Événement", systemImage: "calendar.badge.plus")
+                Label("Event", systemImage: "calendar.badge.plus")
             }
             Button {
                 editor.undo()
             } label: {
-                Label("Annuler", systemImage: "arrow.uturn.backward")
+                Label("Undo", systemImage: "arrow.uturn.backward")
             }
             .disabled(!editor.canUndo)
             Button {
                 editor.redo()
             } label: {
-                Label("Rétablir", systemImage: "arrow.uturn.forward")
+                Label("Redo", systemImage: "arrow.uturn.forward")
             }
             .disabled(!editor.canRedo)
         }
@@ -131,7 +129,7 @@ struct ContentView: View {
             Button {
                 showAddSheet = true
             } label: {
-                Label("Bibliothèque", systemImage: "plus.circle.fill")
+                Label("Library", systemImage: "plus.circle.fill")
             }
             .buttonStyle(.borderedProminent)
         }
@@ -140,15 +138,16 @@ struct ContentView: View {
             Button {
                 toggleImmersiveSpace()
             } label: {
-                Label(
-                    showsThisDocument ? "Fermer 3D" : "Vue 3D",
-                    systemImage: showsThisDocument ? "xmark.circle" : "vision.pro"
-                )
+                if showsThisDocument {
+                    Label("Close 3D", systemImage: "xmark.circle")
+                } else {
+                    Label("3D View", systemImage: "vision.pro")
+                }
             }
             .buttonStyle(.bordered)
             .disabled(isTogglingImmersive)
             .alert(
-                "Vue 3D",
+                "3D View",
                 isPresented: Binding(
                     get: { immersiveErrorMessage != nil },
                     set: { if !$0 { immersiveErrorMessage = nil } }
@@ -187,7 +186,7 @@ struct ContentView: View {
                     model.isImmersiveSpaceOpen = false
                 case .error:
                     model.isImmersiveSpaceOpen = false
-                    immersiveErrorMessage = "Impossible d’ouvrir la vue 3D. Réessayez."
+                    immersiveErrorMessage = String(localized: "Couldn’t open the 3D view. Try again.")
                 @unknown default:
                     model.isImmersiveSpaceOpen = false
                 }
@@ -206,7 +205,7 @@ struct SidebarView: View {
     var body: some View {
         let doc = editor.document
         List(selection: $editor.selectedID) {
-            Section("Calques") {
+            Section("Layers") {
                 ForEach(doc.layers) { layer in
                     VisibilityRow(name: layer.name, count: doc.nodeIDs(onLayer: layer.id).count,
                                   isVisible: layer.isVisible, isLocked: layer.isLocked) {
@@ -222,7 +221,7 @@ struct SidebarView: View {
                     }
                 }
             }
-            Section("Scène") {
+            Section("Scene") {
                 OutlineGroup(SceneTreeItem.tree(of: doc), children: \.children) { item in
                     if let node = doc.node(item.id) {
                         NodeRow(editor: editor, node: node, document: doc)
@@ -231,7 +230,7 @@ struct SidebarView: View {
                 }
             }
         }
-        .navigationTitle("Éléments (\(doc.sceneNodeIDs().count))")
+        .navigationTitle("Items (\(doc.sceneNodeIDs().count))")
         .listStyle(.sidebar)
     }
 
@@ -244,7 +243,9 @@ struct SidebarView: View {
     }
 
     static func className(_ cls: StageClass) -> String {
-        cls.id == StageClass.noneID ? "Aucune" : cls.name
+        cls.id == StageClass.noneID
+            ? String(localized: "class.none", defaultValue: "None", comment: "The built-in class that stands for no class.")
+            : cls.name
     }
 }
 
@@ -285,12 +286,12 @@ struct VisibilityRow: View {
                 Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Text("\(count)").foregroundStyle(.secondary).font(.caption)
+            Text(count, format: .number).foregroundStyle(.secondary).font(.caption)
             Button(action: toggle) {
                 Image(systemName: isVisible ? "eye" : "eye.slash")
             }
             .buttonStyle(.borderless)
-            .help(isVisible ? "Masquer" : "Afficher")
+            .help(isVisible ? Text("Hide") : Text("Show"))
         }
     }
 }
@@ -332,14 +333,17 @@ struct NodeRow: View {
             Button {
                 editor.setVisible(node.id, !node.isVisible)
             } label: {
-                Label(node.isVisible ? "Désactiver" : "Activer",
-                      systemImage: node.isVisible ? "pause.circle" : "play.circle")
+                if node.isVisible {
+                    Label("Deactivate", systemImage: "pause.circle")
+                } else {
+                    Label("Activate", systemImage: "play.circle")
+                }
             }
             Divider()
             Button(role: .destructive) {
                 editor.delete(node.id)
             } label: {
-                Label("Supprimer", systemImage: "trash")
+                Label("Delete", systemImage: "trash")
             }
         }
     }
@@ -401,29 +405,25 @@ struct StageOverviewView: View {
                 // Stats
                 VStack(alignment: .leading, spacing: 10) {
                     LazyVGrid(columns: statColumns, spacing: 16) {
-                        StatCard(title: "Éléments", value: "\(totals.itemCount)", icon: "square.3.layers.3d", color: .blue)
-                        StatCard(title: "Actifs", value: "\(totals.activeCount)", icon: "checkmark.circle.fill", color: .green)
-                        StatCard(title: "Inactifs", value: "\(totals.inactiveCount)", icon: "pause.circle.fill", color: .orange)
-                        StatCard(title: "Poids accroché", value: String(format: "%.2f t", totals.flownWeight / 1000), icon: "arrow.up.to.line", color: .red)
-                        StatCard(title: "Poids au sol", value: String(format: "%.2f t", totals.groundWeight / 1000), icon: "scalemass.fill", color: .gray)
-                        StatCard(title: "Puissance", value: String(format: "%.1f kW", Double(totals.totalPower) / 1000), icon: "bolt.fill", color: .yellow)
+                        StatCard(title: String(localized: "Items"), value: totals.itemCount.formatted(), icon: "square.3.layers.3d", color: .blue)
+                        StatCard(title: String(localized: "Active"), value: totals.activeCount.formatted(), icon: "checkmark.circle.fill", color: .green)
+                        StatCard(title: String(localized: "Inactive"), value: totals.inactiveCount.formatted(), icon: "pause.circle.fill", color: .orange)
+                        StatCard(title: String(localized: "Flown Weight"), value: Self.decimal(totals.flownWeight / 1000, 2) + " t", icon: "arrow.up.to.line", color: .red)
+                        StatCard(title: String(localized: "Ground Weight"), value: Self.decimal(totals.groundWeight / 1000, 2) + " t", icon: "scalemass.fill", color: .gray)
+                        StatCard(title: String(localized: "Power"), value: Self.decimal(Double(totals.totalPower) / 1000, 1) + " kW", icon: "bolt.fill", color: .yellow)
                         if event.capacity > 0 {
-                            StatCard(title: "Capacité", value: "\(event.capacity)", icon: "person.3.fill", color: .purple)
+                            StatCard(title: String(localized: "Capacity"), value: event.capacity.formatted(), icon: "person.3.fill", color: .purple)
                         }
                     }
 
                     if totals.itemsWithoutData > 0 {
-                        Label(
-                            totals.itemsWithoutData == 1
-                                ? "1 élément sans données de poids ou de produit"
-                                : "\(totals.itemsWithoutData) éléments sans données de poids ou de produit",
-                            systemImage: "exclamationmark.triangle.fill"
-                        )
+                        Label("\(totals.itemsWithoutData) items without weight or product data",
+                              systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote)
                         .foregroundStyle(.orange)
                     }
 
-                    Text("Totaux approximatifs, éléments actifs uniquement (élément, calque et classe visibles). Accroché = monté « Suspendu » (même règle que la vue 3D). Vérifiez toujours la fiche technique du fabricant avant toute charge ou accroche.")
+                    Text("Approximate totals, active items only (item, layer and class visible). Flown means mounted “Flown” (the same rule as the 3D view). Always check the manufacturer’s data sheet before loading or rigging anything.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -431,7 +431,7 @@ struct StageOverviewView: View {
 
                 // Category breakdown
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Répartition par type")
+                    Text("Breakdown by Type")
                         .font(.headline)
                         .padding(.horizontal)
                     ForEach(CatalogCategory.allCases) { category in
@@ -440,7 +440,7 @@ struct StageOverviewView: View {
                         }
                     }
                     if let count = totals.countByCategory[nil], count > 0 {
-                        BreakdownRow(icon: "questionmark.square.dashed", title: "Sans produit", count: count)
+                        BreakdownRow(icon: "questionmark.square.dashed", title: String(localized: "No Product"), count: count)
                     }
                 }
 
@@ -459,7 +459,12 @@ struct StageOverviewView: View {
             }
             .padding(.bottom, 30)
         }
-        .navigationTitle("Vue d'ensemble")
+        .navigationTitle("Overview")
+    }
+
+    /// `value` with `digits` decimals, in the user's number format.
+    static func decimal(_ value: Double, _ digits: Int) -> String {
+        value.formatted(.number.precision(.fractionLength(digits)))
     }
 }
 
@@ -475,7 +480,7 @@ struct BreakdownRow: View {
                 .foregroundStyle(.secondary)
             Text(title)
             Spacer()
-            Text("\(count)")
+            Text(count, format: .number)
                 .foregroundStyle(.secondary)
                 .bold()
         }
@@ -530,43 +535,43 @@ struct NodeInspectorView: View {
         let units = doc.units
         Form {
             if let product {
-                Section("Produit") {
-                    LabeledContent("Modèle", value: product.displayName)
-                    LabeledContent("Catégorie", value: "\(product.category.displayName) · \(product.family)")
+                Section("Product") {
+                    LabeledContent("Model", value: product.displayName)
+                    LabeledContent("Category", value: "\(product.category.displayName) · \(product.displayFamily)")
                     LabeledContent("Dimensions", value: product.dimensionText)
                     if product.weight > 0 {
-                        LabeledContent("Poids", value: String(format: "%.1f kg", product.weight * Double(quantity)))
+                        LabeledContent("Weight", value: StageOverviewView.decimal(product.weight * Double(quantity), 1) + " kg")
                     }
                     if product.power > 0 {
-                        LabeledContent("Consommation", value: "\(product.power * quantity) W")
+                        LabeledContent("Power Draw", value: "\(product.power * quantity) W")
                     }
                     if product.isStackable, node.kind.parametric != nil {
-                        Stepper("Nombre de boîtes : \(quantity)", value: Binding(
+                        Stepper("Boxes: \(quantity)", value: Binding(
                             get: { quantity },
-                            set: { editor.setParameter(id, "quantity", .int($0), actionName: "Nombre de boîtes") }
+                            set: { editor.setParameter(id, "quantity", .int($0), actionName: String(localized: "Box Count")) }
                         ), in: 1...24)
                     }
                 }
             }
-            Section("Informations") {
-                LabeledContent("Nom") {
-                    CommitTextField(title: "Nom", value: node.name) { text in
+            Section("Details") {
+                LabeledContent("Name") {
+                    CommitTextField(title: String(localized: "Name"), value: node.name) { text in
                         editor.rename(id, to: text)
                         return true
                     }
                 }
-                Picker("Calque", selection: Binding(
+                Picker("Layer", selection: Binding(
                     get: { node.layerID },
                     set: { if let layerID = $0 { editor.setLayer(id, layerID) } }
                 )) {
                     if node.layerID == nil {
-                        Text("Aucun").tag(LayerID?.none)
+                        Text("None").tag(LayerID?.none)
                     }
                     ForEach(doc.layers) { layer in
                         Text(layer.name).tag(Optional(layer.id))
                     }
                 }
-                Picker("Classe", selection: Binding(
+                Picker("Class", selection: Binding(
                     get: { node.classID },
                     set: { editor.setClass(id, $0) }
                 )) {
@@ -574,11 +579,11 @@ struct NodeInspectorView: View {
                         Text(SidebarView.className(cls)).tag(cls.id)
                     }
                 }
-                Toggle("Actif", isOn: Binding(get: { node.isVisible }, set: { editor.setVisible(id, $0) }))
-                Toggle("Verrouillé (sélection seule, pas de déplacement)",
+                Toggle("Active", isOn: Binding(get: { node.isVisible }, set: { editor.setVisible(id, $0) }))
+                Toggle("Locked (select only, no moving)",
                        isOn: Binding(get: { node.isLocked }, set: { editor.setLocked(id, $0) }))
                 if let mounting = editor.mounting(of: id) {
-                    Picker("Montage", selection: Binding(get: { mounting }, set: { editor.setMounting(id, $0) })) {
+                    Picker("Mounting", selection: Binding(get: { mounting }, set: { editor.setMounting(id, $0) })) {
                         ForEach(StageEditor.Mounting.allCases) { m in
                             Text(m.displayName).tag(m)
                         }
@@ -586,7 +591,7 @@ struct NodeInspectorView: View {
                 }
             }
 
-            Section("Position 3D") {
+            Section("3D Position") {
                 ForEach(Axis.allCases) { axis in
                     LabeledContent(axis.title) {
                         CommitTextField(title: axis.title, value: units.format(node.transform.translation[axis.rawValue])) { text in
@@ -599,16 +604,16 @@ struct NodeInspectorView: View {
                     }
                 }
                 LabeledContent("Rotation") {
-                    CommitTextField(title: "Rotation", value: Self.format(TransformEditing.yawDegrees(node.transform), "°")) { text in
+                    CommitTextField(title: String(localized: "Rotation"), value: Self.format(TransformEditing.yawDegrees(node.transform), "°")) { text in
                         guard let degrees = Self.number(text, suffixes: ["°"]) else { return false }
-                        editor.setTransform(id, TransformEditing.withYaw(node.transform, degrees: degrees), actionName: "Rotation")
+                        editor.setTransform(id, TransformEditing.withYaw(node.transform, degrees: degrees), actionName: String(localized: "Rotation"))
                         return true
                     }
                 }
-                LabeledContent("Échelle") {
-                    CommitTextField(title: "Échelle", value: Self.format(TransformEditing.uniformScale(node.transform), "x")) { text in
+                LabeledContent("Scale") {
+                    CommitTextField(title: String(localized: "Scale"), value: Self.format(TransformEditing.uniformScale(node.transform), "x")) { text in
                         guard let scale = Self.number(text, suffixes: ["x", "×"]), scale > 0 else { return false }
-                        editor.setTransform(id, TransformEditing.withUniformScale(node.transform, scale), actionName: "Échelle")
+                        editor.setTransform(id, TransformEditing.withUniformScale(node.transform, scale), actionName: String(localized: "Scale"))
                         return true
                     }
                 }
@@ -622,7 +627,7 @@ struct NodeInspectorView: View {
                 Button(role: .destructive) {
                     editor.delete(id)
                 } label: {
-                    Label("Supprimer cet élément", systemImage: "trash")
+                    Label("Delete This Item", systemImage: "trash")
                         .foregroundStyle(.red)
                 }
             }
@@ -636,9 +641,9 @@ struct NodeInspectorView: View {
         var id: Int { rawValue }
         var title: String {
             switch self {
-            case .x: return "X (gauche/droite)"
-            case .y: return "Y (profondeur)"
-            case .z: return "Z (hauteur)"
+            case .x: return String(localized: "X (left/right)")
+            case .y: return String(localized: "Y (depth)")
+            case .z: return String(localized: "Z (height)")
             }
         }
     }
@@ -667,30 +672,30 @@ struct FixturePatchSection: View {
     var body: some View {
         Section("Patch") {
             LabeledContent("Fixture ID") {
-                CommitTextField(title: "Fixture ID", value: fixture.fixtureID ?? "") { text in
+                CommitTextField(title: String(localized: "Fixture ID"), value: fixture.fixtureID ?? "") { text in
                     let value = text.trimmingCharacters(in: .whitespaces)
-                    editor.editFixture(id, actionName: "Fixture ID") { f in
+                    editor.editFixture(id, actionName: String(localized: "Fixture ID")) { f in
                         f.fixtureID = value.isEmpty ? nil : value
                         f.fixtureIDNumeric = Int(value)
                     }
                     return true
                 }
             }
-            LabeledContent("Numéro d’unité") {
-                CommitTextField(title: "Numéro d’unité", value: fixture.unitNumber.map(String.init) ?? "") { text in
+            LabeledContent("Unit Number") {
+                CommitTextField(title: String(localized: "Unit Number"), value: fixture.unitNumber.map(String.init) ?? "") { text in
                     let value = text.trimmingCharacters(in: .whitespaces)
                     guard value.isEmpty || Int(value) != nil else { return false }
-                    editor.editFixture(id, actionName: "Numéro d’unité") { $0.unitNumber = Int(value) }
+                    editor.editFixture(id, actionName: String(localized: "Unit Number")) { $0.unitNumber = Int(value) }
                     return true
                 }
             }
-            LabeledContent("Univers") {
-                CommitTextField(title: "Univers", value: fixture.patch?.universe.map(String.init) ?? "") { text in
+            LabeledContent("Universe") {
+                CommitTextField(title: String(localized: "Universe"), value: fixture.patch?.universe.map(String.init) ?? "") { text in
                     patch(universe: text, address: fixture.patch?.address.map(String.init) ?? "")
                 }
             }
-            LabeledContent("Adresse") {
-                CommitTextField(title: "Adresse", value: fixture.patch?.address.map(String.init) ?? "") { text in
+            LabeledContent("Address") {
+                CommitTextField(title: String(localized: "Address"), value: fixture.patch?.address.map(String.init) ?? "") { text in
                     patch(universe: fixture.patch?.universe.map(String.init) ?? "1", address: text)
                 }
             }
@@ -704,13 +709,13 @@ struct FixturePatchSection: View {
     private func patch(universe: String, address: String) -> Bool {
         let a = address.trimmingCharacters(in: .whitespaces)
         if a.isEmpty || a == "0" {
-            editor.editFixture(id, actionName: "Dépatcher") { $0.patch = nil }
+            editor.editFixture(id, actionName: String(localized: "Unpatch")) { $0.patch = nil }
             return true
         }
         let u = universe.trimmingCharacters(in: .whitespaces)
         guard let addressValue = Int(a), let universeValue = Int(u.isEmpty ? "1" : u),
               DMXAddress(universe: universeValue, address: addressValue).isValid else { return false }
-        editor.editFixture(id, actionName: "Patch") { f in
+        editor.editFixture(id, actionName: String(localized: "Patch")) { f in
             var addresses = f.patch?.addresses ?? []
             let primaryBreak = f.patch?.primary?.dmxBreak ?? 0
             addresses.removeAll { $0.dmxBreak == primaryBreak }
@@ -777,17 +782,17 @@ struct AddElementSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Nouvel élément") {
-                    TextField("Nom de l'élément", text: $name)
+                Section("New Item") {
+                    TextField("Item Name", text: $name)
                 }
             }
-            .navigationTitle("Ajouter un élément")
+            .navigationTitle("Add Item")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler") { dismiss() }
+                    Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Ajouter") {
+                    Button("Add") {
                         editor.addCustomElement(named: name)
                         dismiss()
                     }
@@ -810,21 +815,21 @@ struct EventInfoSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Événement") {
-                    TextField("Nom de l'événement", text: $event.name)
-                    TextField("Lieu / Venue", text: $event.venue)
+                Section("Event") {
+                    TextField("Event Name", text: $event.name)
+                    TextField("Venue", text: $event.venue)
                     DatePicker("Date", selection: $date)
-                    Stepper("Capacité : \(event.capacity)", value: $event.capacity, in: 0...100000, step: 100)
+                    Stepper("Capacity: \(event.capacity)", value: $event.capacity, in: 0...100000, step: 100)
                 }
                 Section("Notes") {
                     TextEditor(text: $event.notes)
                         .frame(minHeight: 80)
                 }
             }
-            .navigationTitle("Infos événement")
+            .navigationTitle("Event Info")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler") { dismiss() }
+                    Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("OK") {

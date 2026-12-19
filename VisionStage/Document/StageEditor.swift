@@ -97,7 +97,7 @@ final class StageEditor {
         do {
             _ = try store.apply(command)
         } catch {
-            errorMessage = "\(command.actionName) : \(error)"
+            errorMessage = String(localized: "\(command.actionName): \(String(describing: error))", comment: "An edit that failed: the edit’s name, then the reason.")
             return false
         }
         registerUndoStep(command.actionName)
@@ -114,7 +114,7 @@ final class StageEditor {
         do {
             _ = try store.apply(command, coalescingKey: key)
         } catch {
-            errorMessage = "\(command.actionName) : \(error)"
+            errorMessage = String(localized: "\(command.actionName): \(String(describing: error))", comment: "An edit that failed: the edit’s name, then the reason.")
             return false
         }
         if openInteraction == nil { openInteraction = (key, command.actionName) }

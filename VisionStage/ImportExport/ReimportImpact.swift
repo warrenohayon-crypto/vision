@@ -140,39 +140,30 @@ nonisolated struct ReimportImpact: Sendable, Equatable {
     }
 }
 
-// MARK: - French text
+// MARK: - Text (localized, P3-01)
 
 nonisolated extension ReimportImpact.Kind {
-    /// What will happen to `n` existing objects, in plain French.
+    /// What will happen to `n` existing objects, in plain words (plural variations in the catalog).
     func warning(_ n: Int) -> String {
-        let many = n > 1
         switch self {
         case .parametricToGeometry:
-            return many
-                ? "\(n) objets paramétriques (praticables, escaliers, produits du catalogue…) deviendront de la géométrie libre : leurs paramètres seront perdus."
-                : "1 objet paramétrique (praticable, escalier, produit du catalogue…) deviendra de la géométrie libre : ses paramètres seront perdus."
+            String(localized: "\(n) parametric objects (decks, stairs, catalog products…) will become free geometry: their parameters will be lost.")
         case .parametricParameters:
-            return many
-                ? "\(n) structures, supports, écrans ou projecteurs vidéo perdront leurs paramètres (dimensions, charges, produit du catalogue)."
-                : "1 structure, support, écran ou projecteur vidéo perdra ses paramètres (dimensions, charges, produit du catalogue)."
+            String(localized: "\(n) trusses, supports, video screens or projectors will lose their parameters (dimensions, loads, catalog product).")
         case .fixtureRelinked:
-            return many
-                ? "\(n) appareils seront reliés à un autre type GDTF, souvent un type provisoire créé par l’export à la place du produit du catalogue."
-                : "1 appareil sera relié à un autre type GDTF, souvent un type provisoire créé par l’export à la place du produit du catalogue."
+            String(localized: "\(n) fixtures will be linked to another GDTF type, often a placeholder type the export created in place of the catalog product.")
         case .kindChanged:
-            return many
-                ? "\(n) objets changeront de nature (par exemple une lumière ou une annotation remplacée par de la géométrie)."
-                : "1 objet changera de nature (par exemple une lumière ou une annotation remplacée par de la géométrie)."
+            String(localized: "\(n) objects will change kind (for example a light or an annotation replaced by geometry).")
         }
     }
 
     /// The label of the option that keeps those objects as they are.
     var skipLabel: String {
         switch self {
-        case .parametricToGeometry: "Ne pas modifier les objets paramétriques existants"
-        case .parametricParameters: "Ne pas modifier les structures, supports et écrans existants"
-        case .fixtureRelinked: "Garder le type GDTF actuel des appareils existants"
-        case .kindChanged: "Ne pas changer la nature des autres objets existants"
+        case .parametricToGeometry: String(localized: "Don’t change existing parametric objects")
+        case .parametricParameters: String(localized: "Don’t change existing trusses, supports and screens")
+        case .fixtureRelinked: String(localized: "Keep the current GDTF type of existing fixtures")
+        case .kindChanged: String(localized: "Don’t change the kind of other existing objects")
         }
     }
 }

@@ -131,7 +131,7 @@ final class ImportExportController {
             return true
         }
         guard ImportPipeline.apply(prepared, to: editor) else {
-            importStage = .failed(editor.errorMessage ?? "L’import n’a pas pu être ajouté au document.")
+            importStage = .failed(editor.errorMessage ?? String(localized: "The import couldn’t be added to the document."))
             editor.errorMessage = nil
             return false
         }
