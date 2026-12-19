@@ -269,7 +269,8 @@ private struct PresentationHostModifier: ViewModifier {
     }
 
     private func enterFullScreen() {
-        guard let window = NSApp.keyWindow ?? NSApp.mainWindow else { return }
+        // The document window: the main window (the key window may be a closing sheet).
+        guard let window = NSApp.mainWindow ?? NSApp.keyWindow?.sheetParent ?? NSApp.keyWindow else { return }
         state.window = window
         if !window.styleMask.contains(.fullScreen) {
             window.toggleFullScreen(nil)
