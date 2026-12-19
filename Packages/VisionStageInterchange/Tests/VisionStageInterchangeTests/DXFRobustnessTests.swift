@@ -48,9 +48,36 @@ struct DXFRobustnessTests {
     @Test func everyReproImportsWithoutTrapping() throws {
         let names = Self.reproNames
         #expect(names.count >= 30)
-        for name in names {
+        for name in names where !name.hasPrefix("fz-") {
             try Self.importAndCheck(try Data(contentsOf: Self.reprosDirectory.appendingPathComponent(name)), name: name)
         }
+    }
+
+    /// What the fuzz loop found (fz-* repros): anonymous blocks expanded inside a *named* block
+    /// (a symbol), reached through an anonymous insert. The symbol's build was not charged, so the
+    /// import ran without end. Rebuilt small: *T (anonymous) holds one insert of S (named), whose
+    /// content expands an anonymous chain to about 11,000 objects. With a limit of 1,000 it must be
+    /// skipped (before the fix it imported all 11,112 nodes).
+    /// The fz-* files themselves import at the default limit, about 111,000 objects each (20 s and
+    /// more in a debug build), so they run only when VISIONSTAGE_DXF_SLOW is set.
+    @Test func anonymousExpansionsInsideSymbolsAreCharged() throws {
+        func block(_ name: String, anonymous: Bool, _ content: String) -> String {
+            "  0\nBLOCK\n  2\n\(name)\n 70\n\(anonymous ? 1 : 0)\n 10\n0\n 20\n0\n 30\n0\n" + content + "  0\nENDBLK\n"
+        }
+        func inserts(_ name: String) -> String {
+            (0..<10).map { DXFBuilder.record("INSERT", [(8, "0"), (2, name), (10, $0), (20, 0)]) }.joined()
+        }
+        var blocks = block("*A0", anonymous: true, (0..<10).map { DXFBuilder.record("LINE", [(8, "0"), (10, $0), (20, 0), (11, $0), (21, 1)]) }.joined())
+        for level in 1...2 { blocks += block("*A\(level)", anonymous: true, inserts("*A\(level - 1)")) }
+        blocks += block("S", anonymous: false, inserts("*A2"))
+            + block("*T", anonymous: true, DXFBuilder.record("INSERT", [(8, "0"), (2, "S"), (10, 0), (20, 0)]))
+        let text = DXFBuilder.file(blocks: blocks, entities: DXFBuilder.record("INSERT", [(8, "0"), (2, "*T"), (10, 0), (20, 0)]))
+        let result = try #require(try Self.importAndCheck(Data(text.utf8), name: "symbol-laughs.dxf", expansionLimit: 1_000))
+        #expect(result.report.notes.contains { $0.text.contains("block insert(s) were skipped") })
+        #expect(result.fragment.nodeCount < 1_000)
+
+        guard ProcessInfo.processInfo.environment["VISIONSTAGE_DXF_SLOW"] != nil else { return }
+        for name in Self.reproNames where name.hasPrefix("fz-") { try Self.repro(name) }
     }
 
     static func repro(_ name: String) throws -> ImportResult? {
@@ -99,6 +126,16 @@ struct DXFRobustnessTests {
         let tokens = try DXFTokens.tokenize(Data(" 70\n1e19\n 71\n-1e19\n 72\n99999999999999999999\n 73\n-99999999999999999999\n 74\nnan\n 75\n12\n".utf8))
         let values = tokens.pairs.map(tokens.int)
         #expect(values == [Int(Int32.max), Int(Int32.min), Int(Int32.max), Int(Int32.min), 0, 12])
+        #expect(tokens.unusableNumbers.count == 5)   // all but the 12
+    }
+
+    /// Non-finite number text ("nan", "inf", "1e400") is read as 0, and the import says so.
+    @Test func nonFiniteNumberTextIsReported() throws {
+        let entities = DXFBuilder.record("LINE", [(8, "0"), (10, 0), (20, 0), (11, "nan"), (21, "1e400")])
+        let result = try #require(try Self.importAndCheck(Data(DXFBuilder.file(entities: entities).utf8), name: "nan.dxf"))
+        #expect(result.report.notes.contains { $0.text.contains("2 value(s) in the file are not usable numbers") })
+        let clean = try #require(try Self.importAndCheck(Data(DXFBuilder.file(entities: DXFBuilder.record("LINE", [(8, "0"), (11, 2)])).utf8), name: "ok.dxf"))
+        #expect(!clean.report.notes.contains { $0.text.contains("not usable numbers") })
     }
 
     @Test func negativeAndHugeCountsAreBounded() throws {

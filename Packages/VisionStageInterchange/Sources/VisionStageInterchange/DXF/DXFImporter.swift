@@ -257,6 +257,9 @@ private final class DXFConverter {
         if budgetSkippedInserts > 0 {
             report.note("\(budgetSkippedInserts) block insert(s) were skipped: expanding them would have created more than \(inlineBudget) objects (\(expandedBudget) counting symbol instances); about \(budgetSkippedObjects) objects were dropped.", severity: .warning)
         }
+        if !file.tokens.unusableNumbers.isEmpty {
+            report.note("\(file.tokens.unusableNumbers.count) value(s) in the file are not usable numbers (NaN, infinity or out of range); they were read as 0 or the nearest usable value.", severity: .warning)
+        }
         report.note("Linetypes, lineweights, text styles and plot settings are not imported.")
         try progress.report(1, phase: "Converting entities")
     }
