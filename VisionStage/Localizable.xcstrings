@@ -863,6 +863,17 @@
         }
       }
     },
+    "Add Symbol" : {
+      "comment" : "Undo action name: a symbol definition was added.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un symbole"
+          }
+        }
+      }
+    },
     "Add to Document" : {
       "localizations" : {
         "fr" : {
@@ -1013,6 +1024,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ponts assemblés"
+          }
+        }
+      }
+    },
+    "Auto-Patch" : {
+      "comment" : "Undo action name: fixtures were given DMX addresses automatically.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patch automatique"
           }
         }
       }
@@ -1487,6 +1509,17 @@
         }
       }
     },
+    "Delete Symbol" : {
+      "comment" : "Undo action name: a symbol definition was deleted.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le symbole"
+          }
+        }
+      }
+    },
     "Delete This Item" : {
       "localizations" : {
         "fr" : {
@@ -1599,12 +1632,56 @@
         }
       }
     },
+    "Edit" : {
+      "comment" : "Undo action name: a generic edit.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier"
+          }
+        }
+      }
+    },
+    "Edit Class" : {
+      "comment" : "Undo action name: a class was changed.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la classe"
+          }
+        }
+      }
+    },
+    "Edit Layer" : {
+      "comment" : "Undo action name: a design layer was changed.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le calque"
+          }
+        }
+      }
+    },
     "Edit Patch" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modifier le patch"
+          }
+        }
+      }
+    },
+    "Edit Symbol" : {
+      "comment" : "Undo action name: a symbol definition was changed.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le symbole"
           }
         }
       }
@@ -2982,6 +3059,17 @@
         }
       }
     },
+    "Renumber Fixtures" : {
+      "comment" : "Undo action name: fixture IDs were renumbered.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renuméroter les appareils"
+          }
+        }
+      }
+    },
     "Rigging & Hoists" : {
       "localizations" : {
         "fr" : {
@@ -3079,6 +3167,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uniquement l’élément sélectionné"
+          }
+        }
+      }
+    },
+    "Set Class" : {
+      "comment" : "Undo action name: objects were moved to another class.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de classe"
+          }
+        }
+      }
+    },
+    "Set Layer" : {
+      "comment" : "Undo action name: objects were moved to another design layer.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de calque"
           }
         }
       }
@@ -3450,6 +3560,17 @@
         }
       }
     },
+    "Ungroup" : {
+      "comment" : "Undo action name (a verb): a group was dissolved.",
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dégrouper"
+          }
+        }
+      }
+    },
     "Unit Number" : {
       "localizations" : {
         "fr" : {
@@ -3782,6 +3903,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actifs"
+          }
+        }
+      }
+    },
+    "undo.group" : {
+      "comment" : "Undo action name (a verb): objects were grouped.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grouper"
           }
         }
       }

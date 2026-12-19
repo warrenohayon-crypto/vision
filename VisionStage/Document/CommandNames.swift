@@ -1,0 +1,38 @@
+//
+//  CommandNames.swift
+//  VisionStage
+//
+//  Undo/redo action names in the UI language (CONTENT-01). VisionStageCore's commands carry
+//  English default action names ("Move", "Patch", "Auto-Patch" …) for callers that don't pass
+//  their own. `StageEditor` sends every command's name through here, so a command built with its
+//  default name still shows French in French; a name the app already localized, or any other
+//  name, passes through unchanged. UI-free.
+//
+
+import Foundation
+
+enum CommandNames {
+    /// `actionName` in the UI language when it is one of the core commands' English defaults.
+    static func localized(_ actionName: String) -> String {
+        switch actionName {
+        case "Add": String(localized: "Add")
+        case "Add Symbol": String(localized: "Add Symbol", comment: "Undo action name: a symbol definition was added.")
+        case "Auto-Patch": String(localized: "Auto-Patch", comment: "Undo action name: fixtures were given DMX addresses automatically.")
+        case "Delete": String(localized: "Delete")
+        case "Delete Symbol": String(localized: "Delete Symbol", comment: "Undo action name: a symbol definition was deleted.")
+        case "Edit": String(localized: "Edit", comment: "Undo action name: a generic edit.")
+        case "Edit Class": String(localized: "Edit Class", comment: "Undo action name: a class was changed.")
+        case "Edit Layer": String(localized: "Edit Layer", comment: "Undo action name: a design layer was changed.")
+        case "Edit Symbol": String(localized: "Edit Symbol", comment: "Undo action name: a symbol definition was changed.")
+        case "Group": String(localized: "undo.group", defaultValue: "Group", comment: "Undo action name (a verb): objects were grouped.")
+        case "Move": String(localized: "Move")
+        case "Patch": String(localized: "Patch")
+        case "Renumber Fixtures": String(localized: "Renumber Fixtures", comment: "Undo action name: fixture IDs were renumbered.")
+        case "Set Class": String(localized: "Set Class", comment: "Undo action name: objects were moved to another class.")
+        case "Set Layer": String(localized: "Set Layer", comment: "Undo action name: objects were moved to another design layer.")
+        case "Ungroup": String(localized: "Ungroup", comment: "Undo action name (a verb): a group was dissolved.")
+        case "Unpatch": String(localized: "Unpatch")
+        default: actionName
+        }
+    }
+}

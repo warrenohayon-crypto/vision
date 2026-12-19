@@ -230,6 +230,13 @@ nonisolated enum ReportFrench {
         (#"(.+): generated from the catalog\."#, "$1 : généré d’après le catalogue."),
         (#"MVR is always millimetres, Z up; the requested (.+) was not used\."#,
          "Le MVR est toujours en millimètres, Z vers le haut : le choix $1 n’a pas été utilisé."),
+
+        // CSV reports (P1-01: equipment list and fixture schedule; French since CONTENT-01).
+        (#"The list is empty: no equipment in the exported scope\."#, "La liste est vide : aucun matériel dans la sélection exportée."),
+        (#"(\d+) item\(s\) have no weight data: weight totals are estimates\."#,
+         "$1 élément(s) sans poids connu : les totaux de poids sont des estimations."),
+        (#"The schedule is empty: no fixtures in the exported scope\."#, "Le tableau est vide : aucun appareil dans la sélection exportée."),
+        (#"(\d+) fixture\(s\) are not patched\."#, "$1 appareil(s) non patché(s)."),
     ]
 
     private static let rules: [Rule] = table.map { pattern, template in
