@@ -193,15 +193,39 @@ public enum Drafting {
     /// Local transforms that move each node by `delta` in world space (whatever its parents'
     /// rotation), as one undoable step.
     public static func translateCommand(_ ids: [NodeID], by delta: SIMD3<Double>, in document: StageDocument,
-                                        actionName: String = "Move") -> SetTransformsCommand? {
+                                        actionName: String = "Move") -> (any DocumentCommand)? {
         var values: [NodeID: StageTransform] = [:]
+        var kinds: [NodeID: NodeKind] = [:]
         for id in ids {
             guard let node = document.node(id), let world = document.worldTransform(of: id) else { continue }
+            // A dimension attached at both ends can't leave the geometry it measures: moving it
+            // moves its dimension line (the part of the move across the measuring direction).
+            if case .annotation(var a) = node.kind, var dim = a.dimension,
+               let pts = document.resolvedDimensionPoints(id), pts.startAttached, pts.endAttached {
+                let local = world.inverse.apply(toVector: delta)
+                let d = LinearDimension.direction(dim.orientation, start: pts.start, end: pts.end)
+                let shift = simd_dot(SIMD2(local.x, local.y), SIMD2(-d.y, d.x))
+                guard abs(shift) > 1e-12 else { continue }
+                dim.offset += shift
+                a.dimension = dim
+                kinds[id] = .annotation(a)
+                continue
+            }
             let parentWorld = world * node.transform.inverse
             let moved = StageTransform(translation: delta) * world
             values[id] = parentWorld.inverse * moved
         }
-        return values.isEmpty ? nil : .setTransforms(values, actionName: actionName)
+        var commands: [any DocumentCommand] = []
+        if !values.isEmpty { commands.append(SetTransformsCommand.setTransforms(values, actionName: actionName)) }
+        if !kinds.isEmpty {
+            let kind = NodeProperty<NodeKind>(name: "kind", get: { $0.kind }, set: { $0.kind = $1 })
+            commands.append(SetNodeValuesCommand(kind, values: kinds, actionName: actionName))
+        }
+        switch commands.count {
+        case 0: return nil
+        case 1: return commands[0]
+        default: return CompositeCommand(actionName, commands)
+        }
     }
 
     /// `to` moved onto the nearest horizontal or vertical line through `from` (ortho mode).

@@ -1191,7 +1191,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arc : cliquez le centre."
+            "value" : "Arc : cliquez sur le centre."
           }
         }
       }
@@ -1201,7 +1201,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arc : cliquez la fin (sens anti-horaire)."
+            "value" : "Arc : cliquez sur la fin (sens anti-horaire)."
           }
         }
       }
@@ -1211,7 +1211,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arc : cliquez le début, ou tapez le rayon."
+            "value" : "Arc : cliquez sur le début, ou tapez le rayon."
           }
         }
       }
@@ -1745,7 +1745,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cercle : cliquez un point du cercle, ou tapez le rayon."
+            "value" : "Cercle : cliquez sur un point du cercle, ou tapez le rayon."
           }
         }
       }
@@ -1755,7 +1755,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cercle : cliquez le centre."
+            "value" : "Cercle : cliquez sur le centre."
           }
         }
       }
@@ -1796,7 +1796,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cliquez un premier point, puis tapez une longueur."
+            "value" : "Cliquez sur un premier point, puis tapez une longueur."
           }
         }
       }
@@ -2109,7 +2109,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cote : cliquez le premier point."
+            "value" : "Cote : cliquez sur le premier point."
           }
         }
       }
@@ -2119,7 +2119,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cote : cliquez le deuxième point."
+            "value" : "Cote : cliquez sur le deuxième point."
           }
         }
       }
@@ -3474,7 +3474,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ligne : cliquez la fin, ou tapez une longueur."
+            "value" : "Ligne : cliquez sur la fin, ou tapez une longueur."
           }
         }
       }
@@ -3484,7 +3484,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ligne : cliquez le début."
+            "value" : "Ligne : cliquez sur le début."
           }
         }
       }
@@ -4211,7 +4211,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Polyligne : cliquez le premier point."
+            "value" : "Polyligne : cliquez sur le premier point."
           }
         }
       }
@@ -4221,7 +4221,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Polyligne : cliquez le point suivant ; Retour termine, le premier point ferme."
+            "value" : "Polyligne : cliquez sur le point suivant ; Retour termine, le premier point ferme."
           }
         }
       }
@@ -4345,7 +4345,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rectangle : cliquez un coin."
+            "value" : "Rectangle : cliquez sur un coin."
           }
         }
       }
@@ -4355,7 +4355,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rectangle : cliquez le coin opposé, ou tapez largeur;hauteur."
+            "value" : "Rectangle : cliquez sur le coin opposé, ou tapez largeur;hauteur."
           }
         }
       }

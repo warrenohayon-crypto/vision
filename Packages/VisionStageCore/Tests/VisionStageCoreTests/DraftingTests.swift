@@ -358,6 +358,33 @@ struct DimensionTests {
         #expect(!fallback.startAttached && !fallback.endAttached)
         #expect(abs(try #require(doc.resolvedDimension(dimID)).geometry.value - 4) < 1e-12)
     }
+
+    @Test func movingAnAttachedDimensionMovesItsLineAndUndoes() throws {
+        var (doc, layer) = makeEmptyDoc()
+        let wall = try doc.add(curveNode([.line(start: SIMD2(0, 0), end: SIMD2(4, 0))], layer: layer))
+        let dim = LinearDimension(orientation: .horizontal, start: SIMD2(0, 0), end: SIMD2(4, 0), offset: 1,
+                                  startAnchor: .init(nodeID: wall, curveIndex: 0, handle: .start),
+                                  endAnchor: .init(nodeID: wall, curveIndex: 0, handle: .end))
+        let dimID = try doc.add(StageNode(name: "Dim", kind: .annotation(Annotation(text: "", textHeight: 0.15, dimension: dim)),
+                                          transform: StageTransform(translation: SIMD3(0, 0, 0)), layerID: layer))
+        let before = doc
+        // Drag up 0.5 and right 3: the line moves up, the ends stay on the wall, the node stays put.
+        let move = try #require(Drafting.translateCommand([dimID], by: SIMD3(3, 0.5, 0), in: doc))
+        let applied = try move.apply(to: &doc)
+        let moved = try #require(doc.resolvedDimension(dimID))
+        #expect(abs(moved.geometry.value - 4) < 1e-12)
+        #expect(near(moved.geometry.measured.0, SIMD2(0, 0), 1e-12))
+        #expect(doc.node(dimID)?.transform == before.node(dimID)?.transform)
+        guard case .annotation(let a) = doc.node(dimID)?.kind else { Issue.record("not an annotation"); return }
+        #expect(abs((a.dimension?.offset ?? 0) - 1.5) < 1e-12)
+        _ = try applied.inverse.apply(to: &doc)
+        #expect(doc.node(dimID) == before.node(dimID))
+        // A free dimension still moves as a whole.
+        let free = try doc.add(StageNode(name: "Free", kind: .annotation(Annotation(text: "", textHeight: 0.15,
+            dimension: LinearDimension(orientation: .horizontal, start: .zero, end: SIMD2(2, 0), offset: 1))), layerID: layer))
+        _ = try #require(Drafting.translateCommand([free], by: SIMD3(1, 1, 0), in: doc)).apply(to: &doc)
+        #expect(doc.node(free)?.transform.translation == SIMD3(1, 1, 0))
+    }
 }
 
 @Suite("Drafting: model")
