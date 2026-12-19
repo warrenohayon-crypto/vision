@@ -14,17 +14,21 @@ import VisionStageCore
 /// sample). The layer lives under the document root, so beams are in model space.
 ///
 /// Drawn additively once ``prepareAdditive()`` has run, alpha-blended before. Deliberately simple: no
-/// falloff texture, dimmer, pan/tilt, zoom, gobos or haze (Phase 4, R-06 §6).
+/// falloff texture, gobos or haze (R-06 §6). Live DMX (L2-01) changes beams through the same slots:
+/// pan/tilt and zoom rewrite a beam's instance matrix, dimmer and colour move it to another bucket.
 @MainActor
 final class BeamLayer {
     struct BucketKey: Hashable {
         var r: Int, g: Int, b: Int, o: Int
         init(_ c: RenderColor, opacity: Float) {
             func q(_ v: Float, _ steps: Float) -> Int { Int((min(max(v, 0), 1) * steps).rounded()) }
-            r = q(c.red, 8); g = q(c.green, 8); b = q(c.blue, 8); o = q(opacity, 20)
+            r = q(c.red, 8); g = q(c.green, 8); b = q(c.blue, 8); o = q(opacity, Self.opacitySteps)
         }
+        /// Opacity steps: fine enough for a live dimmer fade on beams whose full opacity is 0.1–0.25
+        /// (L2-01; F-10 used 20, which left a dimmer only 2–5 levels).
+        static let opacitySteps: Float = 200
         var color: RenderColor { RenderColor(red: Float(r) / 8, green: Float(g) / 8, blue: Float(b) / 8) }
-        var opacity: Float { Float(o) / 20 }
+        var opacity: Float { Float(o) / Self.opacitySteps }
     }
 
     /// One beam of one node: the node and the beam's index in its hint list.

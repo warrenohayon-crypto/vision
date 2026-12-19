@@ -81,5 +81,7 @@ public struct RenderStatistics: Sendable, Equatable {
     public var lastUpdateKeyChecks = 0
     /// Nodes whose beams (and product instances) the last update recomputed.
     public var lastUpdateBeamNodes = 0
+    /// Fixtures whose beams the last live-state update redrew (L2-01).
+    public var lastLiveBeamNodes = 0
     public init() {}
 }
