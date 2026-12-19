@@ -53,5 +53,16 @@ Art-Net™ Designed by and Copyright Artistic Licence.
 - iOS, iPadOS, visionOS: receiving multicast **or broadcast** (sACN groups, broadcast ArtPoll) needs
   `com.apple.developer.networking.multicast`, which Apple must grant (human task H10). Until then,
   unicast sACN and unicast Art-Net to the device's IP still work; sending ArtPollReply triggers the
-  local-network prompt (`NSLocalNetworkUsageDescription`).
+  local-network prompt (`NSLocalNetworkUsageDescription`). The entitlement file is
+  `Signing/VisionStage-Multicast.entitlements`; device builds use it through
+  `CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*/xros*] = $(VS_MULTICAST_ENTITLEMENTS)`, empty until the App ID
+  has the capability (set `VS_MULTICAST_ENTITLEMENTS = Signing/VisionStage-Multicast.entitlements` then;
+  earlier, device signing fails).
 - `SO_REUSEPORT` lets another app share 5568/6454; each unicast datagram then reaches one socket only.
+  For the same reason the app runs one receiver: live input follows one document at a time.
+
+## End to end on a Mac
+
+`scripts/live-input-e2e.sh <output dir>` sends sACN with `dmx-send` to 127.0.0.1 and to the multicast
+group on lo0, checks fixture states (default profile and a GDTF fixture), the drawn beams and offscreen
+renders, and measures sender-to-beams latency. Not part of `scripts/test-all.sh` (it needs the GPU).
