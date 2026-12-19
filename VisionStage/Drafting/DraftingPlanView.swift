@@ -436,7 +436,7 @@ struct DraftingPlanView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(!isPlan && tool != .select)
-                .help("\(tool.title) (\(String(tool.key).uppercased()))")
+                .help(tool.title + " (" + String(tool.key).uppercased() + ")")
                 .accessibilityLabel(tool.title)
             }
             Divider().frame(width: 28)
