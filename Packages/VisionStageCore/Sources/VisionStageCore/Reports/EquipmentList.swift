@@ -7,7 +7,9 @@ import Foundation
 /// - ``products``: one row per catalog product, the list a rental company prices;
 /// - ``fixtureTypes``: light fixtures (and DMX effects) per GDTF type and mode, the lighting view;
 /// - ``truss``: truss pieces per type and length, the rigging view;
-/// - ``uncatalogued``: items without a known catalog product, grouped by kind and name.
+/// - ``uncatalogued``: items without a known catalog product, grouped by kind and name;
+/// - ``deckPieces`` and ``deckLegs``: the platforms and legs of parametric decks (card D1-01), by
+///   size and leg length, the staging view. A deck is one item; its weight is its derived weight.
 ///
 /// Fixtures and truss pieces with a catalog product appear both in ``products`` and in their own
 /// view, so the views must not be added together; ``totals`` counts each item once.
@@ -99,6 +101,31 @@ public struct EquipmentList: Sendable, Equatable {
         public var counts: Counts
     }
 
+    /// Platforms of parametric decks with the same system, size and leg length.
+    public struct DeckPieceRow: Sendable, Equatable {
+        /// The deck system (catalog brand), "" for generic decks.
+        public var system: String
+        public var longMillimetres: Int
+        public var shortMillimetres: Int
+        public var standardSize: DeckParameters.PlatformSize?
+        /// Centimetres; 0 = lying on the floor.
+        public var legCentimetres: Int
+        public var count: Int
+        /// "2 × 1 m", or the cut size.
+        public var sizeLabel: String {
+            DeckSummary.PieceRow(longMillimetres: longMillimetres, shortMillimetres: shortMillimetres, standardSize: standardSize,
+                                 legCentimetres: legCentimetres, count: count).sizeLabel
+        }
+    }
+
+    /// Legs of parametric decks with the same system, type and length.
+    public struct DeckLegRow: Sendable, Equatable {
+        public var system: String
+        public var type: DeckParameters.LegType
+        public var centimetres: Int
+        public var count: Int
+    }
+
     public struct Totals: Sendable, Equatable {
         public var counts = Counts()
         /// Kilograms, items with a known weight only.
@@ -121,6 +148,8 @@ public struct EquipmentList: Sendable, Equatable {
     public var fixtureTypes: [FixtureTypeRow] = []
     public var truss: [TrussRow] = []
     public var uncatalogued: [UncataloguedRow] = []
+    public var deckPieces: [DeckPieceRow] = []
+    public var deckLegs: [DeckLegRow] = []
     public var totals = Totals()
 
     /// True when some weights are missing, so the weight totals are lower bounds.
@@ -146,6 +175,10 @@ public struct EquipmentList: Sendable, Equatable {
         var truss: [TrussKey: TrussRow] = [:]
         struct OtherKey: Hashable { var kind: NodeKind.Tag; var name: String; var unknownID: String? }
         var others: [OtherKey: UncataloguedRow] = [:]
+        struct PieceKey: Hashable { var system: String; var long: Int; var short: Int; var standard: DeckParameters.PlatformSize?; var leg: Int }
+        var pieces: [PieceKey: DeckPieceRow] = [:]
+        struct LegKey: Hashable { var system: String; var type: DeckParameters.LegType; var centimetres: Int }
+        var legs: [LegKey: DeckLegRow] = [:]
 
         for item in items {
             let node = item.node
@@ -161,6 +194,23 @@ public struct EquipmentList: Sendable, Equatable {
                     totals.groundWeight += weight
                 }
                 if product.power > 0 { totals.totalPower += product.power * item.units } else { totals.itemsWithoutPower += 1 }
+            } else if let deck = item.deck {
+                if let weight = deck.weight {
+                    if item.isFlown { totals.flownWeight += weight } else { totals.groundWeight += weight }
+                } else {
+                    totals.itemsWithoutWeight += 1
+                }
+                totals.itemsWithoutPower += 1
+                let system = node.kind.parametric.flatMap(DeckParameters.init)?.system ?? ""
+                for r in deck.pieces {
+                    let key = PieceKey(system: system, long: r.longMillimetres, short: r.shortMillimetres, standard: r.standardSize, leg: r.legCentimetres)
+                    pieces[key, default: DeckPieceRow(system: system, longMillimetres: r.longMillimetres, shortMillimetres: r.shortMillimetres,
+                                                      standardSize: r.standardSize, legCentimetres: r.legCentimetres, count: 0)].count += r.count
+                }
+                for r in deck.legs {
+                    let key = LegKey(system: system, type: r.type, centimetres: r.centimetres)
+                    legs[key, default: DeckLegRow(system: system, type: r.type, centimetres: r.centimetres, count: 0)].count += r.count
+                }
             } else {
                 totals.itemsWithoutWeight += 1
                 totals.itemsWithoutPower += 1
@@ -210,6 +260,13 @@ public struct EquipmentList: Sendable, Equatable {
         }
         self.truss = truss.values.sorted {
             ($0.typeName, $0.length ?? -1) < ($1.typeName, $1.length ?? -1)
+        }
+        self.deckPieces = pieces.values.sorted {
+            ($0.system, -$0.longMillimetres * $0.shortMillimetres, -$0.longMillimetres, $0.legCentimetres)
+                < ($1.system, -$1.longMillimetres * $1.shortMillimetres, -$1.longMillimetres, $1.legCentimetres)
+        }
+        self.deckLegs = legs.values.sorted {
+            ($0.system, $0.type.rawValue, $0.centimetres) < ($1.system, $1.type.rawValue, $1.centimetres)
         }
         self.uncatalogued = others.values.sorted {
             ($0.kind.rawValue, $0.name, $0.unknownProductID ?? "") < ($1.kind.rawValue, $1.name, $1.unknownProductID ?? "")

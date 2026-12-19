@@ -63,11 +63,22 @@ public enum StageItems {
         public var isFlown: Bool
         /// Shown in the 3D view: the node, its ancestors, their layers and classes are visible.
         public var isVisible: Bool
+        /// A parametric deck's pieces and weight (card D1-01); nil for other items.
+        public var deck: DeckSummary?
 
         public var id: NodeID { node.id }
-        /// The totals cannot be trusted for this item: no product, or a product of unknown weight.
-        /// (Power 0 is not counted: it also means passive.)
-        public var lacksWeightData: Bool { (product?.weight ?? 0) <= 0 }
+        /// The totals cannot be trusted for this item: no product, or a product of unknown weight
+        /// (a deck: no catalog platform data). (Power 0 is not counted: it also means passive.)
+        public var lacksWeightData: Bool { totalWeight == nil }
+        /// Kilograms for the whole item: the product's weight times its units, or a deck's derived
+        /// weight; nil when unknown.
+        public var totalWeight: Double? {
+            if let deck { return deck.weight }
+            guard let product, product.weight > 0 else { return nil }
+            return product.weight * Double(units)
+        }
+        /// The catalog category, with parametric decks counted as staging.
+        public var category: CatalogCategory? { product?.category ?? (deck != nil ? .staging : nil) }
     }
 
     /// The document's items in scene (pre-order) order.
@@ -86,9 +97,10 @@ public enum StageItems {
                 continue
             }
             let product = productID(of: node).flatMap { catalog.product(id: $0) }
+            let deck = node.kind.parametric.flatMap(DeckParameters.init).map { $0.summary(catalog: catalog) }
             result.append(Item(node: node, product: product, units: units(of: node),
                                isFlown: isFlown(node, world: world[id] ?? node.transform, catalog: catalog),
-                               isVisible: visible.contains(id)))
+                               isVisible: visible.contains(id), deck: deck))
         }
         return result
     }
