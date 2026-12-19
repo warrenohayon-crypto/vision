@@ -5,7 +5,8 @@
 //  which also builds the `dmx-send` test sender and passes its path in DMX_SEND.
 //
 //  The demo rig's MegaPointes get a channel count (8: the default moving-head layout Pan, Tilt,
-//  Dimmer, R, G, B, Shutter, Zoom) and are auto-patched from 1.1. The 3D view (`ViewportObjects`,
+//  Dimmer, R, G, B, Shutter, Zoom), except the last, which becomes a GDTF fixture (16-bit pan/tilt,
+//  read through the editor's GDTF files as after an MVR import); all are auto-patched from 1.1. The 3D view (`ViewportObjects`,
 //  whose `SpaceRig` registers its renderer with the document's `LiveInputController`) is rendered
 //  offscreen before any DMX, after a sACN look (pan 90°, tilt 45°, full red) sent by `dmx-send`
 //  to 127.0.0.1, and after the same look at 20 % sent to the sACN multicast group on lo0 at a higher priority. The
@@ -20,6 +21,7 @@ import RealityKit
 import UniformTypeIdentifiers
 import VisionStageCore
 import VisionStageDMX
+import VisionStageInterchange
 import VisionStageRender
 
 @main
@@ -41,14 +43,30 @@ struct LiveInputE2E {
         let outDir = URL(filePath: args[1])
         try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
 
-        // The demo rig, MegaPointes given 8 channels and patched from 1.1.
-        let editor = StageEditor(document: try SampleDocuments.festivalDemo(createdAt: Date()))
-        check(editor.setChannelCount("robe-megapointe", 8), "channel count set for the MegaPointe")
-        let megas = editor.document.nodes.values
+        // The demo rig. The last MegaPointe becomes a GDTF fixture (`moverXML`: 16-bit pan/tilt,
+        // 9 channels), as an MVR import leaves it; the others keep their library product and get a
+        // channel count of 8 (the default moving-head layout). All are patched from 1.1.
+        var document = try SampleDocuments.festivalDemo(createdAt: Date())
+        let megas = document.nodes.values
             .filter { $0.kind.fixture?.catalogProductID == "robe-megapointe" }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             .map(\.id)
         check(megas.count >= 4, "demo rig has MegaPointes (\(megas.count))")
+        let gdtfName = "Test@Live_Mover@1.0.gdtf"
+        let type = GDTFFixtureType(name: "Live Mover", manufacturer: "Test", fileName: gdtfName,
+                                   modes: [.init(name: "Standard", footprint: 9)])
+        _ = document.fixtureTypes.insertNew(type)
+        let gdtfFixture = megas.last!
+        try document.updateNode(gdtfFixture) { node in
+            guard case .fixture(var f) = node.kind else { return }
+            f.gdtf = GDTFReference(fixtureTypeID: type.id)
+            f.modeName = "Standard"
+            node.kind = .fixture(f)
+        }
+        var archive = ZipWriter()
+        try archive.add("description.xml", Data(moverXML.utf8))
+        let editor = StageEditor(document: document, gdtfFiles: [gdtfName: try archive.finish()])
+        check(editor.setChannelCount("robe-megapointe", 8), "channel count set for the MegaPointe")
         check(editor.autoPatch(megas, options: AutoPatchOptions()), "MegaPointes auto-patched")
         let addresses = megas.compactMap { editor.document.node($0)?.kind.fixture?.patch?.primary }
         check(addresses.count == megas.count && addresses.allSatisfy { $0.universe == 1 },
@@ -68,16 +86,22 @@ struct LiveInputE2E {
               "receiver started (problems: \(controller.problems.map { "\($0)" }))")
         check(controller.map.bindings.count == megas.count,
               "fixture map drives the \(megas.count) MegaPointes (\(controller.map.bindings.count) bound, \(controller.map.skipped.count) skipped)")
+        let sources = Dictionary(uniqueKeysWithValues: controller.map.bindings.map { ($0.nodeID, $0.source) })
+        check(sources[gdtfFixture] == .gdtf(fileName: gdtfName) && sources[megas[0]] == .defaultProfile(channels: 8),
+              "one MegaPointe follows its GDTF mode, the others the default profile")
 
         let first = megas[0]
         let designBeams = renderer.drawnBeams(of: first)
         check(!designBeams.isEmpty, "design beam drawn before any DMX (\(designBeams.count))")
         let before = try await render(objects, to: outDir.appending(path: "live-0-design.png"))
 
-        // 1. Unicast to 127.0.0.1: pan 90°, tilt 45°, full, red, open, mid zoom.
+        // 1. Unicast to 127.0.0.1: pan 90°, tilt 45°, full, red, open, mid zoom. 16-bit pan/tilt
+        // 170/170 = 43690 = exactly 90° and 45° (coarse alone would give 88.6° and 44.3°).
         func look(dimmer: Int) -> String {
-            addresses.map { a in
-                let v = [170, 170, dimmer, 255, 0, 0, 0, 128]
+            zip(megas, addresses).map { id, a in
+                let v = id == gdtfFixture
+                    ? [170, 170, 170, 170, dimmer, 30, 255, 0, 128]     // Pan, Tilt (16-bit), Dimmer, Shutter open, R, wheel open, Zoom
+                    : [170, 170, dimmer, 255, 0, 0, 0, 128]             // Pan, Tilt, Dimmer, R, G, B, Shutter, Zoom
                 return v.enumerated().map { "\(a.address + $0.offset)=\($0.element)" }.joined(separator: ",")
             }.joined(separator: ",")
         }
@@ -91,8 +115,19 @@ struct LiveInputE2E {
             check(abs((s1.pan ?? 0) - 90) < 2 && abs((s1.tilt ?? 0) - 45) < 2, "pan ≈ 90°, tilt ≈ 45°")
             check(s1.color.map { $0.x > 0.95 && $0.y < 0.05 && $0.z < 0.05 } == true, "colour is red")
         }
-        check(controller.universes.contains { $0.universe == 1 && $0.sources.contains { $0.name == "E2E unicast" } } ||
-              renderer.liveNodeCount == megas.count, "universe 1 listed with its source")
+        if let g = controller.states[gdtfFixture] {
+            print(String(format: "      GDTF fixture: intensity %.2f pan %.3f° tilt %.3f° zoom %.1f°", g.intensity, g.pan ?? .nan,
+                         g.tilt ?? .nan, g.beamAngle ?? .nan))
+            check(abs((g.pan ?? 0) - 90) < 0.05 && abs((g.tilt ?? 0) - 45) < 0.05 && g.intensity > 0.99,
+                  "GDTF fixture: 16-bit pan/tilt land on 90° / 45° (fine bytes used), full")
+            check(g.shutter == .open, "GDTF fixture shutter open")
+        } else {
+            check(false, "GDTF fixture has a live state")
+        }
+        let listed = await waitUntil {
+            controller.universes.contains { $0.universe == 1 && $0.isLive && $0.sources.contains { $0.name == "E2E unicast" } }
+        }
+        check(listed, "the panel lists universe 1 with the source \"E2E unicast\" (\(controller.universes.first.map { String(format: "%.0f packets/s", $0.packetRate) } ?? "none"))")
         let movedBeams = renderer.drawnBeams(of: first)
         if let d0 = designBeams.first, let d1 = movedBeams.first {
             let angle = acos(max(-1, min(1, simd_dot(d0.direction, d1.direction)))) * 180 / .pi
@@ -116,8 +151,9 @@ struct LiveInputE2E {
         try run(sender, ["--mode", "multicast", "--universe", "1", "--set", look(dimmer: 51), "--seconds", "1.5",
                          "--priority", "120", "--no-terminate", "--name", "E2E multicast"])
         let dimmed = await waitUntil { abs((controller.states[first]?.intensity ?? 1) - 0.2) < 0.01 }
-        let sources = controller.store.status().first { $0.universe == 1 }?.sources.map { "\($0.name) p\($0.priority)" } ?? []
-        print("      universe 1 sources: \(sources.joined(separator: ", "))")
+        let live = controller.store.status().first { $0.universe == 1 }?.sources.map { "\($0.name) p\($0.priority)" } ?? []
+        print("      universe 1 sources: \(live.joined(separator: ", "))")
+        check(abs((controller.states[gdtfFixture]?.intensity ?? 1) - 0.2) < 0.01, "GDTF fixture dimmed to 20 % too")
         check(dimmed, String(format: "multicast sACN dimmed the fixture to 20%% (%.3f)", controller.states[first]?.intensity ?? -1))
         if let d1 = movedBeams.first, let d2 = renderer.drawnBeams(of: first).first {
             check(d2.opacity < d1.opacity * 0.3, String(format: "beam opacity %.3f → %.3f", d1.opacity, d2.opacity))
@@ -164,6 +200,61 @@ struct LiveInputE2E {
     }
 
     // MARK: Helpers
+
+    /// A moving head with 16-bit pan/tilt, a dimmer, a shutter with strobe, red, a colour wheel and
+    /// a zoom (the GDTFDMXLayoutTests fixture, Standard mode only).
+    static let moverXML = """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <GDTF DataVersion="1.2">
+      <FixtureType Name="Live Mover" ShortName="LM" LongName="Live Mover" Manufacturer="Test" Description="" FixtureTypeID="B0000000-0000-4000-8000-0000000000AB">
+        <Wheels>
+          <Wheel Name="Color1">
+            <Slot Name="Open" Color="0.3127,0.3290,100"/>
+            <Slot Name="Red" Color="0.64,0.33,21.3"/>
+          </Wheel>
+        </Wheels>
+        <Geometries>
+          <Geometry Name="Base"><Axis Name="Yoke"><Axis Name="Head"><Beam Name="Beam" BeamAngle="20"/></Axis></Axis></Geometry>
+        </Geometries>
+        <DMXModes>
+          <DMXMode Name="Standard" Geometry="Base">
+            <DMXChannels>
+              <DMXChannel DMXBreak="1" Offset="1,2" Geometry="Yoke">
+                <LogicalChannel Attribute="Pan"><ChannelFunction Name="Pan" Attribute="Pan" DMXFrom="0/1" PhysicalFrom="-270" PhysicalTo="270"/></LogicalChannel>
+              </DMXChannel>
+              <DMXChannel DMXBreak="1" Offset="3,4" Geometry="Head">
+                <LogicalChannel Attribute="Tilt"><ChannelFunction Name="Tilt" Attribute="Tilt" DMXFrom="0/1" PhysicalFrom="-135" PhysicalTo="135"/></LogicalChannel>
+              </DMXChannel>
+              <DMXChannel DMXBreak="1" Offset="5" Geometry="Beam">
+                <LogicalChannel Attribute="Dimmer"><ChannelFunction Name="Dimmer" Attribute="Dimmer" DMXFrom="0/1" PhysicalFrom="0" PhysicalTo="1"/></LogicalChannel>
+              </DMXChannel>
+              <DMXChannel DMXBreak="1" Offset="6" Geometry="Beam">
+                <LogicalChannel Attribute="Shutter1">
+                  <ChannelFunction Name="Closed" Attribute="Shutter1" DMXFrom="0/1"/>
+                  <ChannelFunction Name="Open" Attribute="Shutter1" DMXFrom="20/1"/>
+                  <ChannelFunction Name="Strobe" Attribute="Shutter1Strobe" DMXFrom="64/1" PhysicalFrom="1" PhysicalTo="20"/>
+                </LogicalChannel>
+              </DMXChannel>
+              <DMXChannel DMXBreak="1" Offset="7" Geometry="Beam">
+                <LogicalChannel Attribute="ColorAdd_R"><ChannelFunction Attribute="ColorAdd_R" DMXFrom="0/1"/></LogicalChannel>
+              </DMXChannel>
+              <DMXChannel DMXBreak="1" Offset="8" Geometry="Beam">
+                <LogicalChannel Attribute="Color1">
+                  <ChannelFunction Name="Wheel" Attribute="Color1" DMXFrom="0/1" Wheel="Color1">
+                    <ChannelSet Name="Open" DMXFrom="0/1" WheelSlotIndex="1"/>
+                    <ChannelSet Name="Red" DMXFrom="10/1" WheelSlotIndex="2"/>
+                  </ChannelFunction>
+                </LogicalChannel>
+              </DMXChannel>
+              <DMXChannel DMXBreak="1" Offset="9" Geometry="Beam">
+                <LogicalChannel Attribute="Zoom"><ChannelFunction Attribute="Zoom" DMXFrom="0/1" PhysicalFrom="5" PhysicalTo="45"/></LogicalChannel>
+              </DMXChannel>
+            </DMXChannels>
+          </DMXMode>
+        </DMXModes>
+      </FixtureType>
+    </GDTF>
+    """
 
     static func waitUntil(seconds: Double = 3, _ condition: () -> Bool) async -> Bool {
         let end = UniverseStore.now() + UInt64(seconds * 1e9)

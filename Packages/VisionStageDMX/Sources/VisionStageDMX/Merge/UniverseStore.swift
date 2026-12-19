@@ -247,8 +247,12 @@ public final class UniverseStore: Sendable {
         state.withLock { s in
             let sacn = UInt64(s.configuration.sACNTimeout * 1e9), art = UInt64(s.configuration.artNetTimeout * 1e9)
             func rate(_ r: Double, _ start: UInt64, _ count: Int, _ last: UInt64) -> Double {
+                let window = now &- start
                 // A stream that stopped shows 0, not its last rate.
-                now &- last > 1_500_000_000 ? 0 : (now &- start >= 1_000_000_000 ? Double(count) / (Double(now &- start) / 1e9) : r)
+                if now &- last > 1_500_000_000 { return 0 }
+                // A late status, or a new stream (no full window yet): the current window's rate.
+                if window >= 1_000_000_000 || (r == 0 && window >= 100_000_000) { return Double(count) / (Double(window) / 1e9) }
+                return r
             }
             return s.universes.keys.sorted().map { key in
                 let u = s.universes[key]!

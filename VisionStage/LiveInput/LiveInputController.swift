@@ -63,6 +63,7 @@ final class LiveInputController {
 
     /// The controller of `editor`'s document (created on first use).
     static func `for`(_ editor: StageEditor) -> LiveInputController {
+        for c in controllers.values where c.editor == nil { c.stop() }   // closed documents
         controllers = controllers.filter { $0.value.editor != nil }
         if let c = controllers[ObjectIdentifier(editor)] { return c }
         let c = LiveInputController(editor: editor)
@@ -140,8 +141,12 @@ final class LiveInputController {
 
     // MARK: Start / stop
 
+    /// Starts input for this document. Live input follows one document at a time: the DMX ports
+    /// are shared (SO_REUSEPORT), and two receivers would split unicast packets between them, so
+    /// starting here stops any other document's input.
     func start() {
         guard !isRunning, let editor else { return }
+        for c in Self.controllers.values where c !== self && c.isRunning { c.stop() }
         isRunning = true
         interfaces = NetworkInterface.list()
         rebuildMap()
@@ -229,6 +234,7 @@ final class LiveInputController {
 
     /// One displayed frame: evaluate and draw when levels changed (or a fixture strobes).
     func frame() {
+        guard editor != nil else { stop(); return }   // the document was closed
         let now = UniverseStore.now()
         if now &- lastStatus > 500_000_000 {
             lastStatus = now

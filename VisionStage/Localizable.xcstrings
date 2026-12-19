@@ -2465,12 +2465,12 @@
         }
       }
     },
-    "Fixtures follow the console while this is on. Nothing is written to the document." : {
+    "Fixtures follow the console while this is on. Nothing is written to the document. Live input follows one document at a time." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les projecteurs suivent la console tant que c’est activé. Rien n’est écrit dans le document."
+            "value" : "Les projecteurs suivent la console tant que c’est activé. Rien n’est écrit dans le document. L’entrée en direct suit un seul document à la fois."
           }
         }
       }

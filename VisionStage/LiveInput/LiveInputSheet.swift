@@ -132,7 +132,7 @@ struct LiveInputSheet: View {
             Text("Input")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Fixtures follow the console while this is on. Nothing is written to the document.")
+                Text("Fixtures follow the console while this is on. Nothing is written to the document. Live input follows one document at a time.")
                 if LiveInputSettings.platformNeedsMulticastEntitlement {
                     Text("On iPad and Apple Vision Pro, sACN multicast and Art-Net discovery need a permission Apple grants to the app. Without it, set the console to send sACN or Art-Net unicast to this device’s address.")
                 }
