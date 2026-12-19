@@ -2,6 +2,8 @@ import Foundation
 import simd
 import Testing
 import VisionStageCore
+import VisionStageInterchange
+import VisionStageMeshImport
 @testable import VisionStageRenderJob
 
 private func close(_ a: Double, _ b: Double, _ tolerance: Double = 1e-6) -> Bool { abs(a - b) <= tolerance }
@@ -135,6 +137,15 @@ private func glbJSON(_ glb: Data) throws -> [String: Any] {
         let overhead = fixtures.filter { $0.position[2] > 6 }
         #expect(overhead.count == 18)
         #expect(overhead.allSatisfy { $0.direction[2] < -0.5 })
+        // Every emitter is outside its own fixture's geometry, or the body shadows it entirely.
+        var report = ExportReport(formatID: "glb", sourceName: "t")
+        let scene = try ExportSceneBuilder(document: doc, products: RenderedProductGeometry()).build(report: &report)
+        let own = RenderSceneBuilder.ownBounds(scene)
+        for l in fixtures {
+            let id = try #require(l.sourceNodeID.flatMap(UUID.init(uuidString:)).map(NodeID.init))
+            let box = try #require(own[id], "no geometry for \(l.name)")
+            #expect(!box.contains(vec(l.position)), "\(l.name) emitter inside its body")
+        }
         // Lasers, the hazer and SFX do not become lights.
         #expect(!fixtures.contains { $0.name.localizedCaseInsensitiveContains("hazer") })
 
@@ -186,6 +197,12 @@ private func glbJSON(_ glb: Data) throws -> [String: Any] {
         #expect(light.sourceNodeID == node.id.uuidString)
         #expect(light.direction[2] < -0.5)
         #expect(simd_distance(vec(light.position), [2, 3, 6]) < 1)
+        // The GDTF fixture's beam starts at its origin, inside its body: the emitter is below it.
+        var report = ExportReport(formatID: "glb", sourceName: "t")
+        let scene = try ExportSceneBuilder(document: doc, products: RenderedProductGeometry()).build(report: &report)
+        let box = try #require(RenderSceneBuilder.ownBounds(scene)[node.id])
+        #expect(!box.contains(vec(light.position)))
+        #expect(light.position[2] < box.min[2])
         #expect(!d.notes.contains { $0.contains("no GDTF photometrics") })
     }
 
@@ -231,6 +248,16 @@ private func glbJSON(_ glb: Data) throws -> [String: Any] {
         #expect(d.haze == nil)
         #expect(!d.lights.contains { $0.role == .studio })
         #expect(d.settings.width == 8192 && d.settings.samples == 1)  // clamped
+    }
+
+    @Test func emitterLeavesTheBox() {
+        let box = RenderSceneBuilder.Box(min: [-0.2, -0.2, -0.6], max: [0.2, 0.2, 0])
+        let p = RenderSceneBuilder.emitterPosition(apex: [0, 0, -0.1], direction: [0, 0, -1], ownBounds: box)
+        #expect(close(p.array, [0, 0, -0.65]))
+        let outside = RenderSceneBuilder.emitterPosition(apex: [0, 0, -1], direction: [0, 0, -1], ownBounds: box)
+        #expect(close(outside.array, [0, 0, -1.05]))
+        let tilted = RenderSceneBuilder.emitterPosition(apex: .zero, direction: simd_normalize([1, 0, -1]), ownBounds: box)
+        #expect(!box.contains(tilted))
     }
 
     @Test func emptyDocumentIsAnError() {

@@ -35,8 +35,8 @@ public struct RenderSceneBuilder: Sendable {
         .profileSpot, .fresnel, .followspot, .tube, .panel,
     ]
 
-    /// Metres between a beam's apex in the 3D view and the render's emitter (see ``fixtureLights``).
-    static let emitterOffset = 0.25
+    /// Metres between the emitter and the fixture's own geometry (see ``emitterPosition``).
+    static let emitterClearance = 0.05
 
     public enum BuildError: Error, LocalizedError, Equatable {
         case emptyScene
@@ -71,7 +71,7 @@ public struct RenderSceneBuilder: Sendable {
 
         // Lights.
         var lights: [RenderSceneDescription.Light] = []
-        let fixtureLights = fixtureLights(in: document, settings: settings)
+        let fixtureLights = fixtureLights(in: document, settings: settings, ownBounds: Self.ownBounds(scene))
         lights += fixtureLights.lights
         notes += fixtureLights.notes
         lights += lightSources(in: document, settings: settings)
@@ -119,7 +119,7 @@ public struct RenderSceneBuilder: Sendable {
 
     // MARK: Fixtures
 
-    func fixtureLights(in document: StageDocument, settings: RenderSettings)
+    func fixtureLights(in document: StageDocument, settings: RenderSettings, ownBounds: [NodeID: Box] = [:])
         -> (lights: [RenderSceneDescription.Light], notes: [String]) {
         let products = ProductGeometry(catalog: catalog)
         let world = document.worldTransforms()
@@ -160,9 +160,8 @@ public struct RenderSceneBuilder: Sendable {
                     ?? gdtfBeam.map { Photometry.linearRGB(kelvin: $0.colorTemperature) }
                     ?? hint.color ?? Photometry.linearRGB(kelvin: 6500)
                 let direction = simd_normalize((w.matrix * SIMD4(hint.direction, 0)).xyz)
-                // The emitter sits just in front of the lens: at the apex itself it is inside the
-                // fixture's own body, which then shadows it completely.
-                let position = (w.matrix * SIMD4(hint.apex, 1)).xyz + direction * Self.emitterOffset
+                let apex = (w.matrix * SIMD4(hint.apex, 1)).xyz
+                let position = Self.emitterPosition(apex: apex, direction: direction, ownBounds: ownBounds[id])
                 guard position.x.isFinite, direction.x.isFinite else { continue }
                 let label = node.name.isEmpty ? (f.fixtureID ?? "Fixture") : node.name
                 lights.append(.init(
@@ -181,6 +180,50 @@ public struct RenderSceneBuilder: Sendable {
         if unlit > 0 { notes.append("\(unlit) fixture(s) have no beam in the 3D view and give no light.") }
         notes.append("Fixtures render at full output, open white or their own colour: dimmer, pan/tilt, zoom and gobos are not modelled yet.")
         return (lights, notes)
+    }
+
+    /// A world-space axis-aligned box.
+    struct Box: Equatable {
+        var min: SIMD3<Double>, max: SIMD3<Double>
+        func contains(_ p: SIMD3<Double>) -> Bool { all(p .>= min) && all(p .<= max) }
+    }
+
+    /// The world bounds of each document node's own geometry in the export scene (its meshes and
+    /// its helper nodes' meshes, not those of document children).
+    static func ownBounds(_ scene: ExportScene) -> [NodeID: Box] {
+        var out: [NodeID: Box] = [:]
+        func visit(_ i: Int, _ parent: simd_double4x4, owner: NodeID?, depth: Int) {
+            guard depth < 1024 else { return }
+            let node = scene.nodes[i]
+            let world = parent * node.transform
+            let owner = node.sourceID ?? owner
+            if let m = node.mesh, let owner {
+                for p in scene.meshes[m].positions {
+                    let q = (world * SIMD4(SIMD3<Double>(p), 1)).xyz
+                    if var b = out[owner] { b.min = simd_min(b.min, q); b.max = simd_max(b.max, q); out[owner] = b }
+                    else { out[owner] = Box(min: q, max: q) }
+                }
+            }
+            for c in node.children { visit(c, world, owner: owner, depth: depth + 1) }
+        }
+        for r in scene.roots { visit(r, matrix_identity_double4x4, owner: nil, depth: 0) }
+        return out
+    }
+
+    /// Where a fixture's light goes: where its beam leaves the fixture's own geometry (plus a
+    /// little clearance). The 3D view's beam apex, or a GDTF fixture's origin, is often inside the
+    /// body, which would then shadow the light completely. The box is axis-aligned in world space, so
+    /// for a tilted fixture the emitter can sit a few centimetres further out than the lens.
+    static func emitterPosition(apex: SIMD3<Double>, direction d: SIMD3<Double>, ownBounds box: Box?) -> SIMD3<Double> {
+        guard let box, box.contains(apex) else { return apex + d * emitterClearance }
+        // Exit distance of the ray apex + t·d from the box.
+        var exit = Double.infinity
+        for axis in 0..<3 where abs(d[axis]) > 1e-9 {
+            let bound = d[axis] > 0 ? box.max[axis] : box.min[axis]
+            exit = Swift.min(exit, (bound - apex[axis]) / d[axis])
+        }
+        guard exit.isFinite, exit >= 0 else { return apex + d * emitterClearance }
+        return apex + d * (exit + emitterClearance)
     }
 
     // MARK: Light sources

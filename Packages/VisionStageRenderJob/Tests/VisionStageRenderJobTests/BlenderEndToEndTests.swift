@@ -54,6 +54,24 @@ struct BlenderEndToEndTests {
         print("X1-01 e2e: mean luminance \(mean)")
         #expect(mean > 0.03 && mean < 0.9)
 
+        // The fixtures really light the set: with the work lights and LED walls off, the render
+        // with fixtures is clearly brighter than without. (Emitters inside the fixture bodies, the
+        // first version's bug, make the two look the same.)
+        var fixturesOnly = input
+        fixturesOnly.description.lights.removeAll { $0.role == .studio }
+        for i in fixturesOnly.description.materials.indices { fixturesOnly.description.materials[i].emissionStrength = 0 }
+        var dark = fixturesOnly
+        dark.description.lights.removeAll { $0.role == .fixture }
+        var means: [Double] = []
+        for variant in [fixturesOnly, dark] {
+            let r = try await BlenderRenderJob(installation: blender).run(variant)
+            defer { r.cleanUp() }
+            means.append(try #require(Self.meanLuminance(r.imageURL)))
+        }
+        print("X1-01 e2e: fixtures only \(means[0]), no light \(means[1])")
+        // Measured: 0.031 vs 0.019 (AgX lifts the black background; the pools and beams are a small part of the frame).
+        #expect(means[0] > means[1] * 1.3)
+
         if let out = env["VISIONSTAGE_RENDER_OUT"] {
             let folder = URL(fileURLWithPath: out, isDirectory: true)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

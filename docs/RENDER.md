@@ -36,7 +36,7 @@ StageDocument + RenderCamera + RenderSettings
   - Emissive materials (LED walls, fixture lenses) use `RenderSettings.emissionStrength`.
   - Not handled: textures and per-face materials.
 - **Fixtures become spot lights**, one per beam the 3D view draws (`ProductGeometry.beams(for:in:)`, same apex and direction):
-  - **Placement.** The emitter is 0.25 m in front of the beam apex. At the apex it is inside the fixture's own body, which then shadows it completely. That was the first e2e render's bug.
+  - **Placement.** The emitter goes where the beam leaves the fixture's own geometry (its world bounding box, plus 5 cm), not at the beam apex. The 3D view's apex, or a GDTF fixture's origin, is often inside the body, which then shadows the light completely. That was the first e2e render's bug. A unit test checks every festival-demo emitter, and the e2e compares a fixtures-only render with an unlit one.
   - **Photometrics.** These come from the fixture type's GDTF `Beam` when there is one: beam and field angle, lumens and colour temperature.
   - **Catalog fixtures** have no photometrics. They use the 3D view's cone angle and about 30 lm per catalog watt, and are marked `estimated`. The app lists this in the result's notes.
   - **Colour:**
@@ -78,7 +78,7 @@ The Mac app is sandboxed: `ENABLE_APP_SANDBOX`, user-selected files read-write. 
 | Approach | Works? | TestFlight / Mac App Store | Notes |
 |---|---|---|---|
 | **A. Spawn the user's `/Applications/Blender.app/Contents/MacOS/Blender` with `Process` (chosen)** | **Yes, tested** (below) | Allowed technically: the child inherits the app's sandbox. **App Review risk [U]**: guideline 2.5.2 forbids downloading or executing code that changes the app's features, and depending on a separately installed app can be questioned. Expect to explain it as "optional integration with a free third-party app", as some Mac apps do. | The child runs inside our sandbox: its HOME is our container, and it can read /Applications and write only to our container. Files are exchanged through `FileManager.default.temporaryDirectory`, which is in the container. The PNG leaves through the save panel or Share. |
-| B. User picks Blender.app (`fileImporter`), remembered by path | Yes for the session (powerbox grant) | Same as A | Implemented as "Locate Blender…" for a Blender outside /Applications. A **security-scoped bookmark** would keep access across launches. It needs the `com.apple.security.files.bookmarks.app-scope` entitlement, which the target doesn't have yet, so that path is untested. Without it, the user locates Blender again after a relaunch, unless it is in /Applications or ~/Applications, which are readable anyway. |
+| B. User picks Blender.app (`fileImporter`), remembered by path | **Untested.** The picker grants read access; whether the sandbox then lets the app execute a binary outside /Applications was not tried. | Same as A | Implemented as "Locate Blender…" for a Blender outside /Applications. A **security-scoped bookmark** would keep access across launches. It needs the `com.apple.security.files.bookmarks.app-scope` entitlement, which the target doesn't have yet, so that path is untested. Without it, the user locates Blender again after a relaunch, unless it is in /Applications (tested readable and executable from the sandbox). ~/Applications is searched too, but the sandbox may not allow reading it (**untested**). |
 | C. Our own Cycles helper embedded in `Contents/MacOS`, signed with `app-sandbox` + `inherit` | Not built (R-08 §8 has the recipe) | **Best for the App Store.** Everything ships in the app, nothing external is executed. | The R-08 target. Apache-2.0, needs a dependency licence audit and a precompiled or runtime Metal kernel decision. |
 | D. Unsandboxed Developer ID build (notarised, direct download) | Would work | **Not** for the Mac App Store; fine for direct distribution | Simplest for power users. It would also allow launching Blender without the sandbox's file limits. |
 | E. XPC service / privileged helper outside the sandbox | Possible | An XPC service inside the bundle is sandboxed too. A non-sandboxed launchd helper isn't App Store-compatible. | No benefit over A or C here. |
@@ -110,11 +110,18 @@ VISIONSTAGE_BLENDER_E2E=1 VISIONSTAGE_RENDER_OUT=/tmp/x1 swift test --filter Ble
 # VISIONSTAGE_RENDER_SIZE=1920x1080 VISIONSTAGE_RENDER_SAMPLES=128 VISIONSTAGE_RENDER_CAMERA=3,-20,6,0,7,4
 ```
 
+Evidence: `docs/notes/X1-01-festival-640x360-64spp.png` (the e2e still, warm cache, 4.5 s).
+
 ## Open issues
 
 - **Fixture state.** No dimmer, pan/tilt, zoom, gobos or IES yet (Phase 4 data); every fixture is at full output. Catalog fixtures' output is an estimate.
 - **Washes are faint** next to spots: a 52° cone spreads the same estimated lumens. Real GDTF data fixes it per fixture.
 - **Light units.** They are physical, but the 3D view (RealityKit) and the render will look different. Photometric calibration is its own task (R-08 §10).
+- **The app's UI was built but never clicked through.** The sheet, Save PNG, Share and Locate Blender are unverified at run time. The render job itself was run from a sandboxed harness.
+- **Aspect.** The render uses the chosen resolution's aspect with the 3D view's vertical field of view, so a 16:9 render of a narrower window shows more on the sides than the view.
+- **Quitting the app mid-render** leaves Blender running until it finishes, and leaves its temporary folder (in the container's tmp).
+- **Localisation.** Package messages (errors, notes) are English only; the localisation agent picks up the view's `Text`/`Button` literals.
+- **Release checks.** `scripts/prepare-release.sh` runs no package tests, so this package's tests run only by hand (`swift test`).
 - **Bookmarks.** Persisting a Blender outside /Applications needs the app-scope bookmark entitlement.
 - **App Review.** Executing a user-installed program (A) is a review risk. The long-term answer is C, our own Cycles helper.
 - **Cold kernel compile.** It is not pre-warmed; the first render waits about 2 minutes or more.
