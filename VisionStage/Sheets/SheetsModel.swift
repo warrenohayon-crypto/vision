@@ -43,6 +43,13 @@ final class SheetsModel {
     @ObservationIgnored private var observer: DocumentStore.ObserverToken?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var task: Task<Void, Never>?
+    /// A model change is waiting for its rebuild: set when one is scheduled, cleared only when a
+    /// rebuilt result is applied, so a later sheet-only change (which cancels the pending task)
+    /// still rebuilds instead of reusing the stale plotter and lists.
+    @ObservationIgnored private var modelRebuildPending = false
+    /// The sheets as the open viewport drag left them. The editor's ``StageEditor/document``
+    /// only catches up when the drag ends (P0-09), so the page draws this meanwhile.
+    private var dragSheetSet: SheetSet?
 
     init(editor: StageEditor) {
         self.editor = editor
@@ -55,12 +62,19 @@ final class SheetsModel {
 
     // MARK: Sheets
 
-    var sheets: [Sheet] { editor.document.sheetSet.sheets }
-    var titleBlock: TitleBlockInfo { editor.document.sheetSet.titleBlock }
+    /// The sheets as drawn: the editor's copy, or the store's live one during a viewport drag.
+    var sheetSet: SheetSet {
+        let panel = editor.document.sheetSet   // read first, so views follow it once the drag ends
+        if let dragSheetSet, editor.store.isCoalescing { return dragSheetSet }
+        return panel
+    }
+
+    var sheets: [Sheet] { sheetSet.sheets }
+    var titleBlock: TitleBlockInfo { sheetSet.titleBlock }
 
     /// The selected sheet, or the first one.
     var currentSheet: Sheet? {
-        let set = editor.document.sheetSet
+        let set = sheetSet
         return selectedSheetID.flatMap(set.sheet) ?? set.sheets.first
     }
 
@@ -86,6 +100,7 @@ final class SheetsModel {
             editor.store.removeChangeObserver(observer)
             self.observer = nil
             plotter = nil   // stale from now on
+            modelRebuildPending = false
         }
     }
 
@@ -109,23 +124,30 @@ final class SheetsModel {
         } else {
             scheduleCompute(after: debounce, rebuildModel: true)
         }
-        if let id = selectedSheetID, editor.document.sheetSet.sheet(id) == nil { selectedSheetID = nil }
+        if let id = selectedSheetID, editor.store.document.sheetSet.sheet(id) == nil { selectedSheetID = nil }
     }
 
     /// Builds the lists a viewport needs that are missing (a new projection or visibility).
     private func ensureLists() {
+        // A pending model rebuild must not be cancelled by a sheet-only change: run it now.
+        if modelRebuildPending { scheduleCompute(after: .zero, rebuildModel: true); return }
+        let sheets = editor.store.document.sheetSet.sheets
         let needed = Set(sheets.flatMap(\.viewports).filter { $0.content == .drawing }.map(ListKey.init))
         let needsTable = sheets.contains { $0.viewports.contains { $0.content == .equipmentTable } }
         if needed.isSubset(of: lists.keys), !needsTable || equipment != nil { return }
         scheduleCompute(after: .zero, rebuildModel: false)
     }
 
-    private func scheduleCompute(after delay: Duration, rebuildModel: Bool) {
+    private func scheduleCompute(after delay: Duration, rebuildModel requested: Bool) {
+        if requested { modelRebuildPending = true }
+        let rebuildModel = requested || modelRebuildPending
         generation += 1
         let gen = generation
         task?.cancel()
         isComputing = true
-        let document = editor.document
+        // The store's document, not the panel copy: that one lags behind during a drag (a 3D drag's
+        // last samples would otherwise never reach the sheets).
+        let document = editor.store.document
         let strings = Self.strings
         let existing = rebuildModel ? nil : plotter
         let kept = rebuildModel ? [:] : lists
@@ -147,6 +169,7 @@ final class SheetsModel {
                 return (plotter, result, table)
             }.value
             guard let self, !Task.isCancelled, gen == self.generation else { return }
+            if rebuildModel { self.modelRebuildPending = false }
             self.plotter = built.0
             self.lists = built.1
             self.equipment = built.2
@@ -183,13 +206,25 @@ final class SheetsModel {
     /// A file name for the PDF: the document title.
     var pdfFileName: String { ExportPipeline.fileName(title: editor.document.info.title, format: .pdfSheets) }
 
+    /// A plotter for the current model: the kept one, or a fresh one when there is none or a model
+    /// change hasn't been rebuilt yet (so new sheets and viewports fit the model as it is now).
+    private func currentPlotter() -> SheetPlotter {
+        if let plotter, !modelRebuildPending { return plotter }
+        return SheetPlotter(document: editor.store.document, products: Self.products, strings: Self.strings)
+    }
+
+    /// The model bounds of `key`'s view: the built list's when it is current, else computed now.
+    private func modelBounds(_ key: ListKey) -> (min: SIMD2<Double>, max: SIMD2<Double>)? {
+        if !modelRebuildPending, let list = lists[key] { return list.bounds }
+        return currentPlotter().modelBounds(projection: key.projection, visibility: key.visibility)
+    }
+
     // MARK: Editing sheets
 
     /// Adds a sheet showing the whole top plan (A3 landscape) and selects it.
     func addSheet() {
         let document = editor.document
-        let plotter = self.plotter ?? SheetPlotter(document: document, products: Self.products, strings: Self.strings)
-        var sheet = plotter.automaticSheet()
+        var sheet = currentPlotter().automaticSheet()
         sheet.number = String(document.sheetSet.sheets.count + 1)
         sheet.title = String(localized: "sheets.newTitle", defaultValue: "Plan", comment: "Title of a new sheet.")
         sheet.viewports[0].name = String(localized: "sheets.topPlan", defaultValue: "Top plan", comment: "Name of a top-view viewport on a sheet.")
@@ -246,8 +281,7 @@ final class SheetsModel {
     func addViewport(_ projection: PlanProjection, to sheetID: SheetID) {
         let document = editor.document
         guard let sheet = document.sheetSet.sheet(sheetID) else { return }
-        let plotter = self.plotter ?? SheetPlotter(document: document, products: Self.products, strings: Self.strings)
-        let bounds = lists[ListKey(SheetViewport(projection: projection))]?.bounds ?? plotter.modelBounds(projection: projection)
+        let bounds = modelBounds(ListKey(SheetViewport(projection: projection)))
         let name = switch projection {
         case .top: String(localized: "sheets.topPlan", defaultValue: "Top plan", comment: "Name of a top-view viewport on a sheet.")
         case .front: String(localized: "sheets.frontElevation", defaultValue: "Front elevation", comment: "Name of a front-view viewport on a sheet.")
@@ -298,16 +332,16 @@ final class SheetsModel {
     func dragViewport(_ id: SheetViewportID, on sheetID: SheetID, key: AnyHashable, _ body: (inout SheetViewport) -> Void) {
         guard let command = try? SetDocumentTablesCommand.editViewport(id, on: sheetID, in: editor.document,
                                                                       actionName: String(localized: "Edit Viewport"), body) else { return }
-        editor.update(command, interaction: key)
+        if editor.update(command, interaction: key) { dragSheetSet = editor.store.document.sheetSet }
     }
 
-    func endDrag(_ key: AnyHashable) { editor.endInteraction(key) }
-    func cancelDrag(_ key: AnyHashable) { editor.cancelInteraction(key) }
+    func endDrag(_ key: AnyHashable) { editor.endInteraction(key); dragSheetSet = nil }
+    func cancelDrag(_ key: AnyHashable) { editor.cancelInteraction(key); dragSheetSet = nil }
 
     /// Moves the viewport's crop so it shows the whole of its projection again, keeping its scale.
     func fitCropToModel(_ id: SheetViewportID, on sheetID: SheetID) {
         guard let vp = editor.document.sheetSet.sheet(sheetID)?.viewport(id), vp.content == .drawing,
-              let bounds = lists[ListKey(vp)]?.bounds else { return }
+              let bounds = modelBounds(ListKey(vp)) else { return }
         editViewport(id, on: sheetID) { v in
             v.setCrop(center: (bounds.min + bounds.max) / 2, size: (bounds.max - bounds.min) * 1.1)
         }
